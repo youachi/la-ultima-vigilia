@@ -6,14 +6,14 @@ aspecto. Se avanza por puertas; cada una solo se cierra con pruebas.
 | Puerta | Estado |
 |---|---|
 | 1. Base fiable | CERRADA |
-| 2. Que vaya bien | repitiendo medidas con el juego nuevo |
+| 2. Que vaya bien | CERRADA |
 | 3. Online | CERRADA |
 | 4. Aventura completa | CERRADA |
-| 5. Sensación y aspecto | capturas revisadas; falta repetir el rendimiento |
+| 5. Sensación y aspecto | CERRADA |
 | 6. Publicarlo | preparado y ensayado en local; falta la cuenta y publicar (lo tiene que hacer el dueño) |
-| 7. Examen final | pendiente |
+| 7. Examen final | en curso |
 
-**Siguiente paso:** acabar las medidas de la puerta 2 y pasar al examen final.
+**Siguiente paso:** corregir lo que encuentre el examinador y repetir todas las pruebas.
 
 ## Cómo se prueba
 
@@ -38,6 +38,27 @@ Los comandos están en `aventura3d/README.md`, apartado «Desarrollo».
 8. [x] Borde del mar visible desde lo alto.
 9. [x] Dos avisos en consola: icono de la web que falta y tipo de sombra retirado de Three.js.
 10. [x] En un ordenador modesto la calidad no se ajusta sola.
+
+## Puerta 2 — Que vaya bien
+
+Medido el 21-12-2026 con una RTX 5060 Ti, calidad alta, 1920×1080 y la ventana visible. En un equipo
+más modesto irá más despacio (la calidad baja sola); no se ha probado en ninguno.
+
+| Lugar | media (ms) | 95 % de los fotogramas por debajo de | 99 % | peor |
+|---|---|---|---|---|
+| aldea, día | 7,5 | 8,7 | 9,8 | 12,1 |
+| aldea, noche | 7,2 | 8,1 | 8,9 | 9,5 |
+| bosque | 6,5 | 10,1 | 12,9 | 17,3 |
+| meseta | 6,1 | 12,0 | 14,1 | 16,4 |
+| combate | 6,3 | 8,3 | 9,3 | 12,5 |
+| valle (el peor) | 6,9 | 13,4 | 24,1 | 28,6 |
+
+- `aguante.mjs 10 alta`: 10 minutos, 0 errores, memoria de 103 a 105 MB, p95 máximo de 14,5 ms. Hay
+  algún tirón suelto (unos siete en 10 minutos, el mayor de 87 ms), casi siempre al teletransportar
+  al robot de un lugar a otro.
+- Primera visita: 6 MB descargados y unos 10 s hasta poder jugar (6,6 s son la tarjeta gráfica
+  preparándose). Las siguientes, 4,3 s.
+- `imprevistos.mjs`: cerrar en pleno salto, partida rota, fallo al dibujar y reinicio de la gráfica.
 
 ## Puerta 3 — Online
 
