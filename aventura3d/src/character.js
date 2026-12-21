@@ -56,6 +56,7 @@ export function createHuman(look) {
     bottom: look.pants ?? look.dress,
     boots: look.boots,
     dress: look.dress,
+    child: look.child,
     dressLength: look.dress ? 'long' : undefined,
     sleeves: look.sleeves ?? (look.dress || look.hat ? 'long' : 'short'),
     tunic: look.tunic ?? !look.dress,

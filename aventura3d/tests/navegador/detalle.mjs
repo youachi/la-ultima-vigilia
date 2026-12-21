@@ -58,6 +58,19 @@ await page.evaluate(() => { const g = window.__game; g.player.respawn(20, 60); c
 await wait(1200);
 await shot('hierba');
 
+// un enemigo de cada, de cerca
+await page.evaluate(() => {
+  const g = window.__game;
+  const { sim } = g.session;
+  g.player.respawn(60, 60);
+  const y = g.player.pos.y;
+  ['slime', 'crab', 'spitter'].forEach((type, i) => { const e = sim.addEnemy(type, 58.2 + i * 1.8, 55); e.facing = Math.PI; });
+  sim.enemies.forEach((e) => { e.update = () => {}; });
+  window.view(60, y + 1.3, 58.4, 60, y + 0.35, 55);
+});
+await wait(900);
+await shot('enemigos');
+
 console.log('errores', errors.length);
 for (const e of new Set(errors)) console.log('  ', e);
 await close();

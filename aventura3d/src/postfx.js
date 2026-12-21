@@ -45,12 +45,27 @@ export function createPostFX(renderer, scene, camera) {
   // solo brilla lo MUY luminoso (el sol, sus reflejos en el agua, las farolas de noche): el
   // cielo de día ya es muy intenso y con un umbral bajo lo velaría todo
   const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.18, 0.4, 6.0);
+  // Al resplandor solo pasa lo que supera el umbral, y con un tope: sin él, el cielo junto al sol
+  // (cientos de veces más intenso que lo demás) taparía de blanco media pantalla
+  bloom.materialHighPassFilter.fragmentShader = `
+    uniform sampler2D tDiffuse; uniform float luminosityThreshold; varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float l = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+      gl_FragColor = vec4(c * min(max(l - luminosityThreshold, 0.0), 3.5) / l, 1.0);
+    }`;
+  bloom.materialHighPassFilter.needsUpdate = true;
   composer.addPass(bloom);
   composer.addPass(new OutputPass()); // tone mapping y conversión de color al final
 
   let quality = 'alta';
   return {
     get quality() { return quality; },
+    // dark: 0 a pleno día, 1 de noche o bajo tierra. En la oscuridad las llamas y farolas deslumbran más
+    setDarkness(dark) {
+      bloom.threshold = 6 - 4.9 * dark;
+      bloom.strength = 0.18 + 0.2 * dark;
+    },
     setQuality(q) {
       quality = q;
       gtao.enabled = q === 'alta';

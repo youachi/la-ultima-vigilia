@@ -108,7 +108,12 @@ function addOutfitAttribute(mesh, model, look) {
     dress: new THREE.Color(look.dress ?? look.top ?? '#7a4b8f'),
     bracer: new THREE.Color(look.bracers ?? '#5c3a21'),
     trim: new THREE.Color(look.trim ?? look.top ?? '#c9a25a'),
+    apron: new THREE.Color(look.apron ?? '#e8dcc4'),
   };
+  // el delantal es parte de la tela: por delante, con peto estrecho hasta el pecho
+  const bibTop = boneWorld(model, 'spine_03').y + 0.1;
+  const front = boneWorld(model, 'pelvis').z + 0.03;
+  const onApron = (x, y, z) => look.apron && z > front && y < bibTop && Math.abs(x) < (y > L.beltY ? 0.1 : 0.17);
   // posición a lo largo de cada tramo del brazo
   const segments = {};
   for (const side of ['l', 'r']) {
@@ -133,6 +138,7 @@ function addOutfitAttribute(mesh, model, look) {
       const bone = bones[si.getComponent(i, k)];
       let zone = zoneOf(bone, y, look, L, along(bone, i));
       if (zone !== 'skin' && zone !== 'boots' && zone !== 'bracer' && !look.dress && Math.abs(y - L.beltY) < 0.035 && look.belt !== false) zone = 'belt';
+      if ((zone === 'top' || zone === 'dress' || zone === 'belt') && onApron(pos.getX(i), y, pos.getZ(i))) zone = 'apron';
       if (zone === 'skin') continue;
       const c = colors[zone];
       r += c.r * w; g += c.g * w; b += c.b * w; a += w;
@@ -303,12 +309,6 @@ function addAccessories(model, look, materials, tails) {
     attachAt(model, 'pelvis', bag);
     attachAt(model, 'spine_03', strap);
   }
-  if (look.apron) {
-    const apron = mesh(new THREE.BoxGeometry(0.36, 0.7, 0.02), look.apron, { roughness: 0.95 });
-    apron.position.set(pelvis.x, pelvis.y + 0.05, pelvis.z + 0.15);
-    materials.push(apron.material);
-    attachAt(model, 'spine_01', apron);
-  }
   if (look.hat) {
     const hat = new THREE.Group();
     hat.add(mesh(new THREE.CylinderGeometry(0.25, 0.26, 0.02, 24), look.hat, { roughness: 0.95 }));
@@ -363,7 +363,8 @@ function addGarments(model, look, materials) {
 
   const skirt = new THREE.Group();
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(hip, hip + flare, height, 56, 14, true), mat);
-  cone.scale.set(1, 1, 0.82); // algo más estrecha de delante a atrás, como la cadera
+  const depth = look.dress ? 0.95 : 0.82; // algo más estrecha de delante a atrás, como la cadera
+  cone.scale.set(1, 1, depth);
   cone.castShadow = true;
   cone.receiveShadow = true;
   // pequeñas ondas en el borde: parece tela y no un cono perfecto
@@ -372,6 +373,7 @@ function addGarments(model, look, materials) {
   const base = new THREE.Color(color);
   const luma = base.r * 0.3 + base.g * 0.59 + base.b * 0.11;
   base.lerp(new THREE.Color(luma, luma, luma), 0.18); // el mismo tinte apagado que el resto de la ropa
+  const apron = look.apron && new THREE.Color(look.apron);
   const edge = new THREE.Color(look.trim ?? color).multiplyScalar(look.trim ? 1 : 0.7);
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i);
@@ -379,7 +381,8 @@ function addGarments(model, look, materials) {
     const a = Math.atan2(p.getZ(i), p.getX(i));
     const wave = Math.sin(a * 11 + Math.sin(a * 3) * 1.4) * 0.6 + Math.sin(a * 5 + 1) * 0.4;
     const k = 1 + wave * 0.085 * t * (0.4 + 0.6 * t);
-    const c = (1 - t) * height < 0.032 ? edge : base; // ribete del borde
+    let c = (1 - t) * height < 0.032 ? edge : base; // ribete del borde
+    if (apron && Math.abs(a - Math.PI / 2) < 0.95 && t < 0.78) c = apron; // delantal
     const shade = 0.86 + 0.18 * wave * t; // el fondo de cada pliegue, más oscuro
     tint.set([c.r * shade, c.g * shade, c.b * shade], i * 3);
     p.setXYZ(i, p.getX(i) * k, y, p.getZ(i) * k);
@@ -389,10 +392,103 @@ function addGarments(model, look, materials) {
   const hem = new THREE.Mesh(new THREE.TorusGeometry(hip + flare, 0.012, 6, 40), new THREE.MeshStandardMaterial({ color: '#4a2e17', roughness: 0.9 }));
   hem.rotation.x = Math.PI / 2;
   hem.position.y = -height / 2;
-  hem.scale.set(1, 0.82, 1);
+  hem.scale.set(1, depth, 1);
   skirt.add(cone, hem);
   skirt.position.set(pelvis.x, bottom + height / 2, pelvis.z);
   attachAt(model, 'pelvis', skirt);
+}
+
+// Hueso que más mueve cada vértice
+function mainBone(body, i) {
+  const { skinIndex, skinWeight } = body.geometry.attributes;
+  let best = 0;
+  for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, best)) best = k;
+  return body.skeleton.bones[skinIndex.getComponent(i, best)].name;
+}
+const isTorso = (bone) => /^(spine|pelvis|clavicle)/.test(bone);
+
+// El modelo base es adulto: para una niña se deja el torso recto y liso
+function childTorso(body, model) {
+  const p = body.geometry.attributes.position;
+  const { z } = boneWorld(model, 'spine_02');
+  const soften = (v, limit) => (v > limit ? limit + (v - limit) * 0.1 : v);
+  for (let i = 0; i < p.count; i++) {
+    if (!isTorso(mainBone(body, i))) continue;
+    const d = p.getZ(i) - z;
+    p.setZ(i, z + (d > 0 ? soften(d, 0.07) : -soften(-d, 0.085)));
+  }
+  body.geometry.computeVertexNormals();
+}
+
+// Blusa suelta para quien lleva vestido: la tela cae recta desde el pecho y no marca el cuerpo
+function addBlouse(model, look, body, materials) {
+  const p = body.geometry.attributes.position;
+  const pelvis = boneWorld(model, 'pelvis');
+  const low = pelvis.y + 0.02;
+  const high = boneWorld(model, 'spine_03').y + 0.13;
+  const cz = boneWorld(model, 'spine_02').z;
+  const RINGS = 14;
+  const SIDES = 48;
+  const rings = Array.from({ length: RINGS }, () => ({ w: 0.08, front: 0.05, back: 0.05 }));
+  for (let i = 0; i < p.count; i++) {
+    const r = ((p.getY(i) - low) / (high - low)) * (RINGS - 1);
+    if (r < -0.5 || r > RINGS - 0.5 || !isTorso(mainBone(body, i))) continue;
+    for (const k of [Math.floor(r), Math.ceil(r)]) {
+      const ring = rings[Math.max(0, Math.min(RINGS - 1, k))];
+      ring.w = Math.max(ring.w, Math.min(0.175, Math.abs(p.getX(i))));
+      ring.front = Math.max(ring.front, p.getZ(i) - cz);
+      ring.back = Math.max(ring.back, cz - p.getZ(i));
+    }
+  }
+  // el cuerpo, un poco más estrecho bajo la tela para que no la atraviese al moverse
+  const legs = { l: boneWorld(model, 'thigh_l').clone(), r: boneWorld(model, 'thigh_r').clone() };
+  const ankle = boneWorld(model, 'foot_l').y;
+  for (let i = 0; i < p.count; i++) {
+    const bone = mainBone(body, i);
+    const y = p.getY(i);
+    if (isTorso(bone) && y > low && y < high) p.setXYZ(i, p.getX(i) * 0.95, y, cz + (p.getZ(i) - cz) * 0.86);
+    if (/^(thigh|calf)/.test(bone) && y > ankle + 0.14) {
+      const leg = legs[bone.at(-1)]; // y las piernas, bajo la falda
+      p.setXYZ(i, leg.x + (p.getX(i) - leg.x) * 0.6, y, leg.z + (p.getZ(i) - leg.z) * 0.6);
+    }
+  }
+  // de arriba abajo, la tela nunca se mete hacia dentro
+  for (let k = RINGS - 2; k >= 0; k--) for (const side of ['w', 'front', 'back']) rings[k][side] = Math.max(rings[k][side], rings[k + 1][side]);
+  const dull = (hex) => { const c = new THREE.Color(hex); const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; return c.lerp(new THREE.Color(l, l, l), 0.18); };
+  const cloth = dull(look.top);
+  const apron = look.apron && new THREE.Color(look.apron);
+  const pos = [];
+  const col = [];
+  const index = [];
+  const bow = (v) => Math.sign(v) * Math.abs(v) ** 0.82; // entre elipse y rectángulo, como un torso
+  for (let k = 0; k < RINGS; k++) {
+    const t = 1 - k / (RINGS - 1); // 0 arriba, 1 en la cintura
+    for (let j = 0; j <= SIDES; j++) {
+      const a = (j / SIDES) * Math.PI * 2;
+      const wave = Math.sin(a * 9 + Math.sin(a * 2) * 1.2);
+      const out = 0.002 + 0.02 * Math.min(1, t * 5) + wave * 0.006 * t;
+      const x = bow(Math.cos(a)) * (rings[k].w + out);
+      const z = bow(Math.sin(a)) * ((Math.sin(a) > 0 ? rings[k].front : rings[k].back) + out);
+      pos.push(x, low + (high - low) * (1 - t), cz + z);
+      const c = apron && Math.sin(a) > 0 && Math.abs(x) < 0.105 && t > 0.12 ? apron : cloth;
+      const shade = 0.92 + 0.1 * wave * t;
+      col.push(c.r * shade, c.g * shade, c.b * shade);
+      if (k < RINGS - 1 && j < SIDES) {
+        const n = k * (SIDES + 1) + j;
+        index.push(n, n + SIDES + 1, n + 1, n + 1, n + SIDES + 1, n + SIDES + 2);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  const blouse = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
+  blouse.castShadow = true;
+  blouse.receiveShadow = true;
+  materials.push(blouse.material);
+  attachAt(model, 'spine_02', blouse);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -453,6 +549,7 @@ export function createRealHuman(look) {
     if (o.isSkinnedMesh && (!body || o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o;
   });
   body.geometry = body.geometry.clone();
+  if (look.child) childTorso(body, model);
   addOutfitAttribute(body, model, look);
   body.material = bodyMaterial(body.material, look, gender);
   materials.push(body.material);
@@ -467,6 +564,7 @@ export function createRealHuman(look) {
   const tails = []; // puntas de la bufanda
   const sword = addAccessories(model, look, materials, tails);
   addGarments(model, look, materials);
+  if (look.dress) addBlouse(model, look, body, materials);
 
   const FRONT = Math.PI; // el modelo mira a +Z; en el juego "adelante" es -Z
   model.rotation.y = FRONT;

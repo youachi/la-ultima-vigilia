@@ -1,4 +1,4 @@
-﻿// Habitantes de la Aldea de Nimbra: aspecto, dónde están y qué dicen.
+// Habitantes de la Aldea de Nimbra: aspecto, dónde están y qué dicen.
 // Para añadir un personaje, copia uno y cambia sus datos.
 //
 //  look:   aspecto (ver character.js: colores, peinado, barba, sombrero, vestido...)
@@ -14,8 +14,8 @@ export const NPCS = [
     role: 'cartógrafo',
     x: 8, z: 41,
     look: {
-      body: 'male', skin: '#e0ac69', hair: '#94b0c2', hairStyle: 'short', beard: '#94b0c2',
-      top: '#257179', pants: '#333c57', boots: '#5c3a21', satchel: true, hunch: 0.08,
+      body: 'male', skin: '#e0ac69', hair: '#a9a9a4', hairStyle: 'short', beard: '#a9a9a4',
+      top: '#2c5a62', pants: '#3a3f4e', boots: '#5c3a21', satchel: true, hunch: 0.08, sleeves: 'long', trim: '#c9a25a',
     },
     wander: 0,
     talk: [
@@ -38,7 +38,7 @@ export const NPCS = [
     role: 'la más anciana',
     x: -7.5, z: 21,
     look: {
-      body: 'female', skin: '#f0c8a0', hair: '#f4f4f4', hairStyle: 'bun', top: '#5d275d', dress: '#7a4b8f',
+      body: 'female', skin: '#f0c8a0', hair: '#f4f4f4', hairStyle: 'bun', top: '#5d275d', dress: '#7a4b8f', sleeves: 'long',
       apron: '#e8dcc4', boots: '#3b2a20', hunch: 0.22, scale: 0.93,
     },
     wander: 0,
@@ -59,8 +59,8 @@ export const NPCS = [
     role: 'herrero',
     x: 7, z: 19.5,
     look: {
-      body: 'male', sleeves: 'none', skin: '#c68642', hair: '#1a1c2c', hairStyle: 'bald', beard: '#1a1c2c',
-      top: '#8f563b', apron: '#5c3a21', pants: '#333c57', boots: '#1a1c2c', scale: 1.06, bulk: 1.2,
+      body: 'male', sleeves: 'short', skin: '#c68642', hair: '#1a1c2c', hairStyle: 'bald', beard: '#1a1c2c',
+      top: '#a39a80', apron: '#5c3a21', pants: '#333c57', boots: '#1a1c2c', scale: 1.06, bulk: 1.2,
     },
     wander: 0,
     talk: [
@@ -80,8 +80,8 @@ export const NPCS = [
     role: 'pescador',
     x: -8.5, z: 42,
     look: {
-      body: 'male', skin: '#8d5524', hair: '#2c1b10', hairStyle: 'short', top: '#3b5dc9', pants: '#566c86',
-      boots: '#ffcd75', hat: { type: 'wide', color: '#d9b27c' },
+      body: 'male', skin: '#8d5524', hair: '#2c1b10', hairStyle: 'short', top: '#44618a', pants: '#6b6250', sleeves: 'long', trim: '#d9c9a0',
+      boots: '#7a5a38', hat: { type: 'wide', color: '#d9b27c' },
     },
     wander: 2,
     talk: [
@@ -100,8 +100,8 @@ export const NPCS = [
     role: 'niña curiosa',
     x: 3, z: 28,
     look: {
-      body: 'female', skin: '#ffdbac', hair: '#b5894f', hairStyle: 'pigtails', top: '#ffcd75', dress: '#ef7d57',
-      boots: '#b13e53', scale: 0.68,
+      body: 'female', skin: '#ffdbac', hair: '#b5894f', hairStyle: 'pigtails', top: '#2f7a86', dress: '#2f7a86', sleeves: 'long', apron: '#efe4cc',
+      boots: '#6b3f2a', scale: 0.68, child: true,
     },
     wander: 5,
     speed: 2.6,

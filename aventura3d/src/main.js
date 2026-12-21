@@ -140,7 +140,10 @@ await progress(0.9);
 await warmUp();
 await progress(1);
 document.getElementById('loading').remove();
-if (!online.tryResume() && menus.invited) game.setState('online');
+if (!online.tryResume()) {
+  if (menus.invited) game.setState('online');
+  else ui.showScreen('title', game); // ahora que se ve, elige el primer botón
+}
 
 // ---------------- Bucle ----------------
 // La lógica va en pasos fijos de 1/60 s; el dibujo, una vez por fotograma
@@ -167,6 +170,7 @@ function frame(now) {
     patchTimer = 1;
     world.atmosphere.patchScene(scene);
   }
+  postfx.setDarkness(game.inside ? 1 : world.sky.state.night);
   postfx.render();
   requestAnimationFrame(frame);
 }

@@ -39,7 +39,7 @@ for (let i = 0; i < 30 && (await focus()) !== 'opt-volume'; i++) await tap(13, 5
 const before = await page.inputValue('#opt-volume');
 await tap(14);
 check('la cruceta baja el volumen', Number(await page.inputValue('#opt-volume')) < Number(before), `${before} → ${await page.inputValue('#opt-volume')}`);
-check('el volumen queda guardado', await page.evaluate(() => JSON.parse(localStorage.getItem('tavi-ajustes')).volume < 0.8));
+check('el volumen queda guardado', await page.evaluate(() => JSON.parse(localStorage.getItem('tavi-ajustes'))?.volume < 0.8));
 for (let i = 0; i < 40 && (await focus()) !== 'btn-options-back'; i++) await tap(12, 50);
 await tap(0);
 check('se vuelve al título', (await state()) === 'title');
@@ -49,7 +49,9 @@ await wait(600);
 check('A empieza la aventura', (await state()) === 'play', await state());
 
 // ---------- jugar con el mando ----------
-await page.evaluate(() => { const { sim } = window.__game.session; sim.enemies = sim.enemies.filter((e) => e.pos.x > 1500); for (const s of sim.spawns) if (!s.room) s.enemy = null; });
+await page.evaluate(() => { const { sim } = window.__game.session; sim.enemies = sim.enemies.filter((e) => e.pos.x > 1500); for (const s of sim.spawns) if (!s.room) s.enemy = null;
+  window.__game.player.respawn(60, 60); window.__game.input.yaw = 0.8; });
+await wait(300); // en campo abierto: nada con lo que chocar
 const a = await look();
 await stick(1, -1); await wait(1500);
 const b = await look();
