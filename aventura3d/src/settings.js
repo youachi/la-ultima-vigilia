@@ -31,12 +31,15 @@ export const DEFAULTS = {
   name: '', look: 0,                      // para jugar en línea
 };
 
+// Ctrl, Alt y Windows se quedan fuera: son atajos del navegador (Ctrl+W cierra la pestaña)
+const usable = (code) => typeof code === 'string' && !/^(Control|Alt|Meta|OS|F\d)/.test(code);
+
 const num = (v, min, max, def) => (Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : def);
 
 function clean(s) {
   const o = s && typeof s === 'object' ? s : {};
   const keys = {};
-  for (const [a, code] of Object.entries(o.keys ?? {})) if (ACTIONS[a] && !ACTIONS[a].fixed && typeof code === 'string') keys[a] = code;
+  for (const [a, code] of Object.entries(o.keys ?? {})) if (ACTIONS[a] && !ACTIONS[a].fixed && usable(code)) keys[a] = code;
   return {
     volume: num(o.volume, 0, 1, DEFAULTS.volume), music: num(o.music, 0, 1, DEFAULTS.music), effects: num(o.effects, 0, 1, DEFAULTS.effects),
     sensitivity: num(o.sensitivity, 0.2, 3, 1), invertY: !!o.invertY, shake: o.shake !== false, marker: o.marker !== false, keys,
@@ -66,6 +69,7 @@ export function keysFor(action) {
 
 // Cambia una tecla. Si ya la usaba otra acción, se intercambian: ninguna se queda sin tecla.
 export function bindKey(action, code) {
+  if (!usable(code)) return false;
   const keys = { ...settings.keys };
   const other = Object.keys(ACTIONS).find((a) => a !== action && keysFor(a).includes(code));
   if (other && ACTIONS[other].fixed) return false;

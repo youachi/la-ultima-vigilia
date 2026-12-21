@@ -111,8 +111,14 @@ export const decodeShot = (a) => ({ id: a[0], kind: SHOTS[a[1]], pos: { x: a[2],
 export const encodePickup = (i) => [i.id, KINDS.indexOf(i.kind), r(i.pos.x, 100), r(i.pos.y, 100), r(i.pos.z, 100), i.life < 3 ? 1 : 0];
 export const decodePickup = (a) => ({ id: a[0], kind: KINDS[a[1]], pos: { x: a[2], y: a[3], z: a[4] }, ending: !!a[5] });
 
-// Nombre de jugador: sin caracteres raros ni etiquetas, 16 letras como mucho
+// Código de sala a partir de lo que se escriba o se pegue: " ab3de", "AB3DE" o el enlace entero
+export function parseCode(text) {
+  const t = String(text ?? '');
+  return (/[?&]sala=([^&#]*)/i.exec(t)?.[1] ?? t).replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, CODE_LENGTH);
+}
+
+// Nombre de jugador: sin caracteres raros, invisibles ni etiquetas, 16 letras como mucho
 export function cleanName(name) {
-  const n = typeof name === 'string' ? name.replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16) : '';
+  const n = typeof name === 'string' ? [...name.slice(0, 200).normalize('NFC').replace(/[^\p{L}\p{N} ._-]|\p{Default_Ignorable_Code_Point}/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 16).join('').trim() : '';
   return n || 'Viajera';
 }

@@ -187,7 +187,7 @@ export async function startServer(options = {}) {
           // un fallo en una sala no debe tumbar las demás
           config.log(`[${r.code}] error: ${e.stack}`);
           r.broadcast({ k: 'error', error: 'La partida ha fallado y se ha cerrado.', code: 'fallo' });
-          for (const m of [...r.members.values()]) r.leave(m);
+          for (const m of [...r.members.values()]) try { r.leave(m); } catch { /* ya estaba rota */ }
           rooms.delete(r.code);
         }
       }
@@ -208,7 +208,7 @@ export async function startServer(options = {}) {
     async close() {
       clearTimeout(loop);
       clearInterval(heartbeat);
-      for (const r of rooms.values()) r.sendSave(); // que nadie pierda el progreso al apagar
+      for (const r of rooms.values()) r.sendSave(true); // que nadie pierda el progreso al apagar
       for (const ws of wss.clients) ws.close(1012, 'reinicio');
       setTimeout(() => { for (const ws of wss.clients) ws.terminate(); }, 500).unref();
       await new Promise((resolve) => { http.close(resolve); http.closeAllConnections?.(); });

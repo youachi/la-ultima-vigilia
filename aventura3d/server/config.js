@@ -9,8 +9,8 @@ export const config = {
   port: num('PORT', 3000),
   // 127.0.0.1 = solo este ordenador. Para que entre gente de fuera (o en un hosting): 0.0.0.0
   host: process.env.HOST || (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1'),
-  // Clave para firmar las partidas guardadas. Si no se pone, se inventa una al arrancar y las
-  // partidas de grupo guardadas dejan de valer cuando el servidor se reinicia.
+  // Clave para firmar las partidas guardadas. En tu ordenador puedes dejarla vacía (ver secret.js).
+  // En un hosting hay que ponerla: sin ella, las partidas dejan de valer al reiniciar.
   saveSecret: process.env.SAVE_SECRET || '',
   // Webs que pueden conectarse, separadas por comas. Vacío = solo la propia.
   allowedOrigins: (process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),

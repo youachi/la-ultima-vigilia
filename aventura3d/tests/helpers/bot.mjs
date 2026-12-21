@@ -289,8 +289,6 @@ export class Bot {
       return true;
     }
     // fase 3: soltar una bomba a sus pies y apartarse; esquivar de lado la embestida
-    const slime = this.s.enemies.find((e) => e.type === 'slime' && dist(e.pos, me.pos) < 2);
-    if (slime && boss.mode !== 'charge') { this.face(slime.pos); this.swing(); this.allowStill = true; return true; }
     if ((boss.mode === 'aim' && boss.modeT > 0.5) || boss.mode === 'charge') {
       const a = Math.atan2(me.pos.x - boss.pos.x, me.pos.z - boss.pos.z) + Math.PI / 2;
       this.go = { x: me.pos.x + Math.sin(a) * 3, z: me.pos.z + Math.cos(a) * 3 };
@@ -298,8 +296,13 @@ export class Bot {
       return true;
     }
     this.bombT = (this.bombT ?? 0) - 1;
-    if (d < 5 && me.bombs > 0 && this.bombT <= 0 && this.choose('bombas')) { this.b |= BTN.use; this.bombT = 100; }
-    this.go = d < 6 ? away() : boss.pos;
+    if (d < 5 && me.bombs > 0 && this.bombT <= 0 && this.choose('bombas')) { this.b |= BTN.use; this.bombT = 100; return true; }
+    // mientras llega la siguiente bomba, quitarse de encima a las babosas
+    const slime = this.s.enemies.find((e) => e.type === 'slime' && dist(e.pos, me.pos) < 2);
+    if (slime) { this.face(slime.pos); this.swing(); this.allowStill = true; return true; }
+    // con una bomba lista hay que esperarle cerca (se suelta a menos de 5 m); si no, lejos
+    const ready = me.bombs > 0 && this.bombT <= 0;
+    this.go = d < (ready ? 4 : 6) ? away() : boss.pos;
     return true;
   }
 

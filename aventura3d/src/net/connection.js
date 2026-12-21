@@ -125,9 +125,20 @@ export class Connection {
     this.setState('cerrada', reason);
   }
 
-  // Salida limpia: avisa al servidor para que libere el sitio
+  // Salida limpia: avisa al servidor para que libere el sitio. La conexión sigue abierta un
+  // momento por detrás, para recibir la última partida guardada.
   leave() {
-    this.send({ k: 'leave' });
+    const { ws } = this;
+    if (ws?.readyState === 1) {
+      this.ws = null;
+      const end = setTimeout(() => ws.close(), 3000);
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+        if (msg.k === 'save') this.onMessage(msg);
+        if (msg.k === 'left') { clearTimeout(end); ws.close(); }
+      };
+      ws.send(JSON.stringify({ k: 'leave' }));
+    }
     this.finish();
   }
 

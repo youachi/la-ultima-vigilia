@@ -19,7 +19,9 @@ const PAD = {
 };
 const MOUSE = { 0: 'attack', 1: 'lock', 2: 'use' };
 
-const isTyping = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '');
+// ¿La tecla es para el control elegido (escribir, mover un deslizador...)? Esc solo lo es al escribir
+const isTyping = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName ?? '')
+  && !(e.code === 'Escape' && /^(range|checkbox)$/.test(e.target.type));
 
 export class Input {
   constructor(canvas) {
@@ -41,6 +43,8 @@ export class Input {
     this.onUnlock = null;       // el navegador ha soltado el ratón (tecla Esc)
     let wasLocked = false;
     document.addEventListener('pointerlockchange', () => {
+      // la captura tarda un poco: si mientras tanto se ha abierto un menú, se suelta
+      if (this.isLocked && !this.wantLock) { this.free(); return; }
       if (wasLocked && !this.isLocked && !this.freeing) this.onUnlock?.();
       wasLocked = this.isLocked;
       this.freeing = false;
@@ -105,12 +109,14 @@ export class Input {
   }
 
   capture() {
+    this.wantLock = true;
     try {
       this.canvas.requestPointerLock?.()?.catch?.(() => {});
     } catch { /* sin captura: se puede arrastrar */ }
   }
 
   free() {
+    this.wantLock = false;
     if (!this.isLocked) return;
     this.freeing = true;
     document.exitPointerLock?.();

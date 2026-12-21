@@ -36,6 +36,8 @@ export function cleanSave(data) {
     kills,
     hours: Number.isFinite(data.hours) ? ((data.hours % 24) + 24) % 24 : 9.5,
     region: typeof data.region === 'string' ? data.region.slice(0, 40) : '',
+    // partida de grupo: a cuál pertenece (la pone el servidor)
+    ...(/^[a-z0-9]{8,32}$/.test(data.group) && { group: data.group }),
     savedAt: Number.isFinite(data.savedAt) ? data.savedAt : Date.now(),
   };
 }

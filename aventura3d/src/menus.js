@@ -2,8 +2,10 @@
 // Funcionan con ratón, teclado (Tab e Intro) y mando (cruceta y botón A).
 
 import { settings, changeSettings, ACTIONS, keysFor, bindKey, keyName } from './settings.js';
+import { parseCode } from './net/protocol.js';
+import { mainStep } from './sim/quests-data.js';
 import { LOOKS } from './looks.js';
-import { loadGroupSave } from './save.js';
+import { loadGroupSaves } from './save.js';
 import { drawMap } from './map-view.js';
 import * as ui from './ui.js';
 
@@ -15,6 +17,7 @@ export function setupMenus({ game, online, input, quality }) {
   // ---------------- Título ----------------
   click('btn-continue', () => game.continueGame());
   click('btn-new', () => {
+    game.readSave();
     if (!game.savedSave) return game.newGame();
     // empezar de cero borra la partida guardada: hay que confirmarlo
     $('title-buttons').hidden = true;
@@ -48,27 +51,47 @@ export function setupMenus({ game, online, input, quality }) {
   const onlineLooks = lookButtons('online-looks', (i) => { changeSettings({ look: i }); markLook(onlineLooks, i); });
   const lobbyLooks = lookButtons('lobby-looks', (i) => { changeSettings({ look: i }); online.session?.chooseLook(i); });
 
-  const invited = new URLSearchParams(location.search).get('sala')?.toUpperCase().slice(0, 5) ?? '';
+  const asked = new URLSearchParams(location.search).get('sala') ?? '';
+  const invited = parseCode(asked);
   $('online-code').value = invited;
-  const busy = (on) => { for (const id of ['btn-create', 'btn-create-saved', 'btn-join']) $(id).disabled = on; };
+  // se puede escribir el código o pegar el enlace entero
+  $('online-code').addEventListener('input', (e) => {
+    const code = parseCode(e.target.value);
+    if (code !== e.target.value) e.target.value = code;
+  });
+  const busy = (on) => { for (const b of [$('btn-create'), $('btn-join'), ...$('online-saves').children]) b.disabled = on; };
   const error = (text) => { $('online-error').textContent = text; busy(false); };
   online.onError = (text) => error(text);
   const go = (fn) => { error(''); busy(true); fn(); };
   const join = () => {
-    const code = $('online-code').value.trim().toUpperCase();
+    const code = parseCode($('online-code').value);
     if (code.length !== 5) return error('El código tiene 5 letras o números.');
     return go(() => online.join(code));
   };
-  click('btn-create', () => go(() => online.create(false)));
-  click('btn-create-saved', () => go(() => online.create(true)));
+  click('btn-create', () => go(() => online.create()));
+  // un botón por cada partida de grupo guardada
+  const drawSaves = () => {
+    $('online-saves').replaceChildren(...loadGroupSaves().map((saved) => {
+      const { info } = saved;
+      const step = mainStep({ flags: new Set(info.flags), talked: new Set(info.talked), collected: new Set(info.collected), kills: info.kills });
+      const b = document.createElement('button');
+      b.textContent = 'Seguir la partida de grupo';
+      const small = document.createElement('small');
+      small.textContent = `${step?.text ?? 'Historia terminada'} · ${info.coins} monedas · ${ui.formatDate(info.savedAt)}`;
+      b.append(small);
+      b.addEventListener('click', () => { game.sfx.select(); go(() => online.create(saved)); });
+      return b;
+    }));
+  };
   click('btn-join', join);
+  const backToTitle = () => { online.cancel(); game.setState('title'); };
   for (const id of ['online-code', 'online-name']) {
     $(id).addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') game.setState('title');
+      if (e.key === 'Escape') backToTitle();
       if (e.key === 'Enter' && $('online-code').value) join();
     });
   }
-  click('btn-online-back', () => { online.connection?.finish(); game.setState('title'); });
+  click('btn-online-back', backToTitle);
 
   // ---------------- Sala de espera ----------------
   online.onLobby = () => {
@@ -142,6 +165,8 @@ export function setupMenus({ game, online, input, quality }) {
   }
   $('opt-quality').addEventListener('change', (e) => quality.set(e.target.value));
 
+  let stopListening = () => {}; // deja de esperar una tecla (solo puede esperar un botón a la vez)
+  let enableTimer = 0;
   const drawKeys = () => {
     const box = $('opt-keys');
     box.replaceChildren();
@@ -154,15 +179,23 @@ export function setupMenus({ game, online, input, quality }) {
       const b = document.createElement('button');
       b.textContent = keysFor(action).map(keyName).join(' o ');
       b.addEventListener('click', () => {
+        stopListening();
+        clearTimeout(enableTimer);
+        const before = b.textContent;
         b.textContent = 'Pulsa una tecla…';
         input.enabled = false;
         const done = (e) => {
           e.preventDefault();
           e.stopPropagation();
-          window.removeEventListener('keydown', done, true);
-          if (e.code !== 'Escape' && !bindKey(action, e.code)) ui.toast('Esa tecla no se puede cambiar');
-          setTimeout(() => { input.enabled = true; }, 50);
+          stopListening();
+          if (e.code !== 'Escape' && !bindKey(action, e.code)) ui.toast('Esa tecla no se puede usar');
           drawKeys();
+        };
+        stopListening = () => {
+          window.removeEventListener('keydown', done, true);
+          b.textContent = before;
+          enableTimer = setTimeout(() => { input.enabled = true; }, 50);
+          stopListening = () => {};
         };
         window.addEventListener('keydown', done, true);
       });
@@ -176,11 +209,10 @@ export function setupMenus({ game, online, input, quality }) {
   // ---------------- Al cambiar de pantalla ----------------
   const FIRST = { title: 'btn-new', online: 'online-name', lobby: 'btn-start', pause: 'btn-resume', options: 'btn-options-back', map: 'btn-map-close', gameover: 'btn-retry', ending: 'btn-ending' };
   ui.onScreen((name) => {
+    stopListening();
     if (name === 'title') { closeConfirm(); if (game.savedSave) $('btn-continue').focus(); else $('btn-new').focus(); return; }
     if (name === 'online') {
-      const saved = loadGroupSave();
-      $('btn-create-saved').hidden = !saved;
-      if (saved) $('btn-create-saved').textContent = `Seguir la partida de grupo (${saved.info.coins} monedas, ${ui.formatDate(saved.info.savedAt)})`;
+      drawSaves();
       $('online-invite').hidden = !invited;
       markLook(onlineLooks, settings.look);
       busy(false);
@@ -196,6 +228,13 @@ export function setupMenus({ game, online, input, quality }) {
     $(FIRST[name])?.focus();
   });
   setInterval(() => { if (game.state === 'map') drawMap(game); }, 500);
+  // Tab también cierra el mapa. Se mira antes que nadie (true): si no, solo movería el botón elegido
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Tab' || game.state !== 'map' || input.bindings.Tab !== 'map') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.repeat) game.setState('play');
+  }, true);
 
   // ---------------- Mando ----------------
   // La cruceta (o el stick) salta de botón en botón; A lo pulsa.

@@ -26,7 +26,7 @@ import { SessionView } from './views/session-view.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { Dialogue } from './dialogue.js';
-import { loadSave, writeSave } from './save.js';
+import { loadSave, writeSave, takeSolo, ownsSolo } from './save.js';
 import { settings } from './settings.js';
 import * as ui from './ui.js';
 
@@ -35,6 +35,8 @@ const LOCK_RANGE = 20;      // distancia para fijar un objetivo
 const HEAR = 14;            // a esta distancia los sonidos bajan a la mitad
 const MENUS = new Set(['title', 'online', 'lobby', 'pause', 'options', 'map', 'gameover', 'ending']);
 const BEFORE_PLAYING = new Set(['title', 'online', 'lobby']);
+const OTHER_TAB = 'Has abierto esta partida en otra pestaña: sigue jugando allí.';
+const CANT_SAVE = 'No se puede guardar: el navegador no lo permite o no le queda sitio.';
 const SILENT_MUSIC = { setMood() {} };
 
 export class Game {
@@ -61,6 +63,7 @@ export class Game {
     this.stepDistance = 0;
     this.fightT = 0;        // segundos que quedan de música de combate
     this.onLeave = () => {}; // lo usa la partida en línea para despedirse
+    this.cancelOnline = () => {}; // lo usa la partida en línea: olvida la entrada que esté en curso
     this.onPad = () => {};   // lo usan los menús para moverse con el mando
     this.setSession(new LocalSession(world.phys));
     this.toTitle();
@@ -115,13 +118,26 @@ export class Game {
 
   toTitle(message = '') {
     if (this.state && !BEFORE_PLAYING.has(this.state)) this.setSession(new LocalSession(this.world.phys));
-    this.savedSave = loadSave();
-    ui.setTitleSave(this.savedSave);
+    this.readSave();
     this.setState('title');
     if (message) ui.toast(message, 6000);
   }
 
+  readSave() {
+    this.savedSave = loadSave();
+    ui.setTitleSave(this.savedSave);
+  }
+
+  // Otra pestaña ha guardado algo
+  storageChanged() {
+    if (this.state === 'title') this.readSave();
+    else if (this.soloStarted && !ownsSolo()) this.toTitle(OTHER_TAB);
+  }
+
   startSolo(save) {
+    this.cancelOnline();
+    takeSolo();
+    this.saveFailed = false;
     this.setSession(new LocalSession(this.world.phys, save));
     this.soloStarted = true;
     this.input.yaw = this.player.facing;
@@ -130,7 +146,7 @@ export class Game {
     if (!save) this.saveWanted = true;
   }
   newGame() { this.startSolo(null); }
-  continueGame() { this.startSolo(this.savedSave); }
+  continueGame() { this.startSolo(loadSave()); } // se lee ahora: otra pestaña puede haberla cambiado
 
   // La partida en línea ya ha empezado y tenemos la primera foto
   enterOnline(session) {
@@ -145,7 +161,7 @@ export class Game {
     if (this.session.online) this.onLeave();
     else {
       if (!this.player.dead) this.trySave(true);
-      this.toTitle();
+      if (this.state !== 'title') this.toTitle(this.saveFailed ? CANT_SAVE : '');
     }
   }
 
@@ -157,16 +173,19 @@ export class Game {
   trySave(force = false) {
     const p = this.player;
     if (!force && (!p.body.onGround || p.swimming || p.dead)) return;
+    if (!ownsSolo()) { this.toTitle(OTHER_TAB); return; }
     const ok = writeSave(this.session.toSave());
     this.saveWanted = false;
     this.saveTimer = AUTOSAVE_EVERY;
     if (ok) ui.showSaved();
+    else if (!this.saveFailed) ui.toast(CANT_SAVE, 8000);
+    this.saveFailed = !ok;
   }
 
   // Al cerrar o recargar la página: último intento, aunque esté saltando o nadando
   saveBeforeClosing() {
     // sin «soloStarted» se guardaría la isla vacía que se ve detrás del título, borrando la partida
-    if (!this.soloStarted || this.player.dead) return;
+    if (!this.soloStarted || this.player.dead || !ownsSolo()) return;
     this.trySave(true);
   }
 
@@ -205,6 +224,11 @@ export class Game {
     else session.idle(dt);
     for (const e of session.takeEvents()) this.onEvent(e);
 
+    // La partida cree que estamos hablando, pero aquí no hay diálogo (se ha recargado la página a
+    // media charla, por ejemplo): se da por cancelada para no quedarnos clavados
+    this.ghostTalk = this.state === 'play' && this.player.talkingTo ? (this.ghostTalk ?? 0) + dt : 0;
+    if (this.ghostTalk > 1) { session.endTalk(true); this.ghostTalk = 0; }
+
     if (playing) this.afterStep(dt);
     input.endStep();
   }
@@ -215,12 +239,12 @@ export class Game {
     switch (this.state) {
       case 'title':
         input.yaw += dt * 0.15; // la cámara da vueltas alrededor de Tavi
-        if (accept) this.startSolo(this.savedSave);
+        if (accept) this.continueGame();
         break;
       case 'online':
       case 'lobby':
         input.yaw += dt * 0.15;
-        if (input.wasPressed('menu') && this.state === 'online') this.setState('title');
+        if (input.wasPressed('menu') && this.state === 'online') { this.cancelOnline(); this.setState('title'); }
         break;
       case 'play':
         if (input.wasPressed('menu')) this.setState('pause');
@@ -515,6 +539,7 @@ export class Game {
   // ---------------- Final ----------------
 
   startEnding() {
+    if (this.dialogue.active) this.session.endTalk(true); // otro ha encendido el faro mientras hablabas
     this.dialogue.active = false;
     this.lockId = null;
     this.setState('ending');

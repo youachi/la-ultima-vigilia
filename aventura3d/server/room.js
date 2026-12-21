@@ -21,12 +21,14 @@ const LOBBY_MINUTES = 20;
 const VIEW = 95;           // solo se envía lo que está a menos de esta distancia (m)
 const EVENT_VIEW = 80;
 const LOOKS = 8;
-const SAVE_EVERY = 5 * 60; // pasos entre envíos de la partida guardada (5 s)
+const SAVE_EVERY = 2 * 60; // pasos entre envíos de la partida guardada (2 s, y solo si hay algo nuevo)
+const SHIELD_EVERY = 15000; // al volver de un corte eres invulnerable 2 s, pero no más a menudo que esto (ms)
 const MAX_BUFFERED = 128 * 1024; // si un cliente no da abasto, se salta fotos
 
 export class Room {
   constructor(code, phys, { save = null, sign, onEmpty }) {
     this.code = code;
+    this.group = save?.group ?? randomBytes(8).toString('hex'); // distingue unas partidas guardadas de otras
     this.sign = sign;
     this.onEmpty = onEmpty;
     this.sim = new Simulation({ phys: new Physics(phys), save, solo: false });
@@ -77,7 +79,10 @@ export class Room {
       m.credit = 0;
       m.pickups = '';
       m.player.away = false;
-      m.player.invuln = 2;
+      if (Date.now() - (m.shieldAt ?? 0) > SHIELD_EVERY) {
+        m.player.invuln = 2;
+        m.shieldAt = Date.now();
+      }
       this.welcome(m);
       this.toast(`${m.player.name} ha vuelto`, m.player.id);
       return m;
@@ -97,7 +102,6 @@ export class Room {
     m.link = null;
     m.goneAt = Date.now();
     m.player.away = true;
-    m.player.talkingTo = null;
     // si era quien mandaba en la sala de espera, que mande otro que siga conectado
     const other = [...this.members.values()].find((o) => o.link);
     if (this.hostId === m.player.id && other) this.hostId = other.player.id;
@@ -106,7 +110,9 @@ export class Room {
   }
 
   leave(m) {
-    if (!this.members.delete(m.player.id)) return;
+    if (!this.members.has(m.player.id)) return;
+    this.sendSave(true); // que se lleve lo último conseguido
+    this.members.delete(m.player.id);
     this.sim.removePlayer(m.player.id);
     if (this.hostId === m.player.id) this.hostId = [...this.members.keys()][0] ?? null;
     this.sendMembers();
@@ -131,7 +137,7 @@ export class Room {
         if (m.queue.length > MAX_QUEUE) m.queue.splice(0, m.queue.length - MAX_QUEUE);
         break;
       case 'item': this.sim.selectItem(m.player, msg.i); break;
-      case 'endTalk': this.sim.endTalk(m.player); break;
+      case 'endTalk': this.sim.endTalk(m.player, msg.cancel === true); break;
       case 'start':
         if (m.player.id === this.hostId && !this.started) {
           this.started = true;
@@ -196,10 +202,7 @@ export class Room {
       this.sendProgress([...this.members.values()]);
     }
     if (sim.tick % SNAPSHOT_EVERY === 0) for (const m of this.members.values()) this.sendSnapshot(m);
-    if (sim.tick % SAVE_EVERY === 0 && this.savedProgress !== sim.progress) {
-      this.savedProgress = sim.progress;
-      this.sendSave();
-    }
+    if (sim.tick % SAVE_EVERY === 0) this.sendSave();
   }
 
   // ---------------- Envíos ----------------
@@ -227,8 +230,10 @@ export class Room {
 
   // La partida del grupo la guarda cada jugador en su navegador, firmada: sin la firma del
   // servidor nadie puede inventarse una partida con todo conseguido
-  sendSave() {
-    const data = JSON.stringify({ ...this.sim.toSave(), version: 2, savedAt: Date.now() });
+  sendSave(always = false) {
+    if (!this.started || (!always && this.savedProgress === this.sim.progress)) return; // nada nuevo
+    this.savedProgress = this.sim.progress;
+    const data = JSON.stringify({ ...this.sim.toSave(), group: this.group, version: 2, savedAt: Date.now() });
     this.broadcast({ k: 'save', data, sig: this.sign(data) });
   }
 

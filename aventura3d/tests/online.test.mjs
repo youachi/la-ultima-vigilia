@@ -5,7 +5,8 @@ import { WebSocket } from 'ws';
 import { testServer, party, Robot, sleep } from './helpers/robots.mjs';
 import { BTN, NO_CMD } from '../src/sim/player.js';
 import { PLAYER as P } from '../src/sim/config.js';
-import { PROTOCOL } from '../src/net/protocol.js';
+import { WORLD } from '../src/sim/world-data.js';
+import { PROTOCOL, parseCode, cleanName } from '../src/net/protocol.js';
 
 const server = await testServer();
 after(() => server.close());
@@ -296,6 +297,93 @@ test('con la pestaña oculta no se acumulan sucesos, y al volver se sigue en la 
   const seen = b.session.players.get(a.me.id);
   assert.ok(gap(seen.pos, official(room, a).pos) < 0.1, 'al volver ve a la otra persona donde está');
   stop();
+});
+
+test('al salir se recibe lo último conseguido, y la sala de espera no manda partidas vacías', async () => {
+  const { robots: [a], room, stop } = await party(server, 1);
+  room.sim.setFlag('luz');
+  await sleep(60);
+  a.save = null;
+  a.connection.leave();
+  assert.ok(await a.until(() => a.save, 2000), 'no llega el guardado al salir');
+  const data = JSON.parse(a.save.data);
+  assert.ok(data.flags.includes('luz'));
+  assert.match(data.group, /^[a-z0-9]{8,32}$/);
+  stop();
+
+  const lobby = await testServer();
+  const b = new Robot(lobby);
+  await b.create();
+  await lobby.close(); // el hosting reinicia el servidor con la sala sin empezar
+  await sleep(300);
+  assert.equal(b.save, null);
+  b.stop?.();
+});
+
+test('la partida seguida conserva su identificador', async () => {
+  const first = await party(server, 1);
+  first.room.sim.setFlag('arco');
+  await sleep(60);
+  first.robots[0].connection.leave();
+  await first.robots[0].until(() => first.robots[0].save, 2000);
+  const { save } = first.robots[0];
+  first.stop();
+  const second = await party(server, 1, { save });
+  assert.equal(second.room.group, JSON.parse(save.data).group);
+  second.stop();
+});
+
+test('un corte a media charla no la estropea, y una charla interrumpida no cuenta', async () => {
+  const { robots: [a], room, stop } = await party(server, 1, { network: { latency: 60 } });
+  const p = official(room, a);
+  p.talkingTo = 'ilen';
+  p.talkT = 0;
+  a.connection.ws.terminate();
+  assert.ok(await a.until(() => a.connection.state === 'reconectando'));
+  assert.ok(await a.until(() => a.connection.state === 'dentro', 5000));
+  a.session.endTalk();
+  assert.ok(await a.until(() => room.sim.talked.has('ilen')), 'la charla no ha contado');
+  p.talkingTo = 'odon';
+  p.talkT = 0;
+  a.session.endTalk(true);
+  assert.ok(await a.until(() => !p.talkingTo));
+  assert.ok(!room.sim.talked.has('odon'));
+  stop();
+});
+
+test('reconectar una y otra vez no hace invulnerable', async () => {
+  const { robots: [a], room, stop } = await party(server, 1);
+  const p = official(room, a);
+  const back = async () => {
+    a.connection.ws.terminate();
+    await a.until(() => a.connection.state === 'reconectando');
+    await a.until(() => a.connection.state === 'dentro', 5000);
+  };
+  await back();
+  assert.ok(p.invuln > 1, 'la primera vez sí protege');
+  p.invuln = 0;
+  await back();
+  assert.ok(p.invuln <= 0, 'la segunda seguida no');
+  stop();
+});
+
+test('mientras suena el final nadie recibe daño', async () => {
+  const { robots: [a, b], room, stop } = await party(server, 2);
+  const { sim } = room;
+  sim.setFlag('luz');
+  const p = official(room, a);
+  p.respawn(WORLD.lighthouse.x, WORLD.lighthouse.z + WORLD.lighthouse.r + 1);
+  sim.interact(p);
+  assert.ok(sim.flags.has('faro'));
+  for (const r of [a, b]) assert.equal(sim.hurtPlayer(official(room, r), 2, 0, 0), false);
+  stop();
+});
+
+test('códigos pegados y nombres raros', () => {
+  for (const t of [' 54nw9', '54NW9 ', 'https://x.onrender.com/?sala=54NW9', 'http://localhost:3000/?debug&sala=54nw9#a']) assert.equal(parseCode(t), '54NW9', t);
+  assert.equal(parseCode(null), '');
+  assert.equal(cleanName('\u3164\u200b'), 'Viajera');
+  assert.equal(cleanName('Jose\u0301 <b>'), 'José b');
 });
 
 test('pasados 60 s sin volver se libera el sitio; al salir bien, al momento', async () => {

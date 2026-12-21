@@ -8,7 +8,7 @@
 import { Connection } from './connection.js';
 import { NetSession } from './net-session.js';
 import { settings } from '../settings.js';
-import { loadGroupSave, writeGroupSave, loadSeat, writeSeat } from '../save.js';
+import { writeGroupSave, loadSeat, writeSeat } from '../save.js';
 import * as ui from '../ui.js';
 
 // El servidor es el mismo que ha servido la página
@@ -22,6 +22,7 @@ export class OnlineGame {
     this.onLobby = () => {}; // el menú se redibuja cuando cambia la sala de espera
     this.onError = () => {}; // aviso en el menú (código que no existe, sala llena...)
     game.onLeave = () => this.leave();
+    game.cancelOnline = () => this.cancel();
   }
 
   get profile() { return { name: settings.name, look: settings.look }; }
@@ -32,7 +33,10 @@ export class OnlineGame {
     this.connection?.finish();
     const session = { net: null };
     const connection = new Connection(serverUrl(), {
-      onMessage: (m) => { if (connection === this.connection) this.receive(m, session.net); },
+      onMessage: (m) => {
+        if (m.k === 'save') this.keepSave(m); // también la última, que llega justo después de salir
+        else if (connection === this.connection) this.receive(m, session.net);
+      },
       onState: (state, reason) => { if (connection === this.connection) this.stateChanged(state, reason); },
     });
     this.connection = connection;
@@ -40,8 +44,8 @@ export class OnlineGame {
     action(connection);
   }
 
-  create(useSave) {
-    const saved = useSave ? loadGroupSave() : null;
+  // saved: una de loadGroupSaves(), para seguirla
+  create(saved = null) {
     this.open((c) => c.create(this.profile, saved && { data: saved.data, sig: saved.sig }));
   }
   join(code) { this.open((c) => c.join(code, this.profile)); }
@@ -68,12 +72,29 @@ export class OnlineGame {
         break;
       case 'members': this.onLobby(); break;
       case 'toast': ui.toast(msg.text); break;
-      case 'save': writeGroupSave(msg); ui.showSaved(); break;
       case 's': // primera foto: ya se puede jugar
         if (this.game.session !== session) this.game.enterOnline(session);
         break;
       case 'error': this.finish(msg.error); break;
     }
+  }
+
+  keepSave(msg) {
+    const ok = writeGroupSave(msg);
+    if (ok) ui.showSaved();
+    else if (ok === false && !this.saveFailed) ui.toast('No se puede guardar la partida de grupo en este navegador.', 8000);
+    this.saveFailed = ok === false;
+  }
+
+  // Olvida una entrada a medias (se ha pulsado Esc, Volver, o se ha empezado otra partida)
+  cancel() {
+    const c = this.connection;
+    if (!c || this.game.session === this.session) return;
+    this.connection = null; // lo que llegue de ella ya no cuenta
+    this.session = null;
+    writeSeat(null);
+    ui.setNetStatus('');
+    c.leave();
   }
 
   stateChanged(state, reason) {

@@ -8,8 +8,9 @@ const onlineServer = {
   apply: 'serve',
   async configureServer(vite) {
     const { startServer } = await import('./server/server.js');
+    const { localSecret } = await import('./server/secret.js');
     try {
-      const server = await startServer({ port: ONLINE_PORT, host: '127.0.0.1', log() {} });
+      const server = await startServer({ port: ONLINE_PORT, host: '127.0.0.1', log() {}, saveSecret: localSecret() });
       vite.httpServer?.on('close', () => server.close());
     } catch (e) {
       vite.config.logger.warn(`Sin partidas en línea: ${e.message}`);

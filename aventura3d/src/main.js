@@ -13,6 +13,7 @@ import { createMusic } from './music.js';
 import { Game } from './game.js';
 import { OnlineGame } from './net/online-game.js';
 import { setupMenus } from './menus.js';
+import { loadQuality, writeQuality } from './save.js';
 import { createEnemyView, ENEMY_TYPES } from './views/enemy-view.js';
 import { PlayerView } from './views/player-view.js';
 import * as ui from './ui.js';
@@ -63,7 +64,7 @@ await progress(0.82);
 
 // Calidad gráfica: alta / media / baja (en Opciones, o tecla G). Se recuerda en este navegador.
 // Si el jugador no la ha elegido, empieza en alta y baja sola si el ordenador va justo.
-let quality = localStorage.getItem('tavi-calidad');
+let quality = loadQuality();
 const autoQuality = createAutoQuality(!QUALITIES.includes(quality));
 if (!QUALITIES.includes(quality)) quality = 'alta';
 function applyQuality(q, chosen = false) {
@@ -72,7 +73,7 @@ function applyQuality(q, chosen = false) {
   setShadowQuality(world.sun, q);
   world.grass.setQuality(q);
   if (chosen) {
-    localStorage.setItem('tavi-calidad', q);
+    writeQuality(q);
     autoQuality.stop();
   }
 }
@@ -194,6 +195,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // ---------------- Imprevistos ----------------
+window.addEventListener('storage', () => game.storageChanged()); // otra pestaña ha guardado
 window.addEventListener('pagehide', () => game.saveBeforeClosing());
 
 // La tarjeta gráfica se ha reiniciado (pasa al suspender el PC o actualizar el controlador): se

@@ -20,14 +20,18 @@ npm start
 Abre http://localhost:3000. Hace falta un navegador reciente (Chrome, Edge o Firefox) con la
 aceleración gráfica encendida.
 
-- **En solitario:** «Empezar la aventura». Se guarda sola en tu navegador.
+- **En solitario:** «Empezar la aventura». Se guarda sola en tu navegador. Si la abres en dos pestañas,
+  sigue la última y la otra se aparta.
 - **Con amigos:** «Jugar con amigos» → «Crear una partida nueva» → «Copiar el enlace para invitar».
   Quien lo abra solo tiene que elegir nombre y ropa. También vale el código de 5 letras.
   - Con `npm start`, el servidor solo se ve desde tu propio ordenador (puedes probarlo con dos
     ventanas). Para jugar con alguien de fuera hay que publicarlo: mira «Publicarlo en internet».
   - Si a alguien se le corta la conexión, vuelve solo a su sitio. Tiene 60 segundos, aunque recargue.
   - El progreso del grupo se guarda en el navegador de cada persona. Otro día, cualquiera puede
-    abrirlo con «Seguir la partida de grupo».
+    abrirlo con «Seguir la partida de grupo». Se recuerdan hasta 6 partidas distintas: empezar una
+    nueva no borra las demás.
+  - Esas partidas solo valen en el servidor que las creó: van firmadas para que nadie haga trampas.
+    En tu ordenador la clave está en el archivo `.clave-partidas`; si lo borras, dejan de valer.
 
 ## Controles
 
@@ -80,7 +84,8 @@ Límites del plan gratuito (documentación de Render, consultada el 21-12-2026):
   unos 60 MB por persona y hora, así que dan para unas 20 horas al mes de un grupo de cuatro.
 - Render puede reiniciarlo en cualquier momento. La partida se cierra, pero el progreso está guardado.
 
-Los ajustes del servidor (puerto, límites, clave) son variables de entorno: ver `.env.example`.
+Los ajustes del servidor (puerto, límites, clave) son variables de entorno: ver `.env.example`. En tu
+ordenador puedes ponerlos en un archivo `.env`.
 
 ## Desarrollo
 
@@ -99,6 +104,7 @@ quedan en `tests/salida/`):
 |---|---|
 | `node tests/navegador/dos-ventanas.mjs` | dos personas juegan juntas: sala, combate, reanimar, reconectar |
 | `node tests/navegador/pantallas.mjs` | una captura de cada pantalla, sala y fase del jefe |
+| `node tests/navegador/menus.mjs` | menús, teclas, dos pestañas y partidas de grupo guardadas |
 | `node tests/navegador/imprevistos.mjs` | cerrar en pleno salto, partida guardada rota, reinicio de la tarjeta gráfica |
 | `node tests/navegador/mando.mjs` | menús y juego con un mando simulado, opciones y teclas |
 | `node tests/navegador/seis-lugares.mjs` | seis sitios de la isla, de día y de noche |

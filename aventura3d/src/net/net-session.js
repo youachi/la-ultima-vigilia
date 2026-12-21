@@ -250,7 +250,7 @@ export class NetSession {
     this.connection.send({ k: 'item', i });
   }
 
-  endTalk() { this.connection.send({ k: 'endTalk' }); }
+  endTalk(cancel = false) { this.connection.send({ k: 'endTalk', ...(cancel && { cancel }) }); }
   respawn() {}            // en línea lo decide el servidor
   start() { this.connection.send({ k: 'start' }); }
   chooseLook(i) { this.connection.send({ k: 'look', i }); }

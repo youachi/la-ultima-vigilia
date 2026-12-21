@@ -2,6 +2,7 @@ node_modules/
 dist/
 .env
 .env.local
+.clave-partidas
 *.log
 # capturas y medidas que generan las pruebas en navegador
 aventura3d/tests/salida/

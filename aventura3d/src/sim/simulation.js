@@ -186,7 +186,7 @@ export class Simulation {
 
   // Daño a un jugador (en medios corazones) desde (fromX, fromZ)
   hurtPlayer(p, amount, fromX, fromZ, { push = true, force = false } = {}) {
-    if (p.dead || p.down > 0 || p.away || p.talkingTo) return false;
+    if (p.dead || p.down > 0 || p.away || p.talkingTo || p.calm > 0) return false;
     if (!force && (p.invuln > 0 || p.dodging)) return false;
     p.hp = Math.max(0, p.hp - amount);
     p.invuln = P.invulnTime;
@@ -244,7 +244,10 @@ export class Simulation {
       case 'enter': this.travel(p, D.inside, 0); this.setFlag('cripta'); break;
       case 'exit': this.travel(p, D.outside, Math.PI); break;
       case 'light':
-        if (this.setFlag('faro')) this.emit({ t: 'ending', p: p.id });
+        if (this.setFlag('faro')) {
+          this.emit({ t: 'ending', p: p.id });
+          for (const q of this.players.values()) q.calm = 25; // nadie recibe daño mientras ve el final
+        }
         break;
       case 'chest': {
         const c = D.chests.find((q) => q.id === it.id);
@@ -280,11 +283,12 @@ export class Simulation {
     this.emit({ t: 'travel', p: p.id });
   }
 
-  // El jugador ha terminado de leer
-  endTalk(p) {
+  // El jugador ha terminado de leer. cancel = la charla se ha interrumpido: no cuenta
+  endTalk(p, cancel = false) {
     if (!p.talkingTo) return;
     const id = p.talkingTo;
     p.talkingTo = null;
+    if (cancel) { p.talkQuest = null; return; }
     if (!this.talked.has(id)) {
       this.talked.add(id);
       this.progress++;
@@ -669,6 +673,7 @@ export class Simulation {
       if (p.away) continue;
       if (p.dead || p.down > 0) fallen++;
       else standing++;
+      if (p.calm > 0) p.calm -= dt;
 
       // las flechas y las bombas se recuperan solas: nunca te quedas sin poder seguir
       p.arrowT = p.arrows < P.maxArrows ? (p.arrowT ?? 0) + dt : 0;
