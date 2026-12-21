@@ -1,4 +1,4 @@
-﻿# Tavi y los Faros de Nimbra
+# Tavi y los Faros de Nimbra
 
 Aventura de acción en una isla abierta en 3D, para **1 a 4 personas**, en el navegador. La niebla
 se ha tragado los faros de Nimbra y Tavi, aprendiz de cartógrafa, sale a averiguar por qué.
@@ -74,8 +74,9 @@ Límites del plan gratuito (documentación de Render, consultada el 21-12-2026):
 
 - Se duerme tras 15 minutos sin nadie; la primera visita después tarda alrededor de un minuto.
   Mientras alguien juega no se duerme.
-- 0,1 CPU y 512 MB: por eso `render.yaml` limita a 4 salas a la vez.
-- 5 GB de salida al mes. La primera visita descarga unos 9 MB, y luego quedan en el navegador.
+- 0,1 CPU y 512 MB: por eso `render.yaml` limita a 3 salas a la vez.
+- 5 GB de salida al mes. La primera visita descarga unos 9 MB, que quedan en el navegador. Jugar gasta
+  unos 60 MB por persona y hora, así que dan para unas 20 horas al mes de un grupo de cuatro.
 - Render puede reiniciarlo en cualquier momento. La partida se cierra, pero el progreso está guardado.
 
 Los ajustes del servidor (puerto, límites, clave) son variables de entorno: ver `.env.example`.
@@ -100,6 +101,7 @@ quedan en `tests/salida/`):
 | `node tests/navegador/recorrido.mjs` | capturas y rendimiento en 9 lugares y en combate |
 | `node tests/navegador/aguante.mjs 10` | 10 minutos de juego: errores, memoria y tiempos |
 | `node tests/largas/online-10min.mjs 10` | 4 jugadores automáticos con mala red |
+| `node tests/largas/carga.mjs` | cuánta CPU y tráfico gasta una sala en el servidor |
 
 ## Cómo está hecho
 

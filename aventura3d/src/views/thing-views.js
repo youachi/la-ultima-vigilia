@@ -3,6 +3,33 @@
 
 import * as THREE from 'three';
 
+// Bola de bruma: opaca en el centro, deshilachada en el borde y con remolinos por dentro
+const mistTime = { value: 0 };
+function mistBall() {
+  const material = new THREE.ShaderMaterial({
+    uniforms: { t: mistTime },
+    transparent: true, depthWrite: false,
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      void main() { vP = position * 9.0; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vV = -p.xyz; gl_Position = projectionMatrix * p; }`,
+    fragmentShader: `uniform float t; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      void main() {
+        float f = max(0.0, dot(normalize(vN), normalize(vV)));
+        float swirl = sin(vP.x * 2.1 + t * 5.0 + sin(vP.y * 2.7 - t * 4.0)) * sin(vP.z * 2.4 - t * 3.0 + vP.y);
+        vec3 c = mix(vec3(0.24, 0.13, 0.42), vec3(0.95, 0.82, 1.25), smoothstep(0.35, 1.0, f + swirl * 0.22));
+        gl_FragColor = vec4(c, smoothstep(0.0, 0.75, f + swirl * 0.18) * 0.92);
+      }`,
+  });
+  const ball = new THREE.Group();
+  const geo = new THREE.SphereGeometry(0.27, 20, 16);
+  for (const [x, y, z, r] of [[0, 0, 0, 1], [0.1, 0.07, 0.06, 0.62], [-0.09, -0.04, 0.09, 0.7], [0.02, -0.09, -0.08, 0.55]]) {
+    const puff = new THREE.Mesh(geo, material);
+    puff.position.set(x, y, z);
+    puff.scale.setScalar(r);
+    ball.add(puff);
+  }
+  return ball;
+}
+
 let shared = null;
 function getShared() {
   if (shared) return shared;
@@ -49,7 +76,7 @@ function getShared() {
     coin, bomb, arrow,
     heart: new THREE.Mesh(heartGeo, red),
     light: new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 1), light),
-    mist: new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 2), new THREE.MeshStandardMaterial({ color: '#c7b8dc', emissive: '#7a5fa8', emissiveIntensity: 0.9, transparent: true, opacity: 0.85, roughness: 1 })),
+    mist: mistBall(),
     flame: new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshStandardMaterial({ color: '#ffd98a', emissive: '#ff8a2c', emissiveIntensity: 7 })),
   };
   for (const o of Object.values(shared)) o.traverse((m) => { m.castShadow = true; });
@@ -98,7 +125,9 @@ export class ShotView {
         m.add(this.flame);
       }
     } else if (s.kind === 'mist') {
-      m.scale.setScalar(1 + Math.sin(this.t * 18) * 0.12);
+      mistTime.value = this.t;
+      m.rotation.set(this.t * 3, this.t * 4.2, 0);
+      m.scale.setScalar(1 + Math.sin(this.t * 18) * 0.1);
     } else {
       // la bomba late cada vez más deprisa
       const hurry = Math.max(0, 1.8 - s.life);

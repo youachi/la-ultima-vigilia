@@ -544,11 +544,14 @@ export function createRealHuman(look) {
     if (!tails.length) return;
     wind += (Math.min(1, speed / 7) - wind) * (1 - Math.exp(-dt * 5));
     windT += dt * (2 + wind * 9);
+    // Si el cuerpo se inclina hacia delante (al atacar), la tela cae: no se queda de pie sobre la cabeza
+    const m = tails[0].strip.parent.matrixWorld.elements;
+    const lean = Math.atan2(-m[9], Math.hypot(m[5], 1e-6) * Math.sign(m[5] || 1));
+    const lift = Math.max(0.05, 0.1 + wind * 1.05 - Math.max(0, lean)); // ángulo respecto a la espalda
     for (const { strip, len, rest, phase } of tails) {
       const p = strip.geometry.attributes.position;
       for (let i = 0; i < p.count; i++) {
         const t = -rest[i * 3 + 1] / len; // 0 en el cuello, 1 en la punta
-        const lift = 0.1 + wind * 1.05;   // ángulo respecto a la vertical
         const ripple = Math.sin(windT - t * 4 + phase) * (0.012 + 0.03 * wind) * t;
         const d = t * len;
         p.setXYZ(i, rest[i * 3] * (1 - 0.15 * t) + Math.sin(windT * 0.7 + phase) * 0.02 * t, -Math.cos(lift * (0.5 + t * 0.5)) * d + ripple * wind, -Math.sin(lift * (0.5 + t * 0.5)) * d - ripple);
