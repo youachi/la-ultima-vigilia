@@ -5,6 +5,7 @@
 //  wander: radio en metros por el que pasea (0 = se queda quieto)
 //  talk:   lo que dice la PRIMERA vez que hablas con él (una frase por cuadro)
 //  again:  lo que dice las siguientes veces
+//  light:  lo que dice cuando ya tenéis el corazón de luz     end: tras encender el faro
 
 export const NPCS = [
   {
@@ -21,12 +22,15 @@ export const NPCS = [
       '¡Tavi! Por fin te levantas. Anoche volvió a pasar: la niebla cubrió el mar y ningún faro se encendió.',
       'Sin faros, los barcos no encuentran el puerto. Y sin barcos, la aldea se queda sin harina y sin noticias.',
       'Quiero que hagas lo que mejor sabe hacer una cartógrafa: ir, mirar y apuntarlo todo.',
-      'Empieza por las Ruinas del Vigía. Sigue el camino hacia el norte; dicen que allí se guardaba la llama de los faros.',
+      'Empieza por las Ruinas del Vigía. Sigue el camino hacia el norte; entre los muros hay una escalera que baja a una cripta.',
+      'Y si tus pasos te llevan lejos, visita el Templo de los Vientos, la Torre del Sur, el Círculo de Piedras y el Lago del Ciervo. ¡Me faltan en el mapa!',
       'Y llévate la espada vieja de tu abuelo. Ahí fuera hay más cangrejos que mapas.',
     ],
     again: [
       'Las Ruinas del Vigía están al norte, siguiendo el camino. Apúntalo todo, Tavi.',
     ],
+    light: ['¿Eso que brilla es...? ¡Corre al faro, al sureste! ¡No te pares ni a dibujarlo!'],
+    end: ['He dibujado un sol pequeñito en el mapa, justo encima del faro. Lleva tu nombre.'],
   },
   {
     id: 'mirta',
@@ -46,6 +50,8 @@ export const NPCS = [
     again: [
       'Los faros no se apagan solos, Tavi. Acuérdate de lo que te dije.',
     ],
+    light: ['Está caliente... Es el corazón del faro. Mi padre lloraría de verlo. Llévalo a la colina, anda.'],
+    end: ['Anoche vi la luz desde la cama, como cuando era niña. Gracias, Tavi.'],
   },
   {
     id: 'odon',
@@ -61,10 +67,12 @@ export const NPCS = [
       '¿Esa espada? La forjé yo para tu abuelo. No corta mucho, pero no se rompe.',
       'Un consejo: el cangrejo pinzarroja levanta las pinzas antes de pellizcar. En ese momento apártate... y luego atacas tú.',
       'Y no pelees agotada. Si se te acaba el aliento de tanto correr, te alcanzarán.',
+      'Hagamos un trato: acaba con cinco pinzarrojas y te templo esa espada como es debido.',
     ],
     again: [
       'Pinzas arriba: apártate. Pinzas abajo: ¡a por él!',
     ],
+    end: ['¿Has visto cuántos barcos? No voy a dar abasto con las anclas.'],
   },
   {
     id: 'nilo',
@@ -84,6 +92,7 @@ export const NPCS = [
     again: [
       'El agua no perdona, Tavi. Ni siquiera a los pescadores.',
     ],
+    end: ['Con el faro encendido vuelvo a pescar de noche. ¡Esta semana invito a sopa!'],
   },
   {
     id: 'brisa',
@@ -104,5 +113,6 @@ export const NPCS = [
     again: [
       '¿Ya encontraste mi moneda? ¡Está encima de la columna más bajita!',
     ],
+    end: ['¡De mayor quiero ser cartógrafa! ¡O faro!'],
   },
 ];

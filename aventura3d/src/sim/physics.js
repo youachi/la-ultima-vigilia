@@ -6,12 +6,20 @@
 //   onGround, swimming.
 
 import { terrainHeight, slopeAt } from './terrain.js';
+import { inDungeon, DUNGEON } from './dungeon-data.js';
 import { GRAVITY, STEP_UP, MAX_SLOPE, WATER_LEVEL, SWIM_DEPTH, WORLD_BOUND } from './config.js';
 
 const CELL = 8; // tamaño de las celdas de la cuadrícula de búsqueda (m)
 
 export class Physics {
+  // solids: lista de sólidos fijos, u otra Physics de la que aprovechar los suyos (el servidor
+  // tiene muchas partidas a la vez y todas comparten la misma isla)
   constructor(solids) {
+    this.dynamic = []; // sólidos que cambian: puertas, bloques... (los apagados llevan on: false)
+    if (solids instanceof Physics) {
+      this.grid = solids.grid;
+      return;
+    }
     // Repartimos los sólidos en una cuadrícula: así cada personaje solo mira los cercanos
     this.grid = new Map();
     for (const s of solids) {
@@ -37,7 +45,23 @@ export class Physics {
         for (const s of this.grid.get(`${cx + i},${cz + j}`) ?? []) out.add(s);
       }
     }
+    if (inDungeon(x)) for (const s of this.dynamic) if (s.on && Math.abs(s.x - x) < 10 && Math.abs(s.z - z) < 10) out.add(s);
     return out;
+  }
+
+  // Altura a la que aparece alguien en (x, z): encima de lo que haya (en la cripta, en el suelo)
+  standAt(x, z) {
+    return this.groundAt(x, z, inDungeon(x) ? DUNGEON.floor : 1000);
+  }
+
+  // ¿Hay algo sólido (o el terreno) en ese punto? Para flechas y proyectiles
+  blocked(x, y, z) {
+    if (y < terrainHeight(x, z)) return true;
+    for (const s of this.nearby(x, z)) {
+      if (y < s.y0 || y > s.y1) continue;
+      if (s.kind === 'cyl' ? Math.hypot(x - s.x, z - s.z) < s.r : x > s.minX && x < s.maxX && z > s.minZ && z < s.maxZ) return true;
+    }
+    return false;
   }
 
   // Altura del suelo bajo (x, z) para alguien cuyos pies están a altura y:
@@ -165,7 +189,7 @@ export function moveBody(phys, b, dx, dz, dt, { canSwim = false, avoidWater = fa
 
   // Límite del mundo (en mar abierto)
   const d = Math.hypot(p.x, p.z);
-  if (d > WORLD_BOUND) {
+  if (d > WORLD_BOUND && !inDungeon(p.x)) {
     p.x *= WORLD_BOUND / d;
     p.z *= WORLD_BOUND / d;
   }

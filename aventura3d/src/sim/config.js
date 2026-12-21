@@ -1,6 +1,7 @@
 // Constantes del juego. Cambiar estos números cambia cómo se siente al jugar.
 
 export const SIM_DT = 1 / 60;       // la lógica avanza en pasos fijos de 1/60 s
+export const DAY_SECONDS = 24 * 60; // duración de un día completo (24 minutos reales)
 export const WATER_LEVEL = 0;       // altura del mar y los lagos
 export const GRAVITY = 22;          // m/s²
 export const STEP_UP = 0.45;        // escalón máximo que se sube andando (m)
@@ -27,5 +28,18 @@ export const PLAYER = {
   attackTime: 0.55,      // duración del espadazo
   attackRange: 2.3,      // alcance de la espada (m)
   attackArc: 1.35,       // medio ángulo del arco que golpea (rad ≈ 77°)
+  comboWindow: 0.15,     // margen para encadenar otro espadazo al terminar el anterior
   fallDamageSpeed: 17,   // caer más rápido que esto hace daño
+  rollTime: 0.5,         // duración de la voltereta
+  rollSafe: 0.36,        // parte de la voltereta en la que no te pueden golpear
+  rollSpeed: 10.5,       // velocidad al empezar la voltereta (m/s)
+  rollCost: 18,          // resistencia que gasta
+  useTime: 0.45,         // pausa entre flechas o bombas
+  maxArrows: 15,
+  arrowRegen: 1.6,       // segundos para recuperar una flecha
+  maxBombs: 4,
+  bombRegen: 4,
 };
+
+export const ARROW = { speed: 34, gravity: 7, damage: 2, life: 2.5 };
+export const BOMB = { fuse: 1.8, radius: 3.4, damage: 4 };

@@ -3,6 +3,7 @@
 // No usa Three.js, así que se puede probar sin navegador.
 
 import { WORLD } from './world-data.js';
+import { DUNGEON } from './dungeon-data.js';
 
 const SEED = WORLD.seed;
 
@@ -82,6 +83,7 @@ function polylineDistance(points, x, z) {
 
 // Altura del terreno en (x, z)
 export function terrainHeight(x, z) {
+  if (x > DUNGEON.minX) return DUNGEON.floor; // la cripta es una zona aparte con el suelo liso
   const T = WORLD.terrain;
   let h = T.baseHeight
     + fbm(x / T.hillScale, z / T.hillScale) * T.hillAmplitude

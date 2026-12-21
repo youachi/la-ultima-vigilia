@@ -4,6 +4,8 @@
 
 import { WORLD } from './world-data.js';
 import { NPCS } from './npcs-data.js';
+import { DUNGEON } from './dungeon-data.js';
+import { dungeonSolids } from './dungeon.js';
 import { terrainHeight, slopeAt, fbm, roadDistance, riverDistance } from './terrain.js';
 
 // Generador pseudoaleatorio con semilla (mulberry32)
@@ -27,6 +29,7 @@ function reservedSpots() {
     ...WORLD.props.map((p) => ({ x: p.x, z: p.z, r: 2 })),
     { x: WORLD.lighthouse.x, z: WORLD.lighthouse.z, r: WORLD.lighthouse.r + 3 },
     { x: WORLD.start.x, z: WORLD.start.z, r: 4 },
+    { ...DUNGEON.entrance, r: 2.5 },
   ];
   for (const p of WORLD.ruins) spots.push({ x: p.x, z: p.z, r: Math.max(p.w ?? 1, p.d ?? 1) / 2 + 2 });
   for (const h of WORLD.houses) spots.push({ x: h.x, z: h.z, r: Math.max(h.w, h.d) / 2 + 3 });
@@ -174,5 +177,6 @@ export function buildSolids(trees, rocks) {
       });
     }
   }
+  solids.push(...dungeonSolids());
   return solids;
 }
