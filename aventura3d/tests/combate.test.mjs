@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startedGame, DT } from './helpers/harness.mjs';
 import { createEnemy } from '../src/enemies.js';
-import { WORLD } from '../src/world-data.js';
-import { PLAYER as P } from '../src/config.js';
+import { WORLD } from '../src/sim/world-data.js';
+import { PLAYER as P } from '../src/sim/config.js';
 
 const addEnemy = (g, type, x, z) => {
   const e = createEnemy(type, g.game.scene, g.game.world.phys, x, z);

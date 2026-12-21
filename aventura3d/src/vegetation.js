@@ -1,4 +1,4 @@
-﻿// Árboles y rocas. (La hierba y las flores están en grass.js.)
+// Árboles y rocas. (La hierba y las flores están en grass.js.)
 //
 // Las copas no son bolas: están hechas de "tarjetas" (planos) con una textura de hojas con
 // transparencia, la técnica que usan los videojuegos.
@@ -10,7 +10,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng } from './world-gen.js';
+import { rng } from './sim/world-gen.js';
 import { pbrMaterial } from './assets.js';
 import { getTextures } from './textures.js';
 

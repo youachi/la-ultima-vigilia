@@ -4,7 +4,7 @@
 // Todos tienen vida, retroceden al recibir un golpe y destellan en blanco.
 
 import * as THREE from 'three';
-import { moveBody } from './physics.js';
+import { moveBody } from './sim/physics.js';
 
 const HIT_FLASH = 0.3;
 

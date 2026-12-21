@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startedGame, makeGame, text } from './helpers/harness.mjs';
-import { terrainHeight } from '../src/terrain.js';
-import { NPCS } from '../src/npcs-data.js';
+import { terrainHeight } from '../src/sim/terrain.js';
+import { NPCS } from '../src/sim/npcs-data.js';
 
 const KEY = 'tavi-nimbra-partida';
 

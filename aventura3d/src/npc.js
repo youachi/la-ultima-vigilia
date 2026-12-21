@@ -2,7 +2,7 @@
 // y gesticulan mientras hablan. Su aspecto y sus frases están en npcs-data.js.
 
 import { createHuman } from './character.js';
-import { moveBody } from './physics.js';
+import { moveBody } from './sim/physics.js';
 
 const LOOK_AT_DISTANCE = 5; // a esta distancia se giran para mirar a Tavi
 export const TALK_DISTANCE = 2.4;

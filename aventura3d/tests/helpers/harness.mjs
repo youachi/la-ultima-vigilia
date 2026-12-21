@@ -6,8 +6,8 @@ import { installFakeDom } from './fake-dom.mjs';
 export const dom = installFakeDom();
 
 const THREE = await import('three');
-const { generateTrees, generateRocks, buildSolids } = await import('../../src/world-gen.js');
-const { Physics } = await import('../../src/physics.js');
+const { generateTrees, generateRocks, buildSolids } = await import('../../src/sim/world-gen.js');
+const { Physics } = await import('../../src/sim/physics.js');
 const { Game } = await import('../../src/game.js');
 
 export const DT = 1 / 60;

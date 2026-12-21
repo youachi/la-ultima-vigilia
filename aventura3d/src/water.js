@@ -1,4 +1,4 @@
-﻿// Agua realista para el mar y los lagos:
+// Agua realista para el mar y los lagos:
 //   - Refleja el cielo (material casi liso) y el brillo del sol.
 //   - Dos capas de ondas (mapa de normales) que se desplazan en direcciones distintas.
 //   - Color según la profundidad: turquesa transparente en la orilla, azul oscuro en lo hondo.
@@ -6,7 +6,7 @@
 //   - Espuma suave donde el agua es muy poco profunda.
 
 import * as THREE from 'three';
-import { WATER_LEVEL } from './config.js';
+import { WATER_LEVEL } from './sim/config.js';
 
 // Mapa de normales de olas, generado con código y "repetible" sin costuras
 function makeWaterNormals(size = 256) {

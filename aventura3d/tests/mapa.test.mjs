@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startedGame, makePhysics } from './helpers/harness.mjs';
-import { WORLD } from '../src/world-data.js';
-import { NPCS } from '../src/npcs-data.js';
-import { terrainHeight, slopeAt, regionAt } from '../src/terrain.js';
-import { MAX_SLOPE, WATER_LEVEL } from '../src/config.js';
+import { WORLD } from '../src/sim/world-data.js';
+import { NPCS } from '../src/sim/npcs-data.js';
+import { terrainHeight, slopeAt, regionAt } from '../src/sim/terrain.js';
+import { MAX_SLOPE, WATER_LEVEL } from '../src/sim/config.js';
 
 const phys = makePhysics();
 const at = (...n) => n.map((v) => v.toFixed(1)).join(', ');

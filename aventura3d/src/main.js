@@ -1,7 +1,7 @@
 // Punto de entrada: renderizador, carga de recursos, mundo, efectos de cámara y bucle principal.
 
 import * as THREE from 'three';
-import { SIM_DT } from './config.js';
+import { SIM_DT } from './sim/config.js';
 import { loadAssets } from './assets.js';
 import { buildWorld } from './world.js';
 import { setShadowQuality } from './sky.js';
@@ -76,7 +76,7 @@ window.addEventListener('resize', () => {
 const input = new Input(renderer.domElement);
 input.onFirstInput = initAudio;
 const game = new Game({ scene, camera, world, input, sfx });
-if (import.meta.env.DEV) Object.assign(window, { __game: game, __renderer: renderer, __world: world }); // para depurar
+if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) Object.assign(window, { __game: game, __renderer: renderer, __world: world }); // para depurar
 
 // Bruma atmosférica y sombras de montaña en todos los materiales (ver atmosphere.js)
 world.atmosphere.patchScene(scene);

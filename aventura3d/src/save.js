@@ -5,8 +5,8 @@
 // Nunca nos fiamos de lo que haya guardado: puede ser de una versión antigua del mapa o estar
 // estropeado. cleanSave() repara lo que se pueda y descarta lo que no tenga sentido.
 
-import { WORLD } from './world-data.js';
-import { PLAYER as P } from './config.js';
+import { WORLD } from './sim/world-data.js';
+import { PLAYER as P } from './sim/config.js';
 
 const KEY = 'tavi-nimbra-partida';
 const VERSION = 1;

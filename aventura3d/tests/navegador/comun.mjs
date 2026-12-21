@@ -7,8 +7,8 @@
 // tarda de verdad en dibujarse, aunque el monitor vaya a 60 Hz.
 
 import { chromium } from 'playwright-core';
-import { createServer } from 'vite';
-import { mkdirSync } from 'node:fs';
+import { build, preview } from 'vite';
+import { mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -16,11 +16,20 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const OUT = path.join(ROOT, 'tests', 'salida');
 mkdirSync(OUT, { recursive: true });
 
+// Compila el juego en una carpeta propia y la sirve. Se prueba lo mismo que recibirá un jugador
+// y se puede seguir editando el código mientras la prueba corre.
 export async function startVite(port = 5190) {
-  const server = await createServer({ root: ROOT, logLevel: 'error', server: { port, strictPort: false, host: '127.0.0.1', watch: null } });
-  await server.listen();
+  const outDir = path.join(OUT, `build-${process.pid}`);
+  await build({ root: ROOT, logLevel: 'error', build: { outDir, emptyOutDir: true } });
+  const server = await preview({ root: ROOT, logLevel: 'error', build: { outDir }, preview: { port, strictPort: false, host: '127.0.0.1' } });
   const { port: real } = server.httpServer.address();
-  return { url: `http://127.0.0.1:${real}/`, close: () => server.close() };
+  return {
+    url: `http://127.0.0.1:${real}/?debug`,
+    async close() {
+      await server.close();
+      rmSync(outDir, { recursive: true, force: true });
+    },
+  };
 }
 
 export async function openBrowser({ uncapped = true, width = 1920, height = 1080 } = {}) {
@@ -54,7 +63,7 @@ export async function openGame(options = {}) {
   const vite = await startVite();
   const browser = await openBrowser(options);
   const t0 = Date.now();
-  const opened = await openPage(browser, vite.url + (options.query ?? ''), options);
+  const opened = await openPage(browser, vite.url + (options.query ? `&${options.query}` : ''), options);
   return {
     ...opened, browser, url: vite.url, loadMs: Date.now() - t0,
     async close() { await browser.close(); await vite.close(); },

@@ -2,7 +2,7 @@
 // llegar a ellas; están para que el paisaje se sienta enorme. La bruma las tiñe de azul.
 
 import * as THREE from 'three';
-import { fbm } from './terrain.js';
+import { fbm } from './sim/terrain.js';
 
 const ISLANDS = [
   { angle: 0.4, dist: 3200, width: 1600, height: 260 },

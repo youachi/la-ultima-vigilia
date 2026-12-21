@@ -1,9 +1,9 @@
 // Tavi: movimiento relativo a la cámara, correr con resistencia, saltar, nadar, espadazos,
 // daño con retroceso, invulnerabilidad parpadeante y daño por caída.
 
-import { PLAYER as P, WATER_LEVEL } from './config.js';
-import { moveBody } from './physics.js';
-import { terrainHeight } from './terrain.js';
+import { PLAYER as P, WATER_LEVEL } from './sim/config.js';
+import { moveBody } from './sim/physics.js';
+import { terrainHeight } from './sim/terrain.js';
 import { createTavi } from './character.js';
 
 const shortestAngle = (from, to) => {

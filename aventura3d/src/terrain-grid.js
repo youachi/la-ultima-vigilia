@@ -6,8 +6,8 @@
 
 import * as THREE from 'three';
 import { DataUtils } from 'three';
-import { WORLD } from './world-data.js';
-import { terrainHeight, fbm, roadDistance, riverDistance, smoothstep } from './terrain.js';
+import { WORLD } from './sim/world-data.js';
+import { terrainHeight, fbm, roadDistance, riverDistance, smoothstep } from './sim/terrain.js';
 
 export const GRID_WORLD = 1440; // metros que cubren las texturas (centradas en el origen)
 const HEIGHT_RES = 1024;

@@ -1,4 +1,4 @@
-﻿// Material del terreno: mezcla varias texturas fotográficas según dónde esté cada punto.
+// Material del terreno: mezcla varias texturas fotográficas según dónde esté cada punto.
 //   - pradera, suelo de bosque, arena y nieve: según pesos que calculamos por vértice
 //     (altura, cercanía al agua, zonas de bosque) -> atributo "splat"
 //   - roca: en las pendientes fuertes, proyectada desde 3 lados (triplanar) para que no se estire
@@ -8,7 +8,7 @@
 // sustituimos cómo se obtienen el color y el relieve.
 
 import * as THREE from 'three';
-import { WORLD } from './world-data.js';
+import { WORLD } from './sim/world-data.js';
 
 // Ojo: WebGL admite como mucho 16 texturas por material y este va casi al límite. Por eso la nieve
 // comparte relieve con la arena, y las sombras de montaña (tTerrainShade) las pone atmosphere.js.

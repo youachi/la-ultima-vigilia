@@ -1,13 +1,13 @@
-﻿// Construye la isla en 3D: cielo con día y noche, bruma atmosférica, terreno con texturas
+// Construye la isla en 3D: cielo con día y noche, bruma atmosférica, terreno con texturas
 // fotográficas, agua con reflejos, hierba densa, árboles, rocas, ruinas, faro, aldea e islas
 // lejanas. Devuelve la física (con todos los sólidos) y lo que hay que actualizar cada fotograma.
 
 import * as THREE from 'three';
-import { WORLD } from './world-data.js';
-import { terrainHeight, fbm } from './terrain.js';
-import { MAP_SIZE } from './config.js';
-import { generateTrees, generateRocks, buildSolids, ruinSpan } from './world-gen.js';
-import { Physics } from './physics.js';
+import { WORLD } from './sim/world-data.js';
+import { terrainHeight, fbm } from './sim/terrain.js';
+import { MAP_SIZE } from './sim/config.js';
+import { generateTrees, generateRocks, buildSolids, ruinSpan } from './sim/world-gen.js';
+import { Physics } from './sim/physics.js';
 import { pbrMaterial, worldBoxUVs } from './assets.js';
 import { buildTerrainGrid } from './terrain-grid.js';
 import { createSky } from './sky.js';

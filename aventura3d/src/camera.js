@@ -2,8 +2,8 @@
 // rueda y nunca se mete dentro de muros ni por debajo del terreno.
 
 import * as THREE from 'three';
-import { terrainHeight } from './terrain.js';
-import { WATER_LEVEL } from './config.js';
+import { terrainHeight } from './sim/terrain.js';
+import { WATER_LEVEL } from './sim/config.js';
 
 const HEAD_HEIGHT = 1.5;
 

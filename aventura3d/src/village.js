@@ -3,8 +3,8 @@
 // (Los caminos los pinta el material del terreno: ver terrain-material.js.)
 
 import * as THREE from 'three';
-import { WORLD } from './world-data.js';
-import { terrainHeight } from './terrain.js';
+import { WORLD } from './sim/world-data.js';
+import { terrainHeight } from './sim/terrain.js';
 import { pbrMaterial, worldBoxUVs } from './assets.js';
 import { getTextures } from './textures.js';
 
