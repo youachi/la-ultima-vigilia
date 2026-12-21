@@ -1,0 +1,173 @@
+// Relieve de la isla: una función que, para cualquier punto (x, z), devuelve la altura del suelo.
+// La usan el dibujo del terreno, la física, la colocación de árboles, enemigos y objetos.
+// No usa Three.js, así que se puede probar sin navegador.
+
+import { WORLD } from './world-data.js';
+
+const SEED = WORLD.seed;
+
+// "Hash": convierte dos enteros en un número pseudoaleatorio entre 0 y 1 (siempre el mismo)
+function hash2(ix, iz) {
+  let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(SEED, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967295;
+}
+
+const smooth = (t) => t * t * (3 - 2 * t);
+const lerp = (a, b, t) => a + (b - a) * t;
+
+export function smoothstep(e0, e1, x) {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
+// Ruido de valor: colinas suaves interpolando números aleatorios en una cuadrícula
+function valueNoise(x, z) {
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = smooth(x - ix);
+  const fz = smooth(z - iz);
+  const a = hash2(ix, iz);
+  const b = hash2(ix + 1, iz);
+  const c = hash2(ix, iz + 1);
+  const d = hash2(ix + 1, iz + 1);
+  return lerp(lerp(a, b, fx), lerp(c, d, fx), fz);
+}
+
+// "fbm": varias capas de ruido (grandes + pequeñas) -> relieve natural. Devuelve -1..1
+export function fbm(x, z, octaves = 4) {
+  let sum = 0;
+  let amp = 0.5;
+  let freq = 1;
+  let norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    sum += amp * (valueNoise(x * freq, z * freq) * 2 - 1);
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2;
+  }
+  return sum / norm;
+}
+
+// Ruido "de crestas": 1 en las crestas, 0 en los valles. Da montañas con aristas afiladas
+function ridged(x, z) {
+  let sum = 0;
+  let amp = 0.55;
+  let freq = 1;
+  let norm = 0;
+  for (let i = 0; i < 5; i++) {
+    const n = 1 - Math.abs(valueNoise(x * freq, z * freq) * 2 - 1);
+    sum += amp * n * n;
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.1;
+  }
+  return sum / norm;
+}
+
+// Distancia de (x, z) a una línea quebrada [[x, z], ...]
+function polylineDistance(points, x, z) {
+  let best = Infinity;
+  for (let i = 0; i < points.length - 1; i++) {
+    const [ax, az] = points[i];
+    const [bx, bz] = points[i + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - (ax + dx * t), z - (az + dz * t)));
+  }
+  return best;
+}
+
+// Altura del terreno en (x, z)
+export function terrainHeight(x, z) {
+  const T = WORLD.terrain;
+  let h = T.baseHeight
+    + fbm(x / T.hillScale, z / T.hillScale) * T.hillAmplitude
+    + fbm(x / T.bigHillScale + 31, z / T.bigHillScale - 17, 3) * T.bigHillAmplitude;
+
+  // Montañas, mesetas y lagos
+  for (const f of T.features) {
+    if (f.type === 'flat') continue;
+    const dx = x - f.x;
+    const dz = z - f.z;
+    const d2 = dx * dx + dz * dz;
+    if (f.type === 'plateau') {
+      const d = Math.sqrt(d2);
+      // ¿estamos en el sector de la cuesta de subida?
+      let ang = Math.atan2(dz, dx) - f.rampAngle;
+      ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+      const inRamp = 1 - smoothstep(f.rampWidth * 0.6, f.rampWidth, Math.abs(ang));
+      const cliff = 1 - smoothstep(f.radius - f.edge, f.radius, d);
+      const ramp = 1 - smoothstep(f.radius - 4, f.radius + f.rampLength, d);
+      h += f.height * Math.max(cliff, ramp * inRamp);
+      continue;
+    }
+    const sigma = f.radius * (f.type === 'lake' ? 0.5 : 0.45);
+    if (d2 > 9 * sigma * sigma) continue; // demasiado lejos: no influye
+    const g = Math.exp(-d2 / (2 * sigma * sigma));
+    if (f.type === 'lake') {
+      h -= f.depth * g;
+    } else if (f.ridged) {
+      h += f.height * g * (0.55 + 0.75 * ridged(x / 70 + f.x, z / 70 + f.z));
+    } else {
+      h += f.height * g * (1 + 0.15 * fbm(x / 16 + 100, z / 16));
+    }
+  }
+
+  // Zonas aplanadas (se aplican después para que manden)
+  for (const f of T.features) {
+    if (f.type !== 'flat') continue;
+    const d = Math.hypot(x - f.x, z - f.z);
+    if (d > f.radius) continue;
+    h = lerp(h, f.height, 1 - smoothstep(f.radius * 0.6, f.radius, d));
+  }
+
+  // Ríos: excavan un cauce con orillas en pendiente
+  for (const r of WORLD.rivers) {
+    const d = polylineDistance(r.points, x, z);
+    if (d > r.halfWidth + r.bank) continue;
+    const w = 1 - smoothstep(r.halfWidth, r.halfWidth + r.bank, d);
+    h = Math.min(h, lerp(h, r.depth, w));
+  }
+
+  // Costa: el terreno se hunde bajo el mar. Donde la transición es corta hay acantilados;
+  // donde es larga, playas
+  const dist = Math.hypot(x, z) / T.islandRadius + fbm(x / 170 + 9, z / 170 - 4, 3) * 0.1;
+  const width = 0.05 + 0.13 * (fbm(x / 260 - 30, z / 260 + 12, 2) * 0.5 + 0.5);
+  const coast = smoothstep(0.88, 0.88 + width, dist);
+  return lerp(h, -9, coast);
+}
+
+// Pendiente en (x, z): cuánto sube el terreno por metro en cada eje
+export function slopeAt(x, z) {
+  const e = 0.5;
+  const dx = (terrainHeight(x + e, z) - terrainHeight(x - e, z)) / (2 * e);
+  const dz = (terrainHeight(x, z + e) - terrainHeight(x, z - e)) / (2 * e);
+  return { dx, dz, mag: Math.hypot(dx, dz) };
+}
+
+// Distancia (m) desde (x, z) al camino más cercano
+export function roadDistance(x, z) {
+  let best = Infinity;
+  for (const road of WORLD.roads) best = Math.min(best, polylineDistance(road, x, z));
+  return best;
+}
+
+// Distancia (m) al río más cercano
+export function riverDistance(x, z) {
+  let best = Infinity;
+  for (const r of WORLD.rivers) best = Math.min(best, polylineDistance(r.points, x, z));
+  return best;
+}
+
+// Nombre de la zona en la que está el punto (x, z)
+export function regionAt(x, z) {
+  for (const r of WORLD.regions) {
+    if (Math.hypot(x - r.x, z - r.z) < r.r) return r.name;
+  }
+  if (riverDistance(x, z) < 20) return 'Río Sereno';
+  if (Math.hypot(x, z) > WORLD.terrain.islandRadius * 0.82) return 'Costa de Nimbra';
+  return WORLD.defaultRegion;
+}

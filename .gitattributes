@@ -1,0 +1,7 @@
+* text=auto
+*.jpg binary
+*.png binary
+*.webp binary
+*.glb binary
+*.bin binary
+*.ktx2 binary

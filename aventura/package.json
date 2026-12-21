@@ -1,0 +1,14 @@
+{
+  "name": "tavi-faros-de-nimbra",
+  "private": true,
+  "type": "module",
+  "description": "Aventura de acción con vista cenital en pixel art (Canvas 2D + Vite)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}

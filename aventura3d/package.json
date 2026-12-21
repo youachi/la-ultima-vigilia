@@ -1,0 +1,17 @@
+{
+  "name": "tavi-faros-de-nimbra-3d",
+  "private": true,
+  "type": "module",
+  "description": "Aventura de acción en mundo abierto 3D (Three.js + Vite)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}

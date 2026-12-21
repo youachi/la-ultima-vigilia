@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arena 3D</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <!-- Aquí Three.js pondrá el <canvas> del juego -->
+    <div id="game"></div>
+
+    <!-- Lobby: crear o unirse a una partida -->
+    <div id="lobby" class="overlay">
+      <div class="panel">
+        <h1>Arena 3D</h1>
+        <label>
+          Tu nombre
+          <input id="name" maxlength="16" placeholder="Jugador" autocomplete="off" />
+        </label>
+        <button id="create-btn">Crear partida</button>
+        <div class="divider">o únete con un código</div>
+        <div class="row">
+          <input id="code" maxlength="4" placeholder="ABCD" autocomplete="off" />
+          <button id="join-btn">Unirse</button>
+        </div>
+        <p id="lobby-error" class="error"></p>
+        <p id="conn-status" class="muted">Conectando con el servidor…</p>
+      </div>
+    </div>
+
+    <!-- HUD: información durante la partida -->
+    <div id="hud" hidden>
+      <div id="room-box" class="box">
+        Sala <strong id="room-code"></strong>
+        <button id="copy-link" title="Copiar enlace de invitación">Copiar enlace</button>
+      </div>
+      <div id="players-box" class="box">
+        <div class="box-title">Jugadores</div>
+        <ul id="player-list"></ul>
+      </div>
+      <div id="ping-box" class="box">Ping: <span id="ping">–</span> ms</div>
+      <div id="help" class="box">
+        Ratón: clic para capturarlo o arrastra para girar · Rueda: zoom · Q/E: girar ·
+        WASD: moverse · Espacio: saltar · Esc: soltar ratón
+      </div>
+    </div>
+
+    <!-- Aviso de conexión perdida -->
+    <div id="disconnected" class="overlay" hidden>
+      <div class="panel">
+        <h2>Conexión perdida</h2>
+        <p>Se ha perdido la conexión con el servidor.</p>
+        <button onclick="location.reload()">Volver al lobby</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

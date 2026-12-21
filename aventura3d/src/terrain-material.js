@@ -1,0 +1,139 @@
+﻿// Material del terreno: mezcla varias texturas fotográficas según dónde esté cada punto.
+//   - pradera, suelo de bosque, arena y nieve: según pesos que calculamos por vértice
+//     (altura, cercanía al agua, zonas de bosque) -> atributo "splat"
+//   - roca: en las pendientes fuertes, proyectada desde 3 lados (triplanar) para que no se estire
+//   - camino de tierra: se calcula en la GPU con la distancia a cada tramo de camino,
+//     así los bordes salen nítidos aunque los vértices estén a 1,5 m
+// Se basa en MeshStandardMaterial (luz, sombras, niebla y reflejos de Three.js) y solo
+// sustituimos cómo se obtienen el color y el relieve.
+
+import * as THREE from 'three';
+import { WORLD } from './world-data.js';
+
+// shadeTex: sombras de montaña (R) y oclusión del relieve (G), ver atmosphere.js
+export function createTerrainMaterial(sets, shadeTex) {
+  // segmentos de camino como vec4 (ax, az, bx, bz)
+  const segs = [];
+  for (const road of WORLD.roads) {
+    for (let i = 0; i < road.length - 1; i++) segs.push(new THREE.Vector4(road[i][0], road[i][1], road[i + 1][0], road[i + 1][1]));
+  }
+  const MAX_SEGS = 32;
+  while (segs.length < MAX_SEGS) segs.push(new THREE.Vector4(1e5, 1e5, 1e5, 1e5));
+
+  const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  const uniforms = {
+    tMeadow: { value: sets.meadow.map }, tMeadowN: { value: sets.meadow.normalMap },
+    tForest: { value: sets.forest.map }, tForestN: { value: sets.forest.normalMap },
+    tSand: { value: sets.sand.map }, tSandN: { value: sets.sand.normalMap },
+    tSnow: { value: sets.snow.map }, tSnowN: { value: sets.snow.normalMap },
+    tCliff: { value: sets.cliff.map }, tCliffN: { value: sets.cliff.normalMap },
+    tDirt: { value: sets.dirt.map },
+    tShade: { value: shadeTex },
+    uShadeWorldT: { value: 1440 },
+    roadSegs: { value: segs.slice(0, MAX_SEGS) },
+    roadHalf: { value: WORLD.roadWidth / 2 },
+  };
+
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec4 splat;
+        varying vec4 vSplat;
+        varying vec3 vTPos;
+        varying vec3 vTNormal;`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        vSplat = splat;
+        vTPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vTNormal = normalize(mat3(modelMatrix) * objectNormal);`);
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D tMeadow, tMeadowN, tForest, tForestN, tSand, tSandN, tSnow, tSnowN, tCliff, tCliffN, tDirt, tShade;
+        uniform float uShadeWorldT;
+        uniform vec4 roadSegs[${MAX_SEGS}];
+        uniform float roadHalf;
+        varying vec4 vSplat;
+        varying vec3 vTPos;
+        varying vec3 vTNormal;
+        float tHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float tNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(tHash(i), tHash(i + vec2(1, 0)), f.x), mix(tHash(i + vec2(0, 1)), tHash(i + vec2(1, 1)), f.x), f.y);
+        }
+        float roadDist(vec2 p) {
+          float d = 1e5;
+          for (int i = 0; i < ${MAX_SEGS}; i++) {
+            vec2 a = roadSegs[i].xy, b = roadSegs[i].zw, ab = b - a;
+            float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+            d = min(d, length(p - (a + ab * t)));
+          }
+          return d;
+        }
+        vec3 unpackN(vec4 t) { return t.xyz * 2.0 - 1.0; }
+        // pesos de cada capa (se calculan una vez y se usan para color y relieve)
+        float gCliff, gDirt;
+        vec4 gSplat;
+        vec3 gBlend;`)
+      // ---- color ----
+      .replace('#include <map_fragment>', `
+        vec3 tN = normalize(vTNormal);
+        vec2 uv = vTPos.xz;
+        float n1 = tNoise(uv * 0.05);
+        float n2 = tNoise(uv * 0.37);
+        gSplat = vSplat / max(vSplat.x + vSplat.y + vSplat.z + vSplat.w, 1e-3);
+        gBlend = pow(abs(tN), vec3(4.0));
+        gBlend /= gBlend.x + gBlend.y + gBlend.z;
+        // roca en las pendientes, con el borde roto por ruido
+        gCliff = smoothstep(0.30, 0.46, 1.0 - tN.y + (n1 - 0.5) * 0.14 + (n2 - 0.5) * 0.05);
+        // camino: bordes irregulares y una franja de hierba gastada
+        float rd = roadDist(uv) + (n2 - 0.5) * 0.7 + (n1 - 0.5) * 0.5;
+        gDirt = 1.0 - smoothstep(roadHalf - 0.35, roadHalf + 0.45, rd);
+        float worn = 1.0 - smoothstep(roadHalf, roadHalf + 2.2, rd);
+
+        // pradera a dos escalas mezcladas: evita que se note la repetición de la foto
+        vec3 meadow = mix(texture2D(tMeadow, uv * 0.20).rgb, texture2D(tMeadow, uv * 0.047).rgb, 0.3 + 0.4 * n1);
+        meadow *= (0.85 + 0.3 * n1) * vec3(0.96, 1.08, 0.82); // manchas y un verde algo más vivo
+        vec3 col = meadow * gSplat.x
+                 + texture2D(tForest, uv * 0.25).rgb * gSplat.y
+                 + texture2D(tSand, uv * 0.30).rgb * gSplat.z
+                 + texture2D(tSnow, uv * 0.18).rgb * gSplat.w;
+        col = mix(col, col * vec3(0.95, 0.88, 0.75), worn * 0.5);
+        col = mix(col, texture2D(tDirt, uv * 0.33).rgb, gDirt);
+        vec3 p = vTPos * 0.11;
+        vec3 cliff = texture2D(tCliff, p.zy).rgb * gBlend.x + texture2D(tCliff, p.xz).rgb * gBlend.y + texture2D(tCliff, p.xy).rgb * gBlend.z;
+        // la foto es rojiza: le quitamos casi todo el color para que parezca roca gris
+        cliff = mix(vec3(dot(cliff, vec3(0.3, 0.59, 0.11))), cliff, 0.25) * vec3(0.95, 0.95, 0.97);
+        col = mix(col, cliff, gCliff);
+        diffuseColor.rgb *= col;`)
+      // ---- rugosidad: la nieve y la arena mojada brillan algo más ----
+      .replace('#include <roughnessmap_fragment>', `
+        float roughnessFactor = roughness - 0.25 * gSplat.w - 0.1 * gSplat.z * (1.0 - smoothstep(0.0, 1.2, vTPos.y));`)
+      // ---- relieve (normal map) ----
+      .replace('#include <normal_fragment_maps>', `
+        vec2 uvN = vTPos.xz;
+        vec3 nb = unpackN(texture2D(tMeadowN, uvN * 0.20)) * gSplat.x
+                + unpackN(texture2D(tForestN, uvN * 0.25)) * gSplat.y
+                + unpackN(texture2D(tSandN, uvN * 0.30)) * gSplat.z
+                + unpackN(texture2D(tSnowN, uvN * 0.18)) * gSplat.w;
+        nb = mix(nb, unpackN(texture2D(tForestN, uvN * 0.33)), gDirt * 0.7);
+        vec3 pn = vTPos * 0.11;
+        vec3 nc = unpackN(texture2D(tCliffN, pn.zy)) * gBlend.x + unpackN(texture2D(tCliffN, pn.xz)) * gBlend.y + unpackN(texture2D(tCliffN, pn.xy)) * gBlend.z;
+        nb = mix(nb, nc, gCliff);
+        nb.xy *= 1.3;
+        nb = normalize(nb);
+        vec3 wN = normalize(vTNormal);
+        vec3 wT = normalize(vec3(1.0, 0.0, 0.0) - wN * wN.x);
+        vec3 wB = normalize(cross(wT, wN));
+        vec3 worldN = normalize(wT * nb.x + wB * nb.y + wN * nb.z);
+        normal = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);`)
+      // oclusión del relieve: los valles y hondonadas reciben menos luz del cielo
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        float tAO = texture2D(tShade, vTPos.xz / uShadeWorldT + 0.5).g;
+        reflectedLight.indirectDiffuse *= mix(0.4, 1.0, tAO);
+        reflectedLight.indirectSpecular *= mix(0.55, 1.0, tAO);`);
+  };
+  return material;
+}

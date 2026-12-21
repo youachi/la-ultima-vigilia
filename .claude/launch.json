@@ -1,0 +1,29 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "server",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["server/src/index.js"],
+      "port": 3000
+    },
+    {
+      "name": "client",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["client/node_modules/vite/bin/vite.js", "client"],
+      "port": 5173
+    },
+    {
+      "name": "aventura",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["aventura/node_modules/vite/bin/vite.js", "aventura"],
+      "port": 5174
+    },
+    {
+      "name": "aventura3d",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["aventura3d/node_modules/vite/bin/vite.js", "aventura3d"],
+      "port": 5175
+    }
+  ]
+}

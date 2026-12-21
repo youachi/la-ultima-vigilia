@@ -1,0 +1,108 @@
+﻿// Habitantes de la Aldea de Nimbra: aspecto, dónde están y qué dicen.
+// Para añadir un personaje, copia uno y cambia sus datos.
+//
+//  look:   aspecto (ver character.js: colores, peinado, barba, sombrero, vestido...)
+//  wander: radio en metros por el que pasea (0 = se queda quieto)
+//  talk:   lo que dice la PRIMERA vez que hablas con él (una frase por cuadro)
+//  again:  lo que dice las siguientes veces
+
+export const NPCS = [
+  {
+    id: 'ilen',
+    name: 'Maese Ilen',
+    role: 'cartógrafo',
+    x: 8, z: 41,
+    look: {
+      body: 'male', skin: '#e0ac69', hair: '#94b0c2', hairStyle: 'short', beard: '#94b0c2',
+      top: '#257179', pants: '#333c57', boots: '#5c3a21', satchel: true, hunch: 0.08,
+    },
+    wander: 0,
+    talk: [
+      '¡Tavi! Por fin te levantas. Anoche volvió a pasar: la niebla cubrió el mar y ningún faro se encendió.',
+      'Sin faros, los barcos no encuentran el puerto. Y sin barcos, la aldea se queda sin harina y sin noticias.',
+      'Quiero que hagas lo que mejor sabe hacer una cartógrafa: ir, mirar y apuntarlo todo.',
+      'Empieza por las Ruinas del Vigía. Sigue el camino hacia el norte; dicen que allí se guardaba la llama de los faros.',
+      'Y llévate la espada vieja de tu abuelo. Ahí fuera hay más cangrejos que mapas.',
+    ],
+    again: [
+      'Las Ruinas del Vigía están al norte, siguiendo el camino. Apúntalo todo, Tavi.',
+    ],
+  },
+  {
+    id: 'mirta',
+    name: 'Abuela Mirta',
+    role: 'la más anciana',
+    x: -7.5, z: 21,
+    look: {
+      body: 'female', skin: '#f0c8a0', hair: '#f4f4f4', hairStyle: 'bun', top: '#5d275d', dress: '#7a4b8f',
+      apron: '#e8dcc4', boots: '#3b2a20', hunch: 0.22, scale: 0.93,
+    },
+    wander: 0,
+    talk: [
+      'Hace sesenta años la niebla también llegó. Mi padre era farero, ¿sabes?',
+      'Decía que los faros no se apagan solos: que algo les roba la luz.',
+      'Si alguna vez subes a la Colina del Faro, toca la linterna. Si está fría, es que alguien se ha llevado su corazón.',
+    ],
+    again: [
+      'Los faros no se apagan solos, Tavi. Acuérdate de lo que te dije.',
+    ],
+  },
+  {
+    id: 'odon',
+    name: 'Odón',
+    role: 'herrero',
+    x: 7, z: 19.5,
+    look: {
+      body: 'male', sleeves: 'none', skin: '#c68642', hair: '#1a1c2c', hairStyle: 'bald', beard: '#1a1c2c',
+      top: '#8f563b', apron: '#5c3a21', pants: '#333c57', boots: '#1a1c2c', scale: 1.06, bulk: 1.2,
+    },
+    wander: 0,
+    talk: [
+      '¿Esa espada? La forjé yo para tu abuelo. No corta mucho, pero no se rompe.',
+      'Un consejo: el cangrejo pinzarroja levanta las pinzas antes de pellizcar. En ese momento apártate... y luego atacas tú.',
+      'Y no pelees agotada. Si se te acaba el aliento de tanto correr, te alcanzarán.',
+    ],
+    again: [
+      'Pinzas arriba: apártate. Pinzas abajo: ¡a por él!',
+    ],
+  },
+  {
+    id: 'nilo',
+    name: 'Nilo',
+    role: 'pescador',
+    x: -8.5, z: 42,
+    look: {
+      body: 'male', skin: '#8d5524', hair: '#2c1b10', hairStyle: 'short', top: '#3b5dc9', pants: '#566c86',
+      boots: '#ffcd75', hat: { type: 'wide', color: '#d9b27c' },
+    },
+    wander: 2,
+    talk: [
+      '¿Vas al Lago Espejo? Nada si quieres, pero vigila tu aliento.',
+      'Cuando la rueda de aliento se pone roja, el agua no perdona. He visto a más de uno volver a la orilla tosiendo.',
+      'Ah, y las babosas de niebla salen del agua cuando refresca. Son blanditas, pero pegan.',
+    ],
+    again: [
+      'El agua no perdona, Tavi. Ni siquiera a los pescadores.',
+    ],
+  },
+  {
+    id: 'brisa',
+    name: 'Brisa',
+    role: 'niña curiosa',
+    x: 3, z: 28,
+    look: {
+      body: 'female', skin: '#ffdbac', hair: '#b5894f', hairStyle: 'pigtails', top: '#ffcd75', dress: '#ef7d57',
+      boots: '#b13e53', scale: 0.68,
+    },
+    wander: 5,
+    speed: 2.6,
+    talk: [
+      '¡Tavi, Tavi! ¿Es verdad que vas a ir a las ruinas?',
+      '¡Yo escondí una moneda encima de una columna de allí! Si llegas, es tuya.',
+      'Pista: hay que saltar. ¡Y no se lo digas a nadie!',
+    ],
+    again: [
+      '¿Ya encontraste mi moneda? ¡Está encima de la columna más bajita!',
+    ],
+  },
+];

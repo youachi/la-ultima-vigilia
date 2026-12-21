@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+.env.local
+*.log
+# capturas y medidas que generan las pruebas en navegador
+aventura3d/tests/salida/
