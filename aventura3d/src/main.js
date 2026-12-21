@@ -13,6 +13,8 @@ import { createMusic } from './music.js';
 import { Game } from './game.js';
 import { OnlineGame } from './net/online-game.js';
 import { setupMenus } from './menus.js';
+import { createEnemyView, ENEMY_TYPES } from './views/enemy-view.js';
+import { PlayerView } from './views/player-view.js';
 import * as ui from './ui.js';
 
 const debug = import.meta.env.DEV || new URLSearchParams(location.search).has('debug');
@@ -117,6 +119,11 @@ world.atmosphere.patchScene(scene);
 // texturas y mallas, y eso da un tirón. Lo hacemos ahora, detrás de la pantalla de carga: se
 // dibuja TODO una vez, aunque no se vea, en la isla y en la cripta.
 async function warmUp() {
+  // Un ejemplar escondido de cada criatura se queda para siempre. Cuando desaparece el último que
+  // usa un programa de la gráfica, este se borra, y habría que compilarlo otra vez (un tirón) al
+  // aparecer el siguiente.
+  const samples = [...ENEMY_TYPES.map((type) => createEnemyView(type, scene)), new PlayerView(scene, { look: 1 })];
+  for (const s of samples) { s.root.position.set(0, -60, 0); world.atmosphere.patchScene(s.root); }
   const changed = [];
   scene.traverse((o) => {
     if (o.isMesh || o.isPoints || o.isSprite) { if (o.frustumCulled) { changed.push(o); o.frustumCulled = false; } }
@@ -124,15 +131,21 @@ async function warmUp() {
   game.effects.boom(0, -60, 0);
   game.effects.sparkle(0, -60, 0);
   game.effects.update(0.01);
-  for (const inside of [true, false]) {
+  const scenery = (inside) => {
     game.inside = inside;
     world.setInside(inside);
     for (const v of game.view.enemies.values()) v.root.visible = true;
     game.view.sync(game.view.shots, inside ? ['arrow', 'mist', 'bomb'].map((kind, i) => ({ id: -1 - i, kind })) : [], (s) => game.view.makeShot(s));
     world.update(0, 0, game.player.pos, camera);
-    await renderer.compileAsync(scene, camera);
-    postfx.render();
-  }
+  };
+  // primero se piden todos los programas, y la tarjeta los va compilando a la vez...
+  const ready = [];
+  for (const inside of [true, false]) { scenery(inside); ready.push(renderer.compileAsync(scene, camera)); }
+  await Promise.all(ready);
+  await progress(0.95);
+  // ...y después se dibuja cada decorado una vez
+  for (const inside of [true, false]) { scenery(inside); postfx.render(); }
+  for (const s of samples) s.root.visible = false;
   for (const o of changed) o.frustumCulled = true;
   game.effects.clear();
   game.inside = null;

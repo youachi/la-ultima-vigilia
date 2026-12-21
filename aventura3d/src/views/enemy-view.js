@@ -358,4 +358,5 @@ class BossView extends EnemyView {
 }
 
 const VIEWS = { slime: SlimeView, crab: CrabView, spitter: SpitterView, boss: BossView };
+export const ENEMY_TYPES = Object.keys(VIEWS);
 export const createEnemyView = (type, scene) => new VIEWS[type](scene);

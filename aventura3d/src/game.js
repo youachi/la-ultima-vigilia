@@ -246,7 +246,6 @@ export class Game {
 
   retry() {
     this.session.respawn();
-    this.view.reset();
     this.effects.clear();
     this.lockId = null;
     this.inside = null;
