@@ -60,6 +60,7 @@ function person(ctx, p, x, y, me) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-p.facing);
+  ctx.scale(1.5, 1.5);
   ctx.beginPath();
   ctx.moveTo(0, -11);
   ctx.lineTo(8, 8);
@@ -72,12 +73,13 @@ function person(ctx, p, x, y, me) {
   ctx.stroke();
   ctx.fill();
   ctx.restore();
-  if (!me) label(ctx, p.name, x, y - 14, 13);
+  if (!me) label(ctx, p.name, x, y + 32, 20);
 }
 
 function star(ctx, x, y) {
   ctx.save();
   ctx.translate(x, y);
+  ctx.scale(1.4, 1.4);
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
     const r = i % 2 ? 5 : 12;
@@ -109,8 +111,8 @@ function drawIsland(ctx, size, s, goal) {
   ctx.setLineDash([]);
   for (const r of WORLD.regions) {
     const [x, y] = at(r.x, r.z);
-    if (s.flags.has(`visto:${r.name}`) || r.name === 'Aldea de Nimbra') label(ctx, r.name, x, y, r.r > 100 ? 17 : 13);
-    else if (r.r < 100) label(ctx, '?', x, y, 16, '#8a6a48');
+    if (s.flags.has(`visto:${r.name}`) || r.name === 'Aldea de Nimbra') label(ctx, r.name, x, y - 12, r.r > 100 ? 25 : 21);
+    else if (r.r < 100) label(ctx, '?', x, y + 8, 26, '#8a6a48');
   }
   ctx.fillStyle = INK;
   for (const n of NPCS) { const [x, y] = at(n.x, n.z); ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
@@ -136,7 +138,7 @@ function drawCrypt(ctx, size, s, goal) {
     ctx.strokeStyle = seen ? INK : 'rgba(74, 53, 36, 0.3)';
     ctx.lineWidth = 4;
     ctx.strokeRect(x, y, (r.x1 - r.x0) * k, (r.z1 - r.z0) * k);
-    label(ctx, seen ? r.name : '?', x + ((r.x1 - r.x0) * k) / 2, y + 24, 14);
+    label(ctx, seen ? r.name : '?', x + ((r.x1 - r.x0) * k) / 2, y + 30, 19);
   }
   for (const d of D.doors) {
     const [x, y] = at(d.x, d.z);

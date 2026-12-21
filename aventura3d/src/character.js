@@ -7,6 +7,7 @@
 //   hairStyle: 'ponytail' | 'short' | 'bun' | 'pigtails' | 'bald'
 //   beard: color (o nada)      scarf: color      apron: color      dress: color (falda larga)
 //   hat: { type: 'wide', color }      satchel: true      sword: true
+//   trim: color de los ribetes      bracers: color de los brazales de cuero
 //   scale: tamaño (1 = 1,8 m)   hunch: espalda encorvada (0..0.3)   bulk: corpulencia (1 = normal)
 //
 // Mide 1,8 m (por scale), el origen está en los pies y mira hacia -Z.
@@ -63,6 +64,8 @@ export function createHuman(look) {
     scarf: look.scarf,
     satchel: look.satchel,
     sword: look.sword,
+    trim: look.trim,
+    bracers: look.bracers,
     scale: (look.scale ?? 1) * (look.body === 'male' ? 0.98 : 1.0),
   });
 }

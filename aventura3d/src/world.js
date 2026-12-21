@@ -44,7 +44,7 @@ export function buildWorld(scene, renderer, assets) {
   const phys = new Physics(buildSolids(trees, rocks));
   const ahead = new THREE.Vector3();
   const CAVE_FOG = new THREE.Color('#0b0a12');
-  const CAVE_LIGHT = new THREE.Color('#7f86b0');
+  const CAVE_LIGHT = new THREE.Color('#8d97cc');
   const openAir = atmosphere.uniforms.uFogParams.value.clone();
   let inside = false;
 
@@ -64,7 +64,7 @@ export function buildWorld(scene, renderer, assets) {
       sky.sun.visible = !on;
       dungeon.inside.visible = on;
       // el aire de la cripta es denso y oscuro; el de fuera, el de siempre
-      if (on) atmosphere.uniforms.uFogParams.value.set(0.014, 0.0001, 0, 6500);
+      if (on) atmosphere.uniforms.uFogParams.value.set(0.009, 0.0001, 0, 6500);
       else atmosphere.uniforms.uFogParams.value.copy(openAir);
     },
     // La luz del sol (o de la luna) y su zona de sombras siguen a Tavi
@@ -77,9 +77,9 @@ export function buildWorld(scene, renderer, assets) {
       sky.update(dt);
       atmosphere.update(sky.state);
       if (inside) {
-        sky.hemi.intensity = 0.9;
+        sky.hemi.intensity = 2.6; // penumbra azulada: se ve por dónde andas sin quitar protagonismo al fuego
         sky.hemi.color.copy(CAVE_LIGHT);
-        scene.environmentIntensity = 0.1;
+        scene.environmentIntensity = 0.16;
         atmosphere.uniforms.uFogHorizon.value.copy(CAVE_FOG);
         atmosphere.uniforms.uFogSunColor.value.copy(CAVE_FOG);
         cameraGap.value = 100;

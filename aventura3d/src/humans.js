@@ -60,12 +60,19 @@ function boneWorld(model, name) {
   return v;
 }
 
-// Prenda de un vértice según el hueso que lo mueve y su altura (en la postura de reposo)
-function zoneOf(bone, y, look, L) {
+// Prenda de un vértice según el hueso que lo mueve y su altura (en la postura de reposo).
+// arm: por dónde va en el brazo, 0 (hombro o codo) .. 1 (codo o muñeca)
+function zoneOf(bone, y, look, L, arm) {
   if (bone === 'Head' || bone === 'neck_01') return 'skin';
   if (/hand|index|middle|pinky|ring|thumb/.test(bone)) return 'skin';
-  if (bone.startsWith('lowerarm')) return look.sleeves === 'long' ? 'top' : 'skin';
-  if (bone.startsWith('upperarm')) return look.sleeves === 'none' ? 'skin' : 'top';
+  if (bone.startsWith('lowerarm')) {
+    if (look.bracers && arm > 0.32) return 'bracer'; // brazales de cuero
+    return look.sleeves === 'long' ? 'top' : 'skin';
+  }
+  if (bone.startsWith('upperarm')) {
+    if (look.sleeves === 'none') return 'skin';
+    return look.trim && look.sleeves !== 'long' && arm > 0.82 ? 'trim' : 'top'; // ribete de la manga
+  }
   if (bone.startsWith('clavicle') || bone.startsWith('spine')) return 'top';
   if (bone.startsWith('foot') || bone.startsWith('ball')) return 'boots';
   if (bone.startsWith('calf')) {
@@ -99,6 +106,22 @@ function addOutfitAttribute(mesh, model, look) {
     boots: new THREE.Color(look.boots ?? '#5c3a21'),
     belt: new THREE.Color(look.belt ?? '#6b4423'),
     dress: new THREE.Color(look.dress ?? look.top ?? '#7a4b8f'),
+    bracer: new THREE.Color(look.bracers ?? '#5c3a21'),
+    trim: new THREE.Color(look.trim ?? look.top ?? '#c9a25a'),
+  };
+  // posición a lo largo de cada tramo del brazo
+  const segments = {};
+  for (const side of ['l', 'r']) {
+    for (const [from, to] of [['upperarm', 'lowerarm'], ['lowerarm', 'hand']]) {
+      const a = boneWorld(model, `${from}_${side}`);
+      const d = boneWorld(model, `${to}_${side}`).sub(a);
+      segments[`${from}_${side}`] = { a, d, len2: d.lengthSq() };
+    }
+  }
+  const P = new THREE.Vector3();
+  const along = (bone, i) => {
+    const s = segments[bone.replace(/_twist.*?(_[lr])$/, '$1')] ?? segments[bone];
+    return s ? P.fromBufferAttribute(pos, i).sub(s.a).dot(s.d) / s.len2 : 0;
   };
   const out = new Float32Array(pos.count * 4);
   for (let i = 0; i < pos.count; i++) {
@@ -107,8 +130,9 @@ function addOutfitAttribute(mesh, model, look) {
     for (let k = 0; k < 4; k++) {
       const w = sw.getComponent(i, k);
       if (w <= 0) continue;
-      let zone = zoneOf(bones[si.getComponent(i, k)], y, look, L);
-      if (zone !== 'skin' && zone !== 'boots' && !look.dress && Math.abs(y - L.beltY) < 0.035 && look.belt !== false) zone = 'belt';
+      const bone = bones[si.getComponent(i, k)];
+      let zone = zoneOf(bone, y, look, L, along(bone, i));
+      if (zone !== 'skin' && zone !== 'boots' && zone !== 'bracer' && !look.dress && Math.abs(y - L.beltY) < 0.035 && look.belt !== false) zone = 'belt';
       if (zone === 'skin') continue;
       const c = colors[zone];
       r += c.r * w; g += c.g * w; b += c.b * w; a += w;
@@ -130,19 +154,36 @@ function bodyMaterial(original, look, gender) {
       .replace('#include <common>', `#include <common>
         varying vec4 vOutfit;
         varying vec3 vObjPos;
-        float gCloth;
-        float fHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }`)
+        float gCloth, gFold;
+        float fHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+        // pliegues: arrugas inclinadas que se cruzan, más marcadas unas que otras
+        float folds(vec3 p) {
+          float side = atan(p.x, p.z);
+          float a = sin(p.y * 46.0 + sin(side * 3.0 + p.y * 9.0) * 2.2 + p.x * 14.0);
+          float b = sin(side * 9.0 + p.y * 17.0 + sin(p.y * 23.0) * 1.3);
+          return a * 0.55 + b * 0.45;
+        }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         gCloth = smoothstep(0.35, 0.65, vOutfit.a);
         vec3 cloth = vOutfit.rgb / max(vOutfit.a, 0.001);
         // tejido: un grano fino para que no parezca plástico
         float weave = 0.94 + 0.06 * fHash(floor(vObjPos * 900.0));
-        cloth *= weave;
+        gFold = folds(vObjPos);
+        cloth = mix(vec3(dot(cloth, vec3(0.3, 0.59, 0.11))), cloth, 0.82); // tintes naturales, algo apagados
+        cloth *= weave * (0.88 + 0.16 * gFold);
         diffuseColor.rgb = mix(diffuseColor.rgb, cloth, gCloth);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, 0.93, gCloth);`)
-      // la ropa no debe marcar los músculos del relieve de la piel
-      .replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - 0.92 * gCloth);');
+      // la ropa no debe marcar los músculos del relieve de la piel: en su lugar, los pliegues
+      .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - 0.95 * gCloth);') + `
+        {
+          float hgt = gFold * 0.0035 * gCloth;
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+          vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1);
+          vec3 grad = sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2);
+          normal = normalize(abs(det) * normal - grad);
+        }`);
   };
   return mat;
 }
@@ -194,7 +235,7 @@ function attachAt(model, boneName, obj) {
   model.getObjectByName(boneName).attach(obj);
 }
 
-function addAccessories(model, look, materials) {
+function addAccessories(model, look, materials, tails) {
   const neck = boneWorld(model, 'neck_01');
   const pelvis = boneWorld(model, 'pelvis');
   const head = boneWorld(model, 'Head');
@@ -208,12 +249,25 @@ function addAccessories(model, look, materials) {
     const ring = mesh(new THREE.TorusGeometry(0.068, 0.026, 10, 20), look.scarf, { roughness: 0.95 });
     ring.rotation.x = Math.PI / 2;
     ring.scale.set(1.15, 1, 1);
-    const tail = mesh(new THREE.BoxGeometry(0.07, 0.28, 0.02), look.scarf, { roughness: 0.95 });
-    tail.position.set(-leftSign * 0.04, -0.15, -0.085);
-    tail.rotation.x = -0.25;
-    g.add(ring, tail);
+    const wrap = mesh(new THREE.TorusGeometry(0.075, 0.021, 10, 20), look.scarf, { roughness: 0.95 });
+    wrap.rotation.set(Math.PI / 2 + 0.22, 0.1, 0);
+    wrap.scale.set(1.2, 1.05, 1);
+    wrap.position.y = -0.028;
+    const cloth = new THREE.MeshStandardMaterial({ color: look.scarf, roughness: 0.95, side: THREE.DoubleSide });
+    materials.push(cloth, wrap.material);
+    for (const [x, len, w] of [[-0.045, 0.36, 0.075], [0.02, 0.26, 0.065]]) {
+      const geo = new THREE.PlaneGeometry(w, len, 2, 8).translate(0, -len / 2, 0);
+      const strip = new THREE.Mesh(geo, cloth);
+      strip.position.set(leftSign * x, -0.02, look.body === 'male' ? -0.125 : -0.09);
+      strip.castShadow = true;
+      strip.receiveShadow = true;
+      g.add(strip);
+      tails.push({ strip, len, rest: geo.attributes.position.array.slice(), phase: x * 60 });
+    }
+    if (look.body === 'male') g.scale.set(1.15, 1, 1.15); // cuello más ancho
+    g.add(ring, wrap);
     g.position.copy(neck).add(new THREE.Vector3(0, -0.035, 0.005));
-    materials.push(ring.material, tail.material);
+    materials.push(ring.material);
     attachAt(model, 'spine_03', g);
   }
   // Botas con volumen (tapan los dedos de los pies del modelo base)
@@ -234,6 +288,11 @@ function addAccessories(model, look, materials) {
     attachAt(model, `foot_${side}`, shaft);
   }
 
+  if (look.trim && !look.dress) {
+    const buckle = mesh(new THREE.TorusGeometry(0.022, 0.006, 6, 4).rotateZ(Math.PI / 4), '#c9a25a', { metalness: 0.8, roughness: 0.35 });
+    buckle.position.set(pelvis.x, pelvis.y + 0.1, pelvis.z + 0.145);
+    attachAt(model, 'pelvis', buckle);
+  }
   if (look.satchel) {
     const bag = mesh(new THREE.BoxGeometry(0.07, 0.17, 0.2), '#7a4a2a');
     bag.position.set(pelvis.x + leftSign * 0.27, pelvis.y + 0.02, pelvis.z + 0.02);
@@ -299,23 +358,33 @@ function addGarments(model, look, materials) {
   const height = top - bottom;
   const flare = look.dress ? 0.16 + height * 0.12 : 0.045;
   const color = look.dress ?? look.top ?? '#3b5dc9';
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.95, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
   materials.push(mat);
 
   const skirt = new THREE.Group();
-  const cone = new THREE.Mesh(new THREE.CylinderGeometry(hip, hip + flare, height, 28, 4, true), mat);
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(hip, hip + flare, height, 56, 14, true), mat);
   cone.scale.set(1, 1, 0.82); // algo más estrecha de delante a atrás, como la cadera
   cone.castShadow = true;
   cone.receiveShadow = true;
   // pequeñas ondas en el borde: parece tela y no un cono perfecto
   const p = cone.geometry.attributes.position;
+  const tint = new Float32Array(p.count * 3);
+  const base = new THREE.Color(color);
+  const luma = base.r * 0.3 + base.g * 0.59 + base.b * 0.11;
+  base.lerp(new THREE.Color(luma, luma, luma), 0.18); // el mismo tinte apagado que el resto de la ropa
+  const edge = new THREE.Color(look.trim ?? color).multiplyScalar(look.trim ? 1 : 0.7);
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i);
     const t = (height / 2 - y) / height; // 0 arriba, 1 abajo
     const a = Math.atan2(p.getZ(i), p.getX(i));
-    const k = 1 + (Math.sin(a * 11) * 0.05 + Math.sin(a * 5 + 1) * 0.03) * t;
+    const wave = Math.sin(a * 11 + Math.sin(a * 3) * 1.4) * 0.6 + Math.sin(a * 5 + 1) * 0.4;
+    const k = 1 + wave * 0.085 * t * (0.4 + 0.6 * t);
+    const c = (1 - t) * height < 0.032 ? edge : base; // ribete del borde
+    const shade = 0.86 + 0.18 * wave * t; // el fondo de cada pliegue, más oscuro
+    tint.set([c.r * shade, c.g * shade, c.b * shade], i * 3);
     p.setXYZ(i, p.getX(i) * k, y, p.getZ(i) * k);
   }
+  cone.geometry.setAttribute('color', new THREE.BufferAttribute(tint, 3));
   cone.geometry.computeVertexNormals();
   const hem = new THREE.Mesh(new THREE.TorusGeometry(hip + flare, 0.012, 6, 40), new THREE.MeshStandardMaterial({ color: '#4a2e17', roughness: 0.9 }));
   hem.rotation.x = Math.PI / 2;
@@ -395,7 +464,8 @@ export function createRealHuman(look) {
 
   if (look.hair) attachHair(model, look.hair, look.hairColor ?? '#5a3a22', materials);
   if (look.beard) attachHair(model, 'Hair_Beard', look.beard, materials);
-  const sword = addAccessories(model, look, materials);
+  const tails = []; // puntas de la bufanda
+  const sword = addAccessories(model, look, materials, tails);
   addGarments(model, look, materials);
 
   const FRONT = Math.PI; // el modelo mira a +Z; en el juego "adelante" es -Z
@@ -464,6 +534,28 @@ export function createRealHuman(look) {
       model.rotation.y = FRONT + spin;
     }
     anim.update(dt);
+    waveScarf(dt, s.speed ?? 0);
+  }
+
+  // Las puntas de la bufanda se levantan con la velocidad y ondean
+  let wind = 0;
+  let windT = Math.random() * 10;
+  function waveScarf(dt, speed) {
+    if (!tails.length) return;
+    wind += (Math.min(1, speed / 7) - wind) * (1 - Math.exp(-dt * 5));
+    windT += dt * (2 + wind * 9);
+    for (const { strip, len, rest, phase } of tails) {
+      const p = strip.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const t = -rest[i * 3 + 1] / len; // 0 en el cuello, 1 en la punta
+        const lift = 0.1 + wind * 1.05;   // ángulo respecto a la vertical
+        const ripple = Math.sin(windT - t * 4 + phase) * (0.012 + 0.03 * wind) * t;
+        const d = t * len;
+        p.setXYZ(i, rest[i * 3] * (1 - 0.15 * t) + Math.sin(windT * 0.7 + phase) * 0.02 * t, -Math.cos(lift * (0.5 + t * 0.5)) * d + ripple * wind, -Math.sin(lift * (0.5 + t * 0.5)) * d - ripple);
+      }
+      p.needsUpdate = true;
+      strip.geometry.computeVertexNormals();
+    }
   }
 
   function setTint(color) {

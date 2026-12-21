@@ -130,8 +130,9 @@ function makeMaterial(grid, kind, field) {
           vec3 gp = vec3(position.x * s, yy * hgt, position.z * s);
           if (aPart < 0.5) gp.xz = position.xz * keep;
         ` : `
-          float hgt = (0.2 + 0.38 * aSeed.z) * (0.6 + 0.55 * dens) * keep * (0.7 + 0.6 * gNoise(wp * 0.09));
-          float wid = 0.085 * (0.7 + 0.6 * fract(aSeed.z * 13.7)) * keep;
+          float hgt = (0.2 + 0.44 * aSeed.z * aSeed.z + 0.1 * aSeed.z) * (0.6 + 0.55 * dens) * keep * (0.7 + 0.6 * gNoise(wp * 0.09));
+          // cerca, briznas finas; lejos, algo más anchas para que el campo siga tupido
+          float wid = mix(0.034, 0.1, smoothstep(3.0, 26.0, length(wp - gCam))) * (0.7 + 0.6 * fract(aSeed.z * 13.7)) * keep;
           vec3 gp = vec3(bd.x * position.x * wid, yy * hgt, bd.y * position.x * wid);
         `}
         // viento: ráfagas (ruido que viaja por el campo) + temblor de cada brizna

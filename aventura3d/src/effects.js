@@ -32,13 +32,38 @@ const color = (c) => {
   return COLORS.get(c);
 };
 
+// Chispa: un punto de luz redondo y suave que siempre mira a la cámara
+function glowMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `varying vec2 vUv; varying vec3 vColor;
+      void main() {
+        vUv = uv - 0.5;
+        vColor = instanceColor;
+        float size = length(instanceMatrix[0].xyz);
+        vec4 c = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0);
+        c.xy += position.xy * size * 2.6;
+        gl_Position = projectionMatrix * c;
+      }`,
+    fragmentShader: `varying vec2 vUv; varying vec3 vColor;
+      void main() {
+        float d = length(vUv) * 2.0;
+        float a = exp(-d * d * 9.0) * 1.6 + exp(-d * d * 2.5) * 0.35 - 0.03;
+        if (a <= 0.0) discard;
+        gl_FragColor = vec4(vColor * a * 2.2, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 export class Effects {
   constructor(scene) {
     this.scene = scene;
     // "smoke" recibe luz (humo, polvo, agua, piedras); "glow" brilla por sí mismo (chispas, fuego)
     this.pools = {
       smoke: new Pool(scene, new THREE.IcosahedronGeometry(0.5, 1), new THREE.MeshStandardMaterial({ roughness: 1, transparent: true, opacity: 0.75 })),
-      glow: new Pool(scene, new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshBasicMaterial({ toneMapped: false })),
+      glow: new Pool(scene, new THREE.PlaneGeometry(1, 1), glowMaterial()),
     };
     this.rings = Array.from({ length: 6 }, () => {
       const mesh = new THREE.Mesh(

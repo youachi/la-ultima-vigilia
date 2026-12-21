@@ -58,7 +58,7 @@ export function createWater(scene, grid) {
     roughness: 0.04,
     metalness: 0,
     normalMap: normals,
-    normalScale: new THREE.Vector2(0.35, 0.35),
+    normalScale: new THREE.Vector2(0.55, 0.55),
     transparent: true,
     envMapIntensity: 1.15,
   });
@@ -87,12 +87,20 @@ export function createWater(scene, grid) {
         vec2 huv = vWaterPos.xz / hmapWorld + 0.5;
         float ground = texture2D(tHeight, huv).r;
         gDepth = max(0.0, waterLevel - ground);
-        diffuseColor.rgb = mix(shallowColor, deepColor, smoothstep(0.0, 6.0, gDepth));
+        // manchas grandes y lentas: el agua no es toda del mismo color
+        float patches = texture2D(normalMap, vWaterPos.xz * 0.0016 + time * 0.0009).x - 0.5;
+        diffuseColor.rgb = mix(shallowColor, deepColor, smoothstep(0.0, 6.0, gDepth + patches * 2.0));
+        diffuseColor.rgb *= 1.0 + patches * 0.5;
         diffuseColor.a = mix(0.15, 0.93, smoothstep(0.0, 2.8, gDepth));
         diffuseColor.a = mix(diffuseColor.a, 1.0, smoothstep(4.0, 7.5, gDepth)); // en alta mar no se ve el fondo
         // espuma en la orilla, que va y viene
         float wave = 0.5 + 0.5 * sin(time * 1.6 - gDepth * 9.0 + vWaterPos.x * 0.15);
-        float foam = (1.0 - smoothstep(0.0, 0.5, gDepth)) * (0.55 + 0.45 * wave);
+        // la espuma se deshace en encaje, con el mismo mapa de olas
+        float lace = texture2D(normalMap, vWaterPos.xz * 0.11 + vec2(time * 0.02, -time * 0.015)).y * texture2D(normalMap, vWaterPos.zx * 0.19 - time * 0.017).x * 4.0;
+        float foam = (1.0 - smoothstep(0.0, 0.5, gDepth)) * (0.55 + 0.45 * wave) * smoothstep(0.55, 1.15, lace);
+        // segunda línea de espuma que llega desde dentro
+        float surf = smoothstep(0.8, 1.0, sin(time * 0.7 + gDepth * 3.2)) * (1.0 - smoothstep(0.5, 1.8, gDepth)) * smoothstep(0.02, 0.3, gDepth);
+        foam = max(foam, surf * smoothstep(0.75, 1.25, lace) * 0.8);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 0.95), foam * 0.75);
         diffuseColor.a = max(diffuseColor.a, foam * 0.8);`)
       // dos capas de olas que se mueven en direcciones distintas
@@ -100,7 +108,11 @@ export function createWater(scene, grid) {
         vec2 wuv = vNormalMapUv;
         vec3 w1 = texture2D(normalMap, wuv + vec2(time * 0.011, time * 0.007)).xyz * 2.0 - 1.0;
         vec3 w2 = texture2D(normalMap, wuv * 0.61 + vec2(-time * 0.008, time * 0.012)).xyz * 2.0 - 1.0;
-        vec3 mapN = normalize(vec3((w1.xy + w2.xy) * normalScale, w1.z * w2.z));
+        // oleaje largo: se nota de lejos, donde el rizo fino ya no se distingue
+        vec3 w3 = texture2D(normalMap, wuv * 0.13 + vec2(time * 0.004, -time * 0.003)).xyz * 2.0 - 1.0;
+        float farAway = smoothstep(20.0, 160.0, length(vViewPosition));
+        vec2 slope = (w1.xy + w2.xy) * mix(1.0, 0.45, farAway) + w3.xy * mix(0.5, 1.1, farAway);
+        vec3 mapN = normalize(vec3(slope * normalScale, w1.z * w2.z));
         normal = normalize(tbn * mapN);`);
   };
 

@@ -212,6 +212,11 @@ export function createDungeonView(scene, sets, outside) {
     bowl(t.x, t.z, 0.35, 1.5);
     return flame(t.x, F + 1.42, t.z, 0.75);
   });
+  // braseros de la guarida: alumbran la pelea con el jefe
+  for (const [x, z] of [[1986, -52], [2014, -52], [1986, -78], [2014, -78]]) {
+    bowl(x, z, 0.55, 1.2);
+    flame(x, F + 1.05, z, 1.2);
+  }
   // antorchas de pared, solo decoración: dos por sala
   for (const r of D.rooms) {
     const zs = [r.z0 + (r.z1 - r.z0) * 0.25, r.z0 + (r.z1 - r.z0) * 0.75];
@@ -234,7 +239,7 @@ export function createDungeonView(scene, sets, outside) {
   const portal = add(new THREE.TorusGeometry(1.3, 0.07, 8, 48).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffe3a0', emissive: '#ffbe55', emissiveIntensity: 4 }), D.boss.x, F + 0.08, D.boss.z);
 
   const lights = Array.from({ length: LIGHTS }, () => {
-    const l = new THREE.PointLight('#ff9a4a', 0, 22, 1.5);
+    const l = new THREE.PointLight('#ffa35c', 0, 30, 1.35);
     inside.add(l);
     return l;
   });
@@ -307,14 +312,18 @@ export function createDungeonView(scene, sets, outside) {
         near.push([Math.hypot(f.x - p.x, f.z - p.z) + (same ? 0 : 14), f]);
       }
       near.sort((a, b) => a[0] - b[0]);
+      // el jefe lleva dentro la luz robada: también alumbra
+      const boss = s.enemies.find((e) => e.type === 'boss');
+      if (boss && room?.id === 'tragaluz') near.unshift([0, { boss, x: boss.pos.x, y: boss.pos.y + 3.4, z: boss.pos.z, size: 1.1 }]);
       lights.forEach((l, i) => {
         const f = near[i]?.[1];
         if (!f) { l.intensity = 0; return; }
-        const moved = l.userData.f !== f;
-        l.userData.f = f;
+        const key = f.boss ?? f;
+        const moved = l.userData.f !== key;
+        l.userData.f = key;
         l.position.set(f.x, f.y + 0.3, f.z);
         const flick = 1 + Math.sin(time * 11 + f.x) * 0.07 + Math.sin(time * 23 + f.z) * 0.05;
-        const target = (f.size > 1 ? 60 : 34) * flick;
+        const target = (f.boss ? 46 : f.size > 1 ? 70 : 42) * flick;
         l.intensity = moved ? target * 0.2 : l.intensity + (target - l.intensity) * (1 - Math.exp(-dt * 5));
       });
     },
