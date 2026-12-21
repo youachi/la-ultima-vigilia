@@ -11,9 +11,9 @@ aspecto. Se avanza por puertas; cada una solo se cierra con pruebas.
 | 4. Aventura completa | CERRADA |
 | 5. Sensación y aspecto | CERRADA |
 | 6. Publicarlo | preparado y ensayado en local; falta la cuenta y publicar (lo tiene que hacer el dueño) |
-| 7. Examen final | en curso |
+| 7. Examen final | CERRADA |
 
-**Siguiente paso:** corregir lo que encuentre el examinador y repetir todas las pruebas.
+**Siguiente paso:** publicar (puerta 6). Hacen falta una cuenta de GitHub y otra de Render.
 
 ## Cómo se prueba
 
@@ -41,19 +41,19 @@ Los comandos están en `aventura3d/README.md`, apartado «Desarrollo».
 
 ## Puerta 2 — Que vaya bien
 
-Medido el 21-12-2026 con una RTX 5060 Ti, calidad alta, 1920×1080 y la ventana visible. En un equipo
+Medido el 22-12-2026, ya con los arreglos del examen final, con una RTX 5060 Ti, calidad alta, 1920×1080 y la ventana visible. En un equipo
 más modesto irá más despacio (la calidad baja sola); no se ha probado en ninguno.
 
 | Lugar | media (ms) | 95 % de los fotogramas por debajo de | 99 % | peor |
 |---|---|---|---|---|
-| aldea, día | 7,5 | 8,7 | 9,8 | 12,1 |
-| aldea, noche | 7,2 | 8,1 | 8,9 | 9,5 |
-| bosque | 6,5 | 10,1 | 12,9 | 17,3 |
-| meseta | 6,1 | 12,0 | 14,1 | 16,4 |
-| combate | 6,3 | 8,3 | 9,3 | 12,5 |
-| valle (el peor) | 6,9 | 13,4 | 24,1 | 28,6 |
+| aldea, día | 7,7 | 8,9 | 10,0 | 10,8 |
+| aldea, noche | 7,3 | 8,2 | 10,0 | 13,5 |
+| bosque | 6,4 | 9,7 | 11,9 | 14,1 |
+| meseta | 5,8 | 11,5 | 12,7 | 14,0 |
+| combate | 6,2 | 8,7 | 9,9 | 13,3 |
+| valle (el peor) | 7,1 | 14,1 | 22,7 | 26,3 |
 
-- `aguante.mjs 10 alta`: 10 minutos, 0 errores, memoria de 103 a 105 MB, p95 máximo de 14,5 ms. Hay
+- `aguante.mjs 10 alta`: 10 minutos, 0 errores, memoria estable en 103 MB, p95 máximo de 14,5 ms. Hay
   algún tirón suelto (unos siete en 10 minutos, el mayor de 87 ms), casi siempre al teletransportar
   al robot de un lugar a otro.
 - Primera visita: 6 MB descargados y unos 10 s hasta poder jugar (6,6 s son la tarjeta gráfica
@@ -63,9 +63,9 @@ más modesto irá más despacio (la calidad baja sola); no se ha probado en ning
 ## Puerta 3 — Online
 
 - La partida (`src/sim`) no usa nada del navegador: es el mismo código en el servidor y en solitario.
-- `online-10min.mjs 10`: 4 robots, 150 ms y 2 % de pérdida, historia completa en 5,3 min y después
+- `online-10min.mjs 10`: 4 robots, 150 ms y 2 % de pérdida, historia completa y después
   paseo. Servidor al 100 % de velocidad. Los compañeros se ven a 0,3 cm de su sitio (mediana), 4 cm
-  (p99) y 20 cm (peor caso). Al parar, 0,7 cm de diferencia máxima. Sin problemas.
+  (p99) y 28 cm (peor caso). Al parar, 0,5 cm de diferencia máxima. Sin problemas.
   - Cómo se mide: distancia al recorrido oficial entre las dos fotos que rodean el instante que ve
     el jugador. Respecto al punto exacto, p99 de 12,7 cm.
 - Tramposo (`online.test.mjs`): enviar más órdenes, mentir en ellas o inventar mensajes no da
@@ -105,3 +105,41 @@ más modesto irá más despacio (la calidad baja sola); no se ha probado en ning
 - Gasto medido aquí: 5 % de un núcleo con 4 jugadores; unos 230 MB de tráfico por hora los cuatro.
 - **Falta** (necesita al dueño): cuenta, publicar y la prueba con dos navegadores en la URL pública:
   `node tests/navegador/dos-ventanas.mjs https://...`
+
+## Puerta 7 — Examen final
+
+Un probador nuevo, sin contexto y siguiendo solo el README, encontró 21 fallos. Todos corregidos;
+casi todos tienen una prueba que impide que vuelvan (los de arranque del servidor se comprobaron a
+mano).
+
+Graves:
+
+1. [x] Crear una partida de grupo borraba la anterior. Ahora se guardan hasta 6, y una copia atrasada
+   nunca sustituye a la avanzada.
+2. [x] Con `npm start`, las partidas de grupo dejaban de valer al reiniciar. La clave se conserva en
+   `.clave-partidas`, y el archivo `.env` se lee solo.
+3. [x] Si alguien encendía el faro mientras hablabas, te quedabas clavado hasta 2 minutos.
+4. [x] Con el almacenamiento del navegador bloqueado, el juego no arrancaba.
+
+Molestos:
+
+5. [x] Al salir de una partida en línea se perdían los últimos 5 segundos de progreso.
+6. [x] Una pestaña olvidada borraba lo conseguido en otra.
+7. [x] Con conexión lenta, una partida cancelada te sacaba de la partida en solitario.
+8. [x] Se podía poner una acción en Ctrl, que no funciona y cierra pestañas.
+9. [x] Al salir a mitad de cambiar una tecla, se seguía esperando.
+10. [x] `npm test` fallaba a ratos: el robot huía del jefe sin soltar bombas (13 atascos en 40 peleas;
+    ahora, 0 en 40). Era el robot, no el juego.
+11. [x] Un corte a media charla hacía que no contase.
+12. [x] En ventanas bajas no se llegaba a todos los botones.
+
+Menores: 13 pegar el enlace como código, 14 nombres invisibles, 15 Tab no cerraba el mapa, 16 Esc en
+Opciones, 17 ratón atrapado en la pausa, 18 daño durante el final, 19 aviso si no se puede guardar,
+20 invulnerabilidad al reconectar sin parar, 21 mensajes claros si el puerto está ocupado o no vale.
+[x] Todos corregidos.
+
+Repetido desde cero después de corregir: `npm test` (63 de 63, y la historia 8 veces de 8), `menus`,
+`dos-ventanas`, `imprevistos`, `mando`, `pantallas`, `recorrido`, `aguante` y `online-10min`.
+
+Sin probar: Firefox, un mando físico, cuatro ventanas de navegador a la vez (sí cuatro jugadores
+automáticos), un ordenador modesto y el servidor real de Render.
