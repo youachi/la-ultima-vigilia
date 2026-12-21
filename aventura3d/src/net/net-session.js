@@ -19,7 +19,8 @@ import {
 } from './protocol.js';
 
 const MIN_DELAY = 6;    // pasos de retraso con que se ve a los demás (6 = 100 ms)...
-const MAX_DELAY = 24;   // ...que sube hasta aquí si la red va a tirones
+const MAX_DELAY = 27;   // ...que sube hasta aquí si la red va a tirones
+const AHEAD = 6;        // si aun así falta la foto siguiente, se prolonga el movimiento hasta 100 ms
 const MAX_PENDING = 120;
 const RESEND = 30;      // cuántas órdenes sin confirmar se repiten en cada envío
 const SNAP = 4;         // si el error es mayor que esto (m), se salta directamente
@@ -121,7 +122,7 @@ export class NetSession {
     // ¿Cuánto se retrasan las fotos respecto a lo esperado? Si van a tirones, más colchón
     if (this.view !== null) {
       const late = this.view + this.delay - s.t; // positivo = llega más tarde de lo previsto
-      this.lateness = Math.max(this.lateness * 0.985, late);
+      this.lateness = Math.max(this.lateness * 0.996, late);
       this.delay = Math.max(MIN_DELAY, Math.min(MAX_DELAY, MIN_DELAY + this.lateness));
     }
     this.reconcile(s);
@@ -189,9 +190,10 @@ export class NetSession {
     const { buffer, view } = this;
     let i = buffer.length - 1;
     while (i > 0 && buffer[i].t > view) i--;
+    if (i === buffer.length - 1 && i > 0 && view > buffer[i].t) i--; // no ha llegado la siguiente
     const a = buffer[i];
     const b = buffer[i + 1] ?? a;
-    const t = b === a ? 0 : Math.max(0, Math.min(1, (view - a.t) / (b.t - a.t)));
+    const t = b === a ? 0 : Math.max(0, Math.min(1 + AHEAD / (b.t - a.t), (view - a.t) / (b.t - a.t)));
     const names = new Map(this.members.map((m) => [m.id, m]));
 
     // se conserva el mismo objeto de un fotograma a otro para que el dibujo lo siga

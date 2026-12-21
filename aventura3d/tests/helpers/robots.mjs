@@ -29,6 +29,7 @@ export function badSocket({ latency = 0, loss = 0, rto = 220, drop = false } = {
     constructor(url) {
       this.real = new WebSocket(url);
       this.free = { up: 0, down: 0 };
+      this.line = { up: [], down: [] }; // cola de entrega: siempre en orden, como TCP
       this.real.on('open', () => setTimeout(() => this.onopen?.(), latency));
       this.real.on('message', (data) => this.pass('down', String(data), (d) => this.onmessage?.({ data: d })));
       this.real.on('close', (code) => setTimeout(() => this.onclose?.({ code }), latency / 2));
@@ -42,7 +43,8 @@ export function badSocket({ latency = 0, loss = 0, rto = 220, drop = false } = {
       // entrega en orden: nadie adelanta al paquete que se está reenviando
       const at = Math.max(this.free[way], now + latency / 2 + (lost ? rto : 0));
       this.free[way] = at;
-      setTimeout(() => deliver(data), at - now);
+      this.line[way].push(() => deliver(data));
+      setTimeout(() => this.line[way].shift()(), at - now); // le toca al primero de la cola
     }
     send(data) { this.pass('up', data, (d) => { if (this.real.readyState === 1) this.real.send(d); }); }
     // como un WebSocket real: antes de cerrar entrega lo que ya se había enviado

@@ -15,7 +15,9 @@ import {
 
 const MAX_QUEUE = 60;      // órdenes en espera como mucho (1 s)
 const MAX_CREDIT = 20;     // pasos que se pueden "recuperar" tras un corte breve de la red
+const CATCH_UP = 3;        // órdenes atrasadas que se ejecutan por paso: el resto ve correr, no saltar
 const IDLE_TICKS = 24;     // sin noticias de un jugador durante este tiempo, se queda quieto
+const LOBBY_MINUTES = 20;
 const VIEW = 95;           // solo se envía lo que está a menos de esta distancia (m)
 const EVENT_VIEW = 80;
 const LOOKS = 8;
@@ -150,6 +152,12 @@ export class Room {
 
   tick() {
     const now = Date.now();
+    // sala de espera olvidada (nadie toca nada en 20 minutos): se cierra para no ocupar sitio
+    if (!this.started && now - this.lastActive > LOBBY_MINUTES * 60000) {
+      this.broadcast({ k: 'error', error: 'La sala llevaba mucho tiempo sin usarse y se ha cerrado.', code: 'inactiva' });
+      for (const m of [...this.members.values()]) this.leave(m);
+      return;
+    }
     for (const m of this.members.values()) {
       if (m.goneAt && now - m.goneAt > RESUME_SECONDS * 1000) this.leave(m);
     }
@@ -167,7 +175,7 @@ export class Room {
         m.ack = drop.at(-1).seq;
       }
       if (m.queue.length) m.idle = 0;
-      while (m.queue.length && m.credit >= 1) {
+      for (let n = 0; n < CATCH_UP && m.queue.length && m.credit >= 1; n++) {
         const cmd = m.queue.shift();
         sim.stepPlayerInput(m.player, cmd);
         m.ack = cmd.seq;
