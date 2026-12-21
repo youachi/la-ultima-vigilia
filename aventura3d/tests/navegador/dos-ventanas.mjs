@@ -126,6 +126,15 @@ try {
   ok('salir vuelve al título y la otra persona sigue jugando');
   await shot(a, 'final');
 
+  // --- una invitación nueva, en la misma pestaña, gana a la partida vieja ---
+  await a.page.goto(`${url.split('?')[0]}?sala=ZZZZZ&debug`);
+  await until(a, () => window.__game && !document.getElementById('loading'), null, 60000);
+  assert.equal(await state(a), 'online');
+  assert.equal(await a.page.inputValue('#online-code'), 'ZZZZZ');
+  await a.page.click('#btn-join');
+  await until(a, () => /No hay ninguna partida/.test(document.getElementById('online-error').textContent));
+  ok('una invitación nueva tiene preferencia sobre la partida anterior, y un código que no existe se avisa');
+
   // los avisos de conexión cortada a propósito no cuentan
   const errors = [...a.errors, ...b.errors].filter((e) => !/WebSocket/.test(e));
   assert.deepEqual(errors, [], 'errores en consola');

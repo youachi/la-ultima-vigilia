@@ -51,10 +51,12 @@ try {
   loadingError('No se han podido descargar los archivos del juego. Comprueba la conexión y recarga la página.');
   throw e;
 }
+performance.mark('descargar'); // tiempos de carga: ver tests/navegador/primera-visita.mjs
 await progress(0.72);
 
 const world = buildWorld(scene, renderer, assets);
 const postfx = createPostFX(renderer, scene, camera);
+performance.mark('construir la isla');
 await progress(0.82);
 
 // Calidad gráfica: alta / media / baja (en Opciones, o tecla G). Se recuerda en este navegador.
@@ -136,11 +138,13 @@ async function warmUp() {
   game.inside = null;
 }
 game.draw(0);
+performance.mark('preparar la partida');
 await progress(0.9);
 await warmUp();
+performance.mark('calentar la gráfica');
 await progress(1);
 document.getElementById('loading').remove();
-if (!online.tryResume()) {
+if (!online.tryResume(menus.invited)) {
   if (menus.invited) game.setState('online');
   else ui.showScreen('title', game); // ahora que se ve, elige el primer botón
 }

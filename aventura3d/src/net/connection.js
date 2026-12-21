@@ -8,9 +8,11 @@ import { PROTOCOL, RESUME_SECONDS } from './protocol.js';
 
 const RETRY_MS = [300, 700, 1500, 2500, 4000]; // esperas entre intentos
 const SILENCE_MS = 6000;                       // sin recibir nada en este tiempo = conexión muerta
+const ANSWER_MS = 8000;                        // lo que se espera a que un intento conteste
 
 export class Connection {
-  constructor(url, { onMessage, onState = () => {}, WebSocketClass = globalThis.WebSocket } = {}) {
+  constructor(url, { onMessage, onState = () => {}, WebSocketClass = globalThis.WebSocket, answerMs = ANSWER_MS } = {}) {
+    this.answerMs = answerMs;
     this.url = url;
     this.onMessage = onMessage;
     this.onState = onState; // 'conectando' | 'dentro' | 'reconectando' | 'cerrada'
@@ -85,6 +87,8 @@ export class Connection {
     if (this.state === 'dentro') {
       this.send({ k: 'ping', t: performance.now() });
       if (performance.now() - this.lastHeard > SILENCE_MS) this.drop();
+    } else if (this.ws?.readyState <= 1 && performance.now() - this.lastHeard > this.answerMs) {
+      this.drop(); // el intento no contesta (red caída a medias): se prueba otra vez
     }
   }
 

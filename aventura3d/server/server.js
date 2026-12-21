@@ -169,10 +169,12 @@ export async function startServer(options = {}) {
     for (const [ip, list] of joins) if (list.every((t) => now - t > 60000)) joins.delete(ip);
   }, 10000);
 
-  // Bucle con acumulador: medimos el tiempo real y damos los pasos de 1/60 s que quepan
+  // Bucle con acumulador: medimos el tiempo real y damos los pasos de 1/60 s que quepan. Se duerme
+  // hasta que toca el siguiente paso (o 50 ms si no hay salas), para gastar poca CPU
   let last = performance.now();
   let acc = 0;
-  const loop = setInterval(() => {
+  let loop = null;
+  const run = () => {
     const now = performance.now();
     acc = Math.min(acc + (now - last) / 1000, 0.25);
     last = now;
@@ -190,7 +192,9 @@ export async function startServer(options = {}) {
         }
       }
     }
-  }, 5);
+    loop = setTimeout(run, rooms.size ? Math.max(1, (SIM_DT - acc) * 1000) : 50);
+  };
+  run();
 
   await new Promise((resolve, reject) => {
     http.once('error', reject);
@@ -202,7 +206,7 @@ export async function startServer(options = {}) {
   return {
     port, rooms, http, url: `http://127.0.0.1:${port}/`,
     async close() {
-      clearInterval(loop);
+      clearTimeout(loop);
       clearInterval(heartbeat);
       for (const r of rooms.values()) r.sendSave(); // que nadie pierda el progreso al apagar
       for (const ws of wss.clients) ws.close(1012, 'reinicio');

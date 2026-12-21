@@ -254,6 +254,27 @@ test('tras un corte se vuelve a la misma partida, en el mismo sitio y con lo mis
   stop();
 });
 
+test('un intento de reconexión que se queda colgado no impide volver', async () => {
+  const { robots: [, b], room, stop } = await party(server, 2);
+  const real = b.connection.WS;
+  let hung = 0;
+  // los dos primeros intentos no contestan nunca (ni error, ni cierre), como con el wifi a medias
+  b.connection.WS = class extends real {
+    constructor(url) {
+      super(url);
+      if (hung++ < 2) { this.dead = true; this.real.terminate(); this.pass = () => {}; }
+    }
+    get readyState() { return this.dead ? 0 : super.readyState; }
+    set onclose(f) { if (!this.dead) this.closing = f; }
+    get onclose() { return this.closing; }
+  };
+  b.connection.answerMs = 600;
+  b.connection.ws.terminate();
+  assert.ok(await b.until(() => hung === 3 && b.connection.state === 'dentro', 12000), `intentos: ${hung}, estado: ${b.connection.state}`);
+  assert.equal(room.members.size, 2);
+  stop();
+});
+
 test('pasados 60 s sin volver se libera el sitio; al salir bien, al momento', async () => {
   const { robots: [a, b, c], room, stop } = await party(server, 3);
   b.connection.closed = true; // no intentará volver

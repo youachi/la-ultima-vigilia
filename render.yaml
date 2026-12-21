@@ -18,6 +18,6 @@ services:
       - key: SAVE_SECRET     # firma las partidas de grupo; Render inventa una clave y la conserva
         generateValue: true
       - key: MAX_ROOMS       # pocas salas: la CPU gratuita es pequeña
-        value: "3"
+        value: "2"
       - key: MAX_CONNECTIONS
         value: "24"

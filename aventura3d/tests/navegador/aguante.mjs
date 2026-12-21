@@ -26,8 +26,8 @@ const sample = () => page.evaluate(() => {
 });
 
 // lugares por los que pasa el robot, para obligar a cargar toda la isla
-const SPOTS = [[3, 38], [-290, 150], [396, -44], [30, 12], [-205, 24], [120, 250], [-20, -55], [60, 100]];
-const LABELS = ['aldea', 'bosque', 'meseta', 'combate', 'rio', 'torre', 'ruinas', 'faro'];
+const SPOTS = [[3, 38], [-290, 150], [396, -44], [30, 12], [-205, 24], [120, 250], [-20, -55], [60, 100], [1985, -20], [2000, 3]];
+const LABELS = ['aldea', 'bosque', 'meseta', 'combate', 'rio', 'torre', 'ruinas', 'faro', 'cripta-nido', 'cripta-entrada'];
 const log = [];
 const end = Date.now() + minutes * 60000;
 let k = 0;

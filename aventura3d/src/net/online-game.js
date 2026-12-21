@@ -47,9 +47,12 @@ export class OnlineGame {
   join(code) { this.open((c) => c.join(code, this.profile)); }
 
   // Al abrir la página: ¿estábamos en mitad de una partida?
-  tryResume() {
+  // "invited" es el código del enlace, si lo hay: una invitación a otra sala tiene preferencia
+  tryResume(invited = '') {
+    this.invited = invited;
     const seat = loadSeat();
     if (!seat) return false;
+    if (invited && invited !== seat.code) { writeSeat(null); return false; }
     ui.setNetStatus('Volviendo a la partida…');
     this.open((c) => c.resume(seat));
     return true;
@@ -88,6 +91,7 @@ export class OnlineGame {
     if (playing) this.game.toTitle(reason);
     else if (this.game.state === 'lobby') { this.game.setState('online'); this.onError(reason); }
     else if (this.game.state === 'online') this.onError(reason);
+    else if (this.invited && this.game.state === 'title') { this.game.setState('online'); this.onError(reason); }
     else if (reason) ui.toast(reason, 5000); // se intentaba volver tras recargar
   }
 

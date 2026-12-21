@@ -74,7 +74,8 @@ Límites del plan gratuito (documentación de Render, consultada el 21-12-2026):
 
 - Se duerme tras 15 minutos sin nadie; la primera visita después tarda alrededor de un minuto.
   Mientras alguien juega no se duerme.
-- 0,1 CPU y 512 MB: por eso `render.yaml` limita a 3 salas a la vez.
+- 0,1 CPU y 512 MB: por eso `render.yaml` limita a 2 salas a la vez. Un grupo de cuatro gasta alrededor del 5 % de
+  un procesador rápido de sobremesa. Los de ese plan son más lentos: con cuatro personas puede ir justo.
 - 5 GB de salida al mes. La primera visita descarga unos 9 MB, que quedan en el navegador. Jugar gasta
   unos 60 MB por persona y hora, así que dan para unas 20 horas al mes de un grupo de cuatro.
 - Render puede reiniciarlo en cualquier momento. La partida se cierra, pero el progreso está guardado.
@@ -98,6 +99,10 @@ quedan en `tests/salida/`):
 |---|---|
 | `node tests/navegador/dos-ventanas.mjs` | dos personas juegan juntas: sala, combate, reanimar, reconectar |
 | `node tests/navegador/pantallas.mjs` | una captura de cada pantalla, sala y fase del jefe |
+| `node tests/navegador/mando.mjs` | menús y juego con un mando simulado, opciones y teclas |
+| `node tests/navegador/seis-lugares.mjs` | seis sitios de la isla, de día y de noche |
+| `node tests/navegador/gente.mjs` y `detalle.mjs` | retratos de los habitantes; personajes, enemigos y agua de cerca |
+| `node tests/navegador/primera-visita.mjs` | cuánto descarga y cuánto tarda en abrirse |
 | `node tests/navegador/recorrido.mjs` | capturas y rendimiento en 9 lugares y en combate |
 | `node tests/navegador/aguante.mjs 10` | 10 minutos de juego: errores, memoria y tiempos |
 | `node tests/largas/online-10min.mjs 10` | 4 jugadores automáticos con mala red |
