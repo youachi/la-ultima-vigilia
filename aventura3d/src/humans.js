@@ -18,7 +18,7 @@ const HAIRS = ['Hair_Long', 'Hair_Buns', 'Hair_SimpleParted', 'Hair_Buzzed', 'Ha
 const CLIPS = [
   'Idle_Loop', 'Idle_Talking_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop',
   'Jump_Start', 'Jump_Loop', 'Jump_Land', 'Swim_Fwd_Loop', 'Swim_Idle_Loop',
-  'Sword_Attack', 'Sword_Idle', 'Hit_Chest', 'Death01',
+  'Sword_Attack', 'Sword_Idle', 'Hit_Chest', 'Death01', 'Roll', 'Push_Loop', 'Pistol_Aim_Neutral',
 ];
 
 let A = null; // recursos cargados
@@ -398,7 +398,8 @@ export function createRealHuman(look) {
   const sword = addAccessories(model, look, materials);
   addGarments(model, look, materials);
 
-  model.rotation.y = Math.PI; // el modelo mira a +Z; en el juego "adelante" es -Z
+  const FRONT = Math.PI; // el modelo mira a +Z; en el juego "adelante" es -Z
+  model.rotation.y = FRONT;
   const root = new THREE.Group();
   root.add(model);
   root.scale.setScalar(look.scale ?? 1);
@@ -421,19 +422,31 @@ export function createRealHuman(look) {
       if (s.onGround && !wasOnGround && !s.swimming) landT = 0.25;
       wasOnGround = s.onGround;
       if (landT > 0) landT -= dt;
+      let spin = 0;
 
       if (s.attack >= 0) {
         // el espadazo se "arrastra" con el progreso del ataque: así el golpe coincide
         // exactamente con el momento en que la espada hace daño
         const action = anim.play('Sword_Attack', { fade: 0.08, once: true });
         action.paused = true;
-        action.time = s.attack * action.getClip().duration * 0.85;
+        // combo: tajo, revés (el mismo gesto al contrario) y giro completo
+        const t = s.combo === 1 ? 1 - s.attack : s.attack;
+        action.time = t * action.getClip().duration * 0.85;
+        if (s.combo === 2) { const q = Math.min(1, s.attack / 0.7); spin = Math.PI * 2 * q * q * (3 - 2 * q); }
+      } else if (s.roll >= 0) {
+        const action = anim.play('Roll', { fade: 0.05, once: true });
+        action.paused = true;
+        action.time = s.roll * action.getClip().duration * 0.92;
       } else if (s.hurt) {
         anim.play('Hit_Chest', { once: true, fade: 0.08 });
       } else if (s.swimming) {
         anim.play(s.speed > 0.3 ? 'Swim_Fwd_Loop' : 'Swim_Idle_Loop', { timeScale: s.speed > 0.3 ? 1.1 : 1 });
       } else if (!s.onGround) {
         anim.play(s.vy > 1 ? 'Jump_Start' : 'Jump_Loop', { once: s.vy > 1, fade: 0.12 });
+      } else if (s.aim) {
+        anim.play('Pistol_Aim_Neutral', { fade: 0.12 });
+      } else if (s.pushing) {
+        anim.play('Push_Loop', { fade: 0.15 });
       } else if (landT > 0 && s.speed < 1) {
         anim.play('Jump_Land', { once: true, fade: 0.08 });
       } else if (s.speed < 0.25) {
@@ -447,7 +460,8 @@ export function createRealHuman(look) {
       } else {
         anim.play('Sprint_Loop', { timeScale: Math.min(1.3, Math.max(0.85, s.speed / 7)) });
       }
-      if (anim.current) anim.current.paused = s.attack >= 0 && anim.currentName === 'Sword_Attack';
+      if (anim.current) anim.current.paused = (s.attack >= 0 && anim.currentName === 'Sword_Attack') || (s.roll >= 0 && anim.currentName === 'Roll');
+      model.rotation.y = FRONT + spin;
     }
     anim.update(dt);
   }

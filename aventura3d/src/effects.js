@@ -1,73 +1,156 @@
-// Partículas sencillas: nube de humo al derrotar un enemigo, chispas al golpear o recoger,
-// y salpicaduras en el agua. Son cubitos que salen disparados, caen y se encogen.
+// Partículas y ondas: humo al derrotar un enemigo, chispas al golpear o recoger, salpicaduras,
+// polvo, explosiones y anillos que se abren.
+//
+// Las partículas son copias ("instancias") de una bolita en una sola malla por tipo: se dibujan
+// todas de una vez, así que cientos de ellas apenas cuestan.
 
 import * as THREE from 'three';
 
-const geo = new THREE.BoxGeometry(1, 1, 1);
-const materials = new Map();
-function materialFor(color) {
-  if (!materials.has(color)) materials.set(color, new THREE.MeshBasicMaterial({ color }));
-  return materials.get(color);
+const MAX = 400;
+
+class Pool {
+  constructor(scene, geometry, material) {
+    this.mesh = new THREE.InstancedMesh(geometry, material, MAX);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.setColorAt(0, new THREE.Color('#ffffff')); // reserva los colores desde el principio
+    this.mesh.frustumCulled = false;
+    this.mesh.userData.noAO = true;
+    this.mesh.count = 0;
+    this.parts = [];
+    scene.add(this.mesh);
+  }
 }
+
+const M = new THREE.Matrix4();
+const Q = new THREE.Quaternion();
+const E = new THREE.Euler();
+const V = new THREE.Vector3();
+const S = new THREE.Vector3();
+const COLORS = new Map();
+const color = (c) => {
+  if (!COLORS.has(c)) COLORS.set(c, new THREE.Color(c));
+  return COLORS.get(c);
+};
 
 export class Effects {
   constructor(scene) {
     this.scene = scene;
-    this.parts = [];
+    // "smoke" recibe luz (humo, polvo, agua, piedras); "glow" brilla por sí mismo (chispas, fuego)
+    this.pools = {
+      smoke: new Pool(scene, new THREE.IcosahedronGeometry(0.5, 1), new THREE.MeshStandardMaterial({ roughness: 1, transparent: true, opacity: 0.75 })),
+      glow: new Pool(scene, new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshBasicMaterial({ toneMapped: false })),
+    };
+    this.rings = Array.from({ length: 6 }, () => {
+      const mesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      );
+      mesh.visible = false;
+      mesh.userData.noAO = true;
+      scene.add(mesh);
+      return { mesh, t: 0, life: 0, radius: 1, opacity: 0.8 };
+    });
   }
 
-  spawn(x, y, z, { count, colors, speed, size, life, gravity = 6, up = 2 }) {
-    for (let i = 0; i < count; i++) {
-      const mesh = new THREE.Mesh(geo, materialFor(colors[i % colors.length]));
-      mesh.position.set(x, y, z);
+  spawn(x, y, z, { pool = 'glow', count, colors, speed, size, life, gravity = 6, up = 2, spread = 0, drag = 0 }) {
+    const { parts } = this.pools[pool];
+    for (let i = 0; i < count && parts.length < MAX; i++) {
       const a = Math.random() * Math.PI * 2;
-      const s = speed * (0.5 + Math.random() * 0.5);
-      this.parts.push({
-        mesh,
-        vx: Math.cos(a) * s,
-        vy: up + Math.random() * up,
-        vz: Math.sin(a) * s,
-        life: life * (0.7 + Math.random() * 0.5),
-        maxLife: life,
-        size: size * (0.6 + Math.random() * 0.6),
-        gravity,
+      const s = speed * (0.4 + Math.random() * 0.6);
+      const l = life * (0.7 + Math.random() * 0.5);
+      parts.push({
+        x: x + (Math.random() - 0.5) * spread, y: y + (Math.random() - 0.5) * spread, z: z + (Math.random() - 0.5) * spread,
+        vx: Math.cos(a) * s, vy: up * (0.4 + Math.random() * 1.2), vz: Math.sin(a) * s,
+        life: l, maxLife: l, size: size * (0.6 + Math.random() * 0.7), gravity, drag, color: color(colors[i % colors.length]), spin: Math.random() * 6,
       });
-      this.scene.add(mesh);
     }
+  }
+
+  ring(x, y, z, radius, c = '#ffffff', life = 0.45, opacity = 0.8) {
+    const r = this.rings.find((q) => q.t >= q.life) ?? this.rings[0];
+    Object.assign(r, { t: 0, life, radius, opacity });
+    r.mesh.position.set(x, y + 0.08, z);
+    r.mesh.material.color.set(c);
   }
 
   puff(x, y, z) {
-    this.spawn(x, y + 0.4, z, { count: 16, colors: ['#f4f4f4', '#94b0c2', '#d6dde3'], speed: 3, size: 0.22, life: 0.6, gravity: -1, up: 1 });
+    this.spawn(x, y + 0.4, z, { pool: 'smoke', count: 16, colors: ['#f4f4f4', '#94b0c2', '#d6dde3'], speed: 3, size: 0.45, life: 0.7, gravity: -1, up: 1, drag: 3 });
+    this.sparkle(x, y + 0.5, z, '#a6e3ff');
   }
 
-  sparkle(x, y, z, color = '#ffcd75') {
-    this.spawn(x, y, z, { count: 8, colors: [color, '#ffffff'], speed: 3.5, size: 0.08, life: 0.4, gravity: 8, up: 3 });
+  sparkle(x, y, z, c = '#ffcd75', count = 9) {
+    this.spawn(x, y, z, { count, colors: [c, '#ffffff'], speed: 3.8, size: 0.11, life: 0.4, gravity: 8, up: 2.5 });
+  }
+
+  // golpe: chispas rápidas y un destello
+  hit(x, y, z, heavy = false) {
+    this.spawn(x, y, z, { count: heavy ? 18 : 10, colors: ['#ffffff', '#ffe3a0', '#ff9a4a'], speed: heavy ? 7 : 5, size: heavy ? 0.15 : 0.1, life: 0.28, gravity: 5, up: 2 });
+    if (heavy) this.ring(x, y - 0.1, z, 1.6, '#ffe3a0', 0.25);
   }
 
   splash(x, y, z) {
-    this.spawn(x, y, z, { count: 14, colors: ['#a6e3ff', '#ffffff'], speed: 2.5, size: 0.1, life: 0.6, gravity: 12, up: 4 });
+    this.spawn(x, y, z, { pool: 'smoke', count: 14, colors: ['#dff4ff', '#ffffff'], speed: 2.5, size: 0.14, life: 0.6, gravity: 12, up: 4 });
+    this.ring(x, y, z, 1.6, '#e8f8ff', 0.7, 0.45);
+  }
+
+  dust(x, y, z, count = 4) {
+    this.spawn(x, y + 0.1, z, { pool: 'smoke', count, colors: ['#b8a98a', '#cbbfa2'], speed: 1.2, size: 0.22, life: 0.5, gravity: -0.5, up: 0.6, drag: 3 });
+  }
+
+  boom(x, y, z) {
+    this.spawn(x, y, z, { count: 36, colors: ['#fff2c0', '#ffb347', '#ff6a2c'], speed: 9, size: 0.4, life: 0.4, gravity: 2, up: 5, drag: 4 });
+    this.spawn(x, y + 0.3, z, { pool: 'smoke', count: 26, colors: ['#4a4650', '#77717c', '#2d2a33'], speed: 4, size: 1.1, life: 1.1, gravity: -1.5, up: 1.8, drag: 3, spread: 1 });
+    this.ring(x, y, z, 3.4, '#ffd98a', 0.35);
+  }
+
+  rubble(x, y, z) {
+    this.spawn(x, y, z, { pool: 'smoke', count: 30, colors: ['#8d8a86', '#5f5c60', '#b9b3a8'], speed: 5, size: 0.4, life: 1, gravity: 16, up: 4, spread: 2 });
   }
 
   update(dt) {
-    for (const p of this.parts) {
-      p.vy -= p.gravity * dt;
-      p.mesh.position.x += p.vx * dt;
-      p.mesh.position.y += p.vy * dt;
-      p.mesh.position.z += p.vz * dt;
-      p.life -= dt;
-      p.mesh.scale.setScalar(p.size * Math.max(0, p.life / p.maxLife));
-      p.mesh.rotation.x += dt * 5;
+    for (const pool of Object.values(this.pools)) {
+      const { mesh } = pool;
+      let n = 0;
+      let changed = false;
+      for (const p of pool.parts) {
+        p.life -= dt;
+        if (p.life <= 0) { changed = true; continue; }
+        p.vy -= p.gravity * dt;
+        if (p.drag) {
+          const k = Math.exp(-p.drag * dt);
+          p.vx *= k; p.vy *= k; p.vz *= k;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        p.spin += dt * 5;
+        const t = p.life / p.maxLife;
+        S.setScalar(p.size * Math.min(1, t * 2.2));
+        Q.setFromEuler(E.set(p.spin, p.spin * 0.7, 0));
+        mesh.setMatrixAt(n, M.compose(V.set(p.x, p.y, p.z), Q, S));
+        mesh.setColorAt(n, p.color);
+        n++;
+      }
+      if (changed) pool.parts = pool.parts.filter((p) => p.life > 0);
+      mesh.count = n;
+      mesh.visible = n > 0;
+      if (n) {
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.instanceColor.needsUpdate = true;
+      }
     }
-    const alive = [];
-    for (const p of this.parts) {
-      if (p.life > 0) alive.push(p);
-      else p.mesh.removeFromParent();
+    for (const r of this.rings) {
+      r.t += dt;
+      r.mesh.visible = r.t < r.life;
+      if (!r.mesh.visible) continue;
+      const k = r.t / r.life;
+      r.mesh.scale.setScalar(r.radius * (0.15 + 0.85 * (1 - (1 - k) ** 2)));
+      r.mesh.material.opacity = (1 - k) * r.opacity;
     }
-    this.parts = alive;
   }
 
   clear() {
-    for (const p of this.parts) p.mesh.removeFromParent();
-    this.parts = [];
+    for (const p of Object.values(this.pools)) { p.parts = []; p.mesh.count = 0; }
+    for (const r of this.rings) r.t = r.life;
   }
 }

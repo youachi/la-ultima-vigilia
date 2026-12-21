@@ -7,7 +7,8 @@
 // tarda de verdad en dibujarse, aunque el monitor vaya a 60 Hz.
 
 import { chromium } from 'playwright-core';
-import { build, preview } from 'vite';
+import { build } from 'vite';
+import { startServer } from '../../server/server.js';
 import { mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -16,15 +17,15 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const OUT = path.join(ROOT, 'tests', 'salida');
 mkdirSync(OUT, { recursive: true });
 
-// Compila el juego en una carpeta propia y la sirve. Se prueba lo mismo que recibirá un jugador
+// Compila el juego en una carpeta propia y la sirve con el servidor de verdad. Se prueba lo mismo que recibirá un jugador
 // y se puede seguir editando el código mientras la prueba corre.
-export async function startVite(port = 5190) {
+export async function startGameServer(options = {}) {
   const outDir = path.join(OUT, `build-${process.pid}`);
   await build({ root: ROOT, logLevel: 'error', build: { outDir, emptyOutDir: true } });
-  const server = await preview({ root: ROOT, logLevel: 'error', build: { outDir }, preview: { port, strictPort: false, host: '127.0.0.1' } });
-  const { port: real } = server.httpServer.address();
+  const server = await startServer({ port: 0, host: '127.0.0.1', dist: outDir, log() {}, ...options });
   return {
-    url: `http://127.0.0.1:${real}/?debug`,
+    url: `${server.url}?debug`,
+    server,
     async close() {
       await server.close();
       rmSync(outDir, { recursive: true, force: true });
@@ -47,7 +48,7 @@ export async function openBrowser({ uncapped = true, width = 1920, height = 1080
   }
 }
 
-export async function openPage(browser, url, { width = 1920, height = 1080, waitFor = '() => window.__game' } = {}) {
+export async function openPage(browser, url, { width = 1920, height = 1080 } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   const errors = [];
@@ -55,18 +56,18 @@ export async function openPage(browser, url, { width = 1920, height = 1080, wait
   page.on('pageerror', (e) => errors.push(`excepción: ${e.message}`));
   page.on('requestfailed', (r) => errors.push(`petición fallida: ${r.url()}`));
   await page.goto(url);
-  await page.waitForFunction(`(${waitFor})() && !document.getElementById('loading')`, null, { timeout: 120000 });
+  await page.waitForFunction(() => window.__game && !document.getElementById('loading'), null, { timeout: 120000 });
   return { page, context, errors };
 }
 
 export async function openGame(options = {}) {
-  const vite = await startVite();
+  const web = await startGameServer();
   const browser = await openBrowser(options);
   const t0 = Date.now();
-  const opened = await openPage(browser, vite.url + (options.query ? `&${options.query}` : ''), options);
+  const opened = await openPage(browser, web.url + (options.query ? `&${options.query}` : ''), options);
   return {
-    ...opened, browser, url: vite.url, loadMs: Date.now() - t0,
-    async close() { await browser.close(); await vite.close(); },
+    ...opened, browser, url: web.url, loadMs: Date.now() - t0,
+    async close() { await browser.close(); await web.close(); },
   };
 }
 

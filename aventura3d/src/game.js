@@ -1,288 +1,492 @@
-// Reglas del juego y estados:
-//   title -> play <-> dialog
-//            play -> dying -> gameover -> play
-// Se encarga de enemigos, habitantes, objetos, golpes, zonas, conversaciones, guardado
-// y de reiniciar al morir.
+// Une todo lo que se ve y se oye con la partida ("session"), que es quien manda:
+//   LocalSession (solo en este navegador) o NetSession (en línea). Las dos tienen la misma forma,
+//   así que aquí casi nunca hace falta saber cuál es.
+//
+// Estados (cada uno enseña su pantalla, ver ui.js):
+//   title, online, lobby   menús de antes de jugar
+//   play                   jugando
+//   dialog                 hablando con alguien
+//   pause, options, map    menús durante la partida
+//   dying -> gameover      derrota en solitario (en línea el servidor os levanta)
+//   ending                 el faro se enciende
+//
+// En solitario, el mundo se para en todo lo que no sea "play". En línea nunca se para.
 
+import * as THREE from 'three';
 import { WORLD } from './sim/world-data.js';
 import { NPCS } from './sim/npcs-data.js';
-import { PLAYER as P } from './sim/config.js';
-import { regionAt } from './sim/terrain.js';
-import { safeSpot } from './sim/physics.js';
-import { Player } from './player.js';
-import { createEnemy } from './enemies.js';
-import { Npc, TALK_DISTANCE } from './npc.js';
-import { Pickup } from './items.js';
+import { PLAYER as P, ARROW } from './sim/config.js';
+import { terrainHeight } from './sim/terrain.js';
+import { DUNGEON as D, inDungeon } from './sim/dungeon-data.js';
+import { BTN, ITEMS, NO_CMD, shortestAngle } from './sim/player.js';
+import { interactionFor } from './sim/interactions.js';
+import { mainStep } from './sim/quests-data.js';
+import { LocalSession } from './local-session.js';
+import { SessionView } from './views/session-view.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { Dialogue } from './dialogue.js';
 import { loadSave, writeSave } from './save.js';
+import { settings } from './settings.js';
 import * as ui from './ui.js';
 
-const DROP_COIN = 0.4;
-const DROP_HEART = 0.2;
-const AUTOSAVE_EVERY = 20; // segundos
+const AUTOSAVE_EVERY = 20;  // segundos
+const LOCK_RANGE = 20;      // distancia para fijar un objetivo
+const HEAR = 14;            // a esta distancia los sonidos bajan a la mitad
+const MENUS = new Set(['title', 'online', 'lobby', 'pause', 'options', 'map', 'gameover', 'ending']);
+const BEFORE_PLAYING = new Set(['title', 'online', 'lobby']);
+const SILENT_MUSIC = { setMood() {} };
 
 export class Game {
-  constructor({ scene, camera, world, input, sfx }) {
+  constructor({ scene, camera, world, input, sfx, music = SILENT_MUSIC }) {
     this.scene = scene;
     this.camera = camera;
     this.world = world;
     this.input = input;
     this.sfx = sfx;
+    this.music = music;
     this.effects = new Effects(scene);
     this.cameraRig = new CameraRig(camera, world.phys);
-    this.player = new Player(scene, world.phys, sfx);
-    this.npcs = NPCS.map((def) => new Npc(scene, world.phys, def));
+    this.view = new SessionView(scene, NPCS, (o) => world.atmosphere?.patchScene(o));
     this.dialogue = new Dialogue(sfx);
-    this.coins = 0;
-    this.collected = new Set(); // objetos del mapa ya recogidos
-    this.talked = new Set();    // habitantes con los que ya has hablado
-    this.enemies = [];
-    this.pickups = [];
+    this.lockMark = this.createLockMark();
     this.time = 0;
     this.stateT = 0;
     this.saveTimer = AUTOSAVE_EVERY;
     this.saveWanted = false;
-    this.savedSave = loadSave();
-    ui.setTitleSave(this.savedSave);
-    this.resetWorld();
-    this.setState('title');
+    this.hitStop = 0;       // pausa brevísima al acertar un golpe: se nota el impacto
+    this.inside = null;     // ¿estamos en la cripta?
+    this.lockId = null;     // enemigo fijado
+    this.lowT = 0;
+    this.stepDistance = 0;
+    this.fightT = 0;        // segundos que quedan de música de combate
+    this.onLeave = () => {}; // lo usa la partida en línea para despedirse
+    this.onPad = () => {};   // lo usan los menús para moverse con el mando
+    this.setSession(new LocalSession(world.phys));
+    this.toTitle();
+  }
+
+  // ---------------- Atajos a la partida ----------------
+  get player() { return this.session.me; }
+  get enemies() { return this.session.enemies; }
+  get npcs() { return this.session.npcs; }
+  get coins() { return this.session.coins; }
+  get collected() { return this.session.collected; }
+  get talked() { return this.session.talked; }
+
+  createLockMark() {
+    const m = new THREE.Mesh(
+      new THREE.ConeGeometry(0.16, 0.3, 4).rotateX(Math.PI),
+      new THREE.MeshBasicMaterial({ color: '#ffcd75', depthTest: false, transparent: true, opacity: 0.95, toneMapped: false }),
+    );
+    m.renderOrder = 10;
+    m.visible = false;
+    m.userData.noAO = true;
+    this.scene.add(m);
+    return m;
   }
 
   setState(state) {
+    const before = this.state;
     this.state = state;
     this.stateT = 0;
-    ui.showScreen(state);
+    if (MENUS.has(state)) this.input.free?.();
+    else if (MENUS.has(before) && !this.input.usingPad) this.input.capture?.();
+    ui.showScreen(state, this);
   }
 
-  // Coloca a Tavi (por defecto en la aldea, con la vida llena) y repone enemigos y objetos.
-  // Los objetos del mapa ya recogidos no vuelven; las monedas se conservan.
-  resetWorld(pos = WORLD.start, hp = P.maxHp) {
-    const { phys } = this.world;
-    this.player.respawn(pos.x, pos.z);
-    this.player.hp = hp;
-    for (const e of this.enemies) e.remove();
-    for (const p of this.pickups) p.remove();
+  setSession(session) {
+    this.session = session;
+    this.view.reset();
     this.effects.clear();
-    this.enemies = WORLD.enemies.map(([type, x, z]) => createEnemy(type, this.scene, phys, x, z));
-    this.pickups = WORLD.items
-      .map(([kind, x, z], i) => ({ kind, x, z, id: `item${i}` }))
-      .filter((it) => !this.collected.has(it.id))
-      .map((it) => new Pickup(this.scene, it.kind, it.x, phys.groundAt(it.x, it.z, 1000), it.z, { id: it.id }));
-    this.region = null;
-  }
-
-  newGame() {
-    this.coins = 0;
-    this.collected.clear();
-    this.talked.clear();
-    this.resetWorld();
-    this.saveWanted = true;
-  }
-
-  continueGame(save) {
-    this.coins = save.coins;
-    this.collected = new Set(save.collected);
-    this.talked = new Set(save.talked);
-    // si la partida es de un mapa antiguo, ese punto puede ser ahora una casa o un lago
-    const pos = safeSpot(this.world.phys, save.pos.x, save.pos.z) ?? WORLD.start;
-    this.resetWorld(pos, save.hp);
-  }
-
-  // ---------------- Guardado ----------------
-
-  // Pide guardar en cuanto sea seguro (Tavi en tierra firme, sin nadar ni caer)
-  requestSave() {
-    this.saveWanted = true;
-  }
-
-  trySave() {
-    const p = this.player;
-    if (!p.body.onGround || p.swimming || p.dead) return;
-    const ok = writeSave({
-      pos: { ...p.lastSafe },
-      hp: p.hp,
-      coins: this.coins,
-      collected: [...this.collected],
-      talked: [...this.talked],
-      region: regionAt(p.lastSafe.x, p.lastSafe.z),
-    });
+    this.cameraRig.phys = session.phys;
+    this.cameraRig.smooth = null;
+    this.lockId = null;
+    this.inside = null;
     this.saveWanted = false;
     this.saveTimer = AUTOSAVE_EVERY;
-    if (ok) {
-      this.sfx.saved();
-      ui.toast('Partida guardada');
+    this.lastProgress = session.progress;
+    this.deadT = 0;
+    ui.resetHud();
+  }
+
+  // ---------------- Empezar y terminar ----------------
+
+  toTitle(message = '') {
+    if (this.state && !BEFORE_PLAYING.has(this.state)) this.setSession(new LocalSession(this.world.phys));
+    this.savedSave = loadSave();
+    ui.setTitleSave(this.savedSave);
+    this.setState('title');
+    if (message) ui.toast(message, 6000);
+  }
+
+  startSolo(save) {
+    this.setSession(new LocalSession(this.world.phys, save));
+    this.input.yaw = this.player.facing;
+    this.sfx.start();
+    this.setState('play');
+    if (!save) this.saveWanted = true;
+  }
+  newGame() { this.startSolo(null); }
+  continueGame() { this.startSolo(this.savedSave); }
+
+  // La partida en línea ya ha empezado y tenemos la primera foto
+  enterOnline(session) {
+    this.setSession(session);
+    this.input.yaw = session.me.facing;
+    this.sfx.start();
+    this.setState('play');
+  }
+
+  // "Salir al título" del menú de pausa
+  leave() {
+    if (this.session.online) this.onLeave();
+    else {
+      if (!this.player.dead) this.trySave(true);
+      this.toTitle();
     }
   }
 
-  // ---------------- Bucle ----------------
+  // ---------------- Guardado (en solitario; en línea guarda el servidor) ----------------
+
+  // Pide guardar en cuanto sea seguro (en tierra firme, sin nadar ni caer)
+  requestSave() { this.saveWanted = true; }
+
+  trySave(force = false) {
+    const p = this.player;
+    if (!force && (!p.body.onGround || p.swimming || p.dead)) return;
+    const ok = writeSave(this.session.toSave());
+    this.saveWanted = false;
+    this.saveTimer = AUTOSAVE_EVERY;
+    if (ok) ui.showSaved();
+  }
+
+  updateSave(dt) {
+    if (this.session.online) return;
+    if (this.session.progress !== this.lastProgress) {
+      this.lastProgress = this.session.progress;
+      this.saveWanted = true;
+    }
+    this.saveTimer -= dt;
+    if (this.saveTimer <= 0) this.saveWanted = true;
+    if (this.saveWanted) this.trySave();
+  }
+
+  // ---------------- Un paso de 1/60 s ----------------
 
   update(dt) {
+    const { input, session } = this;
+    input.pollPad?.(dt);
+    if (MENUS.has(this.state)) this.onPad();
+
+    // el golpe se "clava" un instante (solo en solitario: en línea el tiempo es de todos)
+    if (this.hitStop > 0 && !session.online && this.state === 'play') {
+      this.hitStop -= dt;
+      return;
+    }
     this.time += dt;
     this.stateT += dt;
-    const { input, player } = this;
+    this.view.remember(session);
 
+    const playing = this.state === 'play';
+    this.updateState(dt);
+    if (this.session !== session) { input.endStep(); return; } // acaba de empezar otra partida
+
+    if (session.online || playing) session.update(dt, playing ? this.command(dt) : this.idleCommand());
+    else session.idle(dt);
+    for (const e of session.takeEvents()) this.onEvent(e);
+
+    if (playing) this.afterStep(dt);
+    input.endStep();
+  }
+
+  updateState(dt) {
+    const { input } = this;
+    const accept = input.wasPressed('start');
     switch (this.state) {
       case 'title':
         input.yaw += dt * 0.15; // la cámara da vueltas alrededor de Tavi
-        player.syncModel(dt);
-        if (input.wasPressed('start') || input.wasPressed('newgame')) {
-          if (this.savedSave && !input.wasPressed('newgame')) this.continueGame(this.savedSave);
-          else this.newGame();
-          this.sfx.start();
-          this.setState('play');
-        }
+        if (accept) this.startSolo(this.savedSave);
+        break;
+      case 'online':
+      case 'lobby':
+        input.yaw += dt * 0.15;
+        if (input.wasPressed('menu') && this.state === 'online') this.setState('title');
         break;
       case 'play':
-        this.updatePlay(dt);
+        if (input.wasPressed('menu')) this.setState('pause');
+        else if (input.wasPressed('map')) this.setState('map');
+        break;
+      case 'pause':
+        if (input.wasPressed('menu') || accept) this.setState('play');
+        break;
+      case 'map':
+        if (input.wasPressed('menu') || input.wasPressed('map') || accept) this.setState('play');
+        break;
+      case 'options':
+        if (input.wasPressed('menu')) this.closeOptions();
         break;
       case 'dialog':
         this.updateDialog(dt);
         break;
       case 'dying':
-        player.animateDeath(this.stateT, dt);
         if (this.stateT > 1.8) {
           ui.setGameOverCoins(this.coins);
           this.setState('gameover');
         }
         break;
       case 'gameover':
-        if (input.wasPressed('start')) {
-          this.resetWorld();
-          this.sfx.start();
-          this.setState('play');
-          this.requestSave();
-        }
+        if (accept) this.retry();
+        break;
+      case 'ending':
+        if (this.stateT > 4 && (accept || input.wasPressed('menu'))) this.setState('play');
         break;
     }
-
-    // Cosas que se animan siempre
-    if (this.state !== 'play' && this.state !== 'dialog') for (const n of this.npcs) n.update(dt, player);
-    if (this.state !== 'play') for (const e of this.enemies) e.updateVisual();
-    for (const p of this.pickups) p.update(dt);
-    this.effects.update(dt);
-    this.cameraRig.update(dt, player.pos, input.yaw, input.pitch, this.state === 'title' ? 9 : input.zoom);
-    this.world.follow(player.pos, this.camera);
-    ui.updateHud(this, dt);
-    input.endStep();
   }
 
-  updatePlay(dt) {
-    const p = this.player;
-    const hpBefore = p.hp;
-    p.update(dt, this.input, this.input.yaw);
-    if (p.swimming && Math.random() < dt * 2) this.effects.splash(p.pos.x, p.pos.y + 1.05, p.pos.z);
+  retry() {
+    this.session.respawn();
+    this.view.reset();
+    this.effects.clear();
+    this.lockId = null;
+    this.inside = null;
+    this.sfx.start();
+    this.setState('play');
+    this.requestSave();
+  }
 
-    // Habitantes (y que Tavi no los atraviese)
-    for (const n of this.npcs) {
-      n.update(dt, p);
-      n.pushOut(p.pos, P.radius);
+  openOptions() {
+    this.optionsFrom = this.state;
+    this.setState('options');
+  }
+  closeOptions() { this.setState(this.optionsFrom ?? 'title'); }
+
+  // ---------------- Órdenes para la partida ----------------
+
+  // De las teclas a una orden: hacia dónde andar (en el mundo), hacia dónde apuntar y botones
+  command(dt) {
+    const { input, player: p, session } = this;
+    const mv = input.move();
+    const sin = Math.sin(input.yaw);
+    const cos = Math.cos(input.yaw);
+    let b = 0;
+    if (input.isDown('sprint')) b |= BTN.sprint;
+    if (input.wasPressed('jump')) b |= BTN.jump;
+    if (input.wasPressed('attack')) b |= BTN.attack;
+    if (input.wasPressed('roll')) b |= BTN.roll;
+    if (input.wasPressed('interact')) b |= BTN.interact;
+    if (input.isDown('interact')) b |= BTN.hold;
+
+    if (input.wasPressed('item')) this.nextItem();
+    const bow = ITEMS[p.item] === 'arco' && session.flags.has('arco');
+    p.aiming = bow && input.isDown('use') && p.active && !p.swimming && !p.rolling;
+    if (bow ? input.wasReleased('use') : input.wasPressed('use')) b |= BTN.use; // el arco dispara al soltar
+
+    let aim = input.yaw;
+    let { pitch } = input;
+    const target = this.updateLock(dt);
+    if (target) {
+      b |= BTN.lock;
+      ({ aim, pitch } = this.aimAt({ x: target.pos.x, y: target.pos.y + (target.type === 'boss' ? 1.2 : 0.45), z: target.pos.z }));
+    } else if (bow && (p.aiming || b & BTN.use)) {
+      ({ aim, pitch } = this.aimAt(this.crosshairPoint()));
+      if (p.aiming) b |= BTN.lock; // mientras apuntas, mira hacia la diana
     }
+    return { mx: cos * mv.x + sin * mv.z, mz: -sin * mv.x + cos * mv.z, aim, pitch, b };
+  }
 
-    // ¿Hay alguien con quien hablar?
-    const near = this.nearestNpc();
-    ui.showPrompt(near ? `Hablar con ${near.name}` : null);
-    if (near && this.input.wasPressed('interact')) {
-      this.startTalk(near);
+  idleCommand() { return { ...NO_CMD, aim: this.input.yaw }; }
+
+  nextItem() {
+    const p = this.player;
+    for (let i = 1; i <= ITEMS.length; i++) {
+      const k = (p.item + i + ITEMS.length) % ITEMS.length;
+      if (!this.session.flags.has(ITEMS[k])) continue;
+      if (k !== p.item) { this.session.selectItem(k); this.sfx.select(); }
       return;
     }
+  }
 
-    // Enemigos
+  // Giro e inclinación para acertar en un punto, contando con que la flecha cae un poco
+  aimAt(q) {
+    const { pos } = this.player;
+    const dx = q.x - pos.x;
+    const dz = q.z - pos.z;
+    const flat = Math.max(0.5, Math.hypot(dx, dz));
+    const drop = 0.5 * ARROW.gravity * (flat / ARROW.speed) ** 2;
+    return { aim: Math.atan2(-dx, -dz), pitch: Math.max(-1.2, Math.min(1.2, Math.atan2(q.y - pos.y - 1.35 + drop, flat))) };
+  }
+
+  // Qué hay en el centro de la pantalla: un enemigo, un muro, el suelo... o aire a 60 m
+  crosshairPoint() {
+    const { yaw, pitch } = this.input;
+    const d = { x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) };
+    const start = this.cameraRig.distance;
+    const c = this.camera.position;
+    const o = { x: c.x + d.x * start, y: c.y + d.y * start, z: c.z + d.z * start };
+    let t = this.session.phys.raycast(o, d, 60, 0);
+    for (let k = 1; k < t; k++) {
+      if (o.y + d.y * k < terrainHeight(o.x + d.x * k, o.z + d.z * k)) { t = k; break; }
+    }
     for (const e of this.enemies) {
-      const attack = e.update(dt, p);
-      if (attack) p.hurt(attack.damage, e.pos.x, e.pos.z);
-      if (e.touches(p)) p.hurt(e.damage, e.pos.x, e.pos.z);
+      const ex = e.pos.x - o.x;
+      const ey = e.pos.y + 0.5 - o.y;
+      const ez = e.pos.z - o.z;
+      const along = ex * d.x + ey * d.y + ez * d.z;
+      if (along > 0 && along < t && Math.hypot(ex - d.x * along, ey - d.y * along, ez - d.z * along) < (e.type === 'boss' ? 1.6 : 0.8)) t = along;
     }
+    return { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t };
+  }
 
-    // Espadazo: golpea a los enemigos en un arco delante de Tavi (una vez por espadazo)
-    if (p.swordActive) {
-      const f = p.forward;
+  // Fijar objetivo: la cámara lo sigue y te mueves alrededor de él sin perderlo de vista
+  updateLock(dt) {
+    const { input, player: p } = this;
+    const dist = (e) => Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
+    const pick = (range) => {
+      let best = null;
+      let bestScore = Infinity;
       for (const e of this.enemies) {
-        if (e.dead || p.hitThisSwing.has(e)) continue;
-        const dx = e.pos.x - p.pos.x;
-        const dz = e.pos.z - p.pos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > P.attackRange + e.radius || Math.abs(e.pos.y - p.pos.y) > 1.6) continue;
-        const angle = Math.acos(Math.max(-1, Math.min(1, (dx * f.x + dz * f.z) / (dist || 1))));
-        if (dist > 0.6 && angle > P.attackArc) continue;
-        p.hitThisSwing.add(e);
-        if (e.hurt(1, p.pos.x, p.pos.z)) {
-          this.sfx.hit();
-          this.effects.sparkle(e.pos.x, e.pos.y + 0.5, e.pos.z, '#ffffff');
-          if (e.dead) this.killEnemy(e);
-        }
+        const d = dist(e);
+        if (d > range || Math.abs(e.pos.y - p.pos.y) > 8 || e.mode === 'sleep') continue;
+        const off = Math.abs(shortestAngle(input.yaw, Math.atan2(-(e.pos.x - p.pos.x), -(e.pos.z - p.pos.z))));
+        const score = d + off * 7; // lo cercano y lo que tienes delante, primero
+        if (score < bestScore) { best = e; bestScore = score; }
       }
+      return best;
+    };
+    if (input.wasPressed('lock')) {
+      const e = this.lockId === null ? pick(LOCK_RANGE) : null;
+      this.lockId = e?.id ?? null;
+      if (e) this.sfx.lock();
     }
-    this.enemies = this.enemies.filter((e) => !e.dead);
-
-    // Objetos
-    for (const item of this.pickups) {
-      if (!item.canBeCollectedBy(p)) continue;
-      if (item.kind === 'coin') {
-        this.coins++;
-        this.sfx.coin();
-        this.effects.sparkle(item.pos.x, item.pos.y + 0.6, item.pos.z, '#ffcd75');
-      } else {
-        p.heal(2);
-        this.sfx.heart();
-        this.effects.sparkle(item.pos.x, item.pos.y + 0.6, item.pos.z, '#e0435a');
-      }
-      if (item.id) {
-        this.collected.add(item.id);
-        this.requestSave();
-      }
-      item.life = 0;
+    if (this.lockId === null) return null;
+    let e = this.enemies.find((q) => q.id === this.lockId);
+    if (!e || dist(e) > LOCK_RANGE + 6 || !p.active) {
+      e = e || !p.active ? null : pick(9); // al caer uno, pasa al siguiente si está cerca
+      this.lockId = e?.id ?? null;
+      if (!e) return null;
     }
-    this.pickups = this.pickups.filter((item) => {
-      if (item.expired) item.remove();
-      return !item.expired;
-    });
-
-    if (p.hp < hpBefore) ui.flashDamage();
-
-    // Nombre de la zona al entrar en otra
-    const region = regionAt(p.pos.x, p.pos.z);
-    if (region !== this.region) {
-      if (this.region) this.requestSave(); // (no al empezar: acabamos de cargar)
-      this.region = region;
-      ui.showBanner(region);
-    }
-
-    // Guardado automático
-    this.saveTimer -= dt;
-    if (this.saveTimer <= 0) this.saveWanted = true;
-    if (this.saveWanted) this.trySave();
-
-    if (p.dead) {
-      this.sfx.death();
-      this.setState('dying');
-    }
+    const to = Math.atan2(-(e.pos.x - p.pos.x), -(e.pos.z - p.pos.z));
+    input.yaw += shortestAngle(input.yaw, to) * (1 - Math.exp(-dt * 6));
+    input.pitch += (-0.3 - input.pitch) * (1 - Math.exp(-dt * 3));
+    return e;
   }
 
-  nearestNpc() {
-    let best = null;
-    let bestD = TALK_DISTANCE;
-    for (const n of this.npcs) {
-      const d = n.distanceTo(this.player.pos);
-      if (d < bestD && Math.abs(n.pos.y - this.player.pos.y) < 1.5) {
-        best = n;
-        bestD = d;
-      }
-    }
-    return best;
-  }
+  // ---------------- Después de cada paso ----------------
 
-  startTalk(npc) {
+  afterStep(dt) {
     const p = this.player;
-    // Tavi se gira hacia quien le habla
-    p.facing = Math.atan2(-(npc.pos.x - p.pos.x), -(npc.pos.z - p.pos.z));
-    p.attackT = -1;
-    p.speed = 0;
-    npc.talking = true;
-    this.talkingTo = npc;
-    const lines = this.talked.has(npc.id) ? npc.def.again : npc.def.talk;
-    this.dialogue.start(npc.name, lines);
+    this.updateSave(dt);
+
+    // pasos: suenan (y levantan polvo al correr) cada cierta distancia recorrida
+    if (p.onGround && p.speed > 1 && !p.rolling) {
+      this.stepDistance += p.speed * dt;
+      if (this.stepDistance > (p.speed > 6 ? 2.5 : 1.5)) {
+        this.stepDistance = 0;
+        this.sfx.step(p.speed > 6 ? 1 : 0.6);
+        if (p.speed > 6) this.effects.dust(p.pos.x, p.pos.y, p.pos.z, 3);
+      }
+    }
+    if (p.swimming && p.speed > 1 && Math.random() < dt * 2) this.effects.splash(p.pos.x, p.pos.y + 1.05, p.pos.z);
+    if (p.rolling && Math.random() < dt * 20) this.effects.dust(p.pos.x, p.pos.y, p.pos.z, 1);
+  }
+
+  // ---------------- Sucesos de la partida: sonidos, chispas y avisos ----------------
+
+  onEvent(e) {
+    const { sfx, effects, player: me } = this;
+    const mine = e.p === undefined || e.p === me.id;
+    let v = 1;
+    if (e.x !== undefined && e.p !== me.id) {
+      const d = Math.hypot(e.x - me.pos.x, e.z - me.pos.z);
+      v = 1 / (1 + (d / HEAR) ** 2);
+    }
+    const who = () => this.session.players.get(e.p)?.name ?? 'Alguien';
+    switch (e.t) {
+      case 'sword': case 'jump': case 'roll': case 'bow': case 'bomb': sfx[e.t](v); break;
+      case 'splash': sfx.splash(v); effects.splash(e.x, 0, e.z); break;
+      case 'tired': if (e.p === me.id) sfx.tired(); break;
+      case 'empty':
+        if (e.p === me.id) { sfx.empty(); ui.toast(ITEMS[me.item] === 'arco' ? 'Sin flechas: se recuperan solas' : 'Sin bombas: se recuperan solas'); }
+        break;
+      case 'hurt':
+        sfx.hurt(v);
+        this.view.players.get(e.p)?.hurt();
+        if (e.p === me.id) { ui.flashDamage(); this.cameraRig.shake(0.7); }
+        break;
+      case 'down':
+        sfx.down(1);
+        if (e.p !== me.id) ui.toast(`${who()} ha caído: ve a ayudar`, 5000);
+        break;
+      case 'revived': sfx.revived(1); if (e.p !== me.id) ui.toast(`${who()} vuelve a estar en pie`); break;
+      case 'dead':
+        if (e.p === me.id) {
+          sfx.death();
+          if (!this.session.online) this.setState('dying');
+        }
+        break;
+      case 'respawn':
+        if (e.p === me.id) this.cameraRig.smooth = null;
+        break;
+      case 'talk': if (e.p === me.id) this.startTalk(e); break;
+      case 'reward': sfx.quest(); ui.showCard('Encargo cumplido', e.text); break;
+      case 'chest': {
+        const c = D.chests.find((q) => q.id === e.id);
+        sfx.chest();
+        effects.sparkle(e.x, e.y, e.z, '#ffcd75', 24);
+        ui.showCard(mine ? 'Has encontrado' : `${who()} ha encontrado`, c.text);
+        break;
+      }
+      case 'locked': if (e.p === me.id) { sfx.locked(); ui.toast('Está cerrada. La llave tiene que estar por aquí.'); } break;
+      case 'open': sfx.open(Math.max(v, 0.4)); effects.dust(e.x, e.y, e.z, 12); break;
+      case 'lever': sfx.lever(v); this.world.dungeon?.pull(); break;
+      case 'push': sfx.push(v); effects.dust(e.x, D.floor, e.z, 6); break;
+      case 'travel': if (e.p === me.id) { sfx.stairs(); ui.fade(); this.cameraRig.smooth = null; this.lockId = null; } break;
+      case 'hit':
+        (e.heavy ? sfx.heavy : sfx.hit)(v);
+        effects.hit(e.x, e.y, e.z, e.heavy);
+        if (e.p === me.id) { this.hitStop = e.heavy ? 0.07 : 0.035; this.cameraRig.shake(e.heavy ? 0.4 : 0.2); }
+        this.fightT = 7;
+        break;
+      case 'clink': sfx.clink(v); effects.sparkle(e.x, e.y, e.z, '#cfd8de', 5); break;
+      case 'kill': sfx.enemyDie(v); effects.puff(e.x, e.y, e.z); break;
+      case 'bossdead':
+        sfx.boom(0.6); sfx.light();
+        effects.boom(D.boss.x, D.floor + 1, D.boss.z);
+        effects.sparkle(D.boss.x, D.floor + 1.5, D.boss.z, '#ffe3a0', 40);
+        this.cameraRig.shake(1);
+        ui.showBanner('El Tragaluz ha caído');
+        break;
+      case 'spit': sfx.spit(v); break;
+      case 'pop': sfx.pop(v); effects.sparkle(e.x, e.y, e.z, '#c7b8dc', 6); break;
+      case 'thud': sfx.thud(v); effects.sparkle(e.x, e.y, e.z, '#e8dcc4', 3); break;
+      case 'boom': sfx.boom(v); effects.boom(e.x, e.y, e.z); this.cameraRig.shake(0.9 * v); break;
+      case 'crumble': effects.rubble(e.x, e.y, e.z); break;
+      case 'torch': sfx.torch(v); effects.sparkle(e.x, e.y, e.z, '#ff9a4a', 14); break;
+      case 'pickup': {
+        const kind = e.kind;
+        sfx[kind](v);
+        effects.sparkle(e.x, e.y, e.z, { coin: '#ffcd75', heart: '#e0435a', light: '#fff2c0' }[kind], kind === 'light' ? 40 : 9);
+        if (kind === 'light') ui.showCard('El corazón de luz', 'Late en tus manos, tibio. Hay que llevarlo al faro de la colina.');
+        break;
+      }
+      case 'region': if (e.p === me.id) { ui.showBanner(e.name); this.requestSave(); } break;
+      case 'quest': sfx.quest(); ui.questChanged(); break;
+      case 'ending': this.startEnding(); break;
+      case 'roar': sfx.roar(1); this.cameraRig.shake(0.8); if (e.phase === 1) ui.showBanner('El Tragaluz'); break;
+      case 'slam': sfx.boom(0.8 * v); effects.ring(e.x, e.y, e.z, e.r, '#ffd98a', 0.4); effects.dust(e.x, e.y, e.z, 24); this.cameraRig.shake(0.8 * v); break;
+      case 'charge': sfx.charge(v); break;
+      case 'puff': effects.puff(e.x, e.y, e.z); break;
+    }
+  }
+
+  // ---------------- Conversaciones ----------------
+
+  startTalk(e) {
+    const npc = this.npcs.find((n) => n.id === e.npc);
+    this.lockId = null;
+    this.player.aiming = false;
+    this.dialogue.start(npc.name, e.lines);
     this.setState('dialog');
     ui.updateDialog(this.dialogue);
   }
@@ -292,26 +496,102 @@ export class Game {
     this.dialogue.update(dt);
     const next = ['interact', 'attack', 'jump', 'start'].some((a) => input.wasPressed(a));
     if (next && this.dialogue.advance()) {
-      this.talkingTo.talking = false;
-      this.talked.add(this.talkingTo.id);
-      this.talkingTo = null;
+      this.session.endTalk();
       this.setState('play');
       this.requestSave();
       return;
     }
     ui.updateDialog(this.dialogue);
-    // mientras se habla, el mundo se detiene; solo se animan Tavi y los habitantes
-    this.player.speed = 0;
-    this.player.syncModel(dt);
-    for (const n of this.npcs) n.update(dt, this.player);
   }
 
-  killEnemy(e) {
-    this.effects.puff(e.pos.x, e.pos.y, e.pos.z);
-    this.sfx.enemyDie();
-    const r = Math.random();
-    const kind = r < DROP_COIN ? 'coin' : r < DROP_COIN + DROP_HEART ? 'heart' : null;
-    if (kind) this.pickups.push(new Pickup(this.scene, kind, e.pos.x, e.pos.y, e.pos.z, { temporary: true }));
-    e.remove();
+  // ---------------- Final ----------------
+
+  startEnding() {
+    this.dialogue.active = false;
+    this.lockId = null;
+    this.setState('ending');
+    this.sfx.light();
+    ui.showEnding(this.session);
+    this.requestSave();
+    if (!this.session.online) this.trySave(true);
+  }
+
+  // ---------------- Dibujo: una vez por fotograma ----------------
+
+  // alpha (0..1): cuánto del siguiente paso ha pasado ya (ver views/session-view.js)
+  draw(dt, alpha = 1) {
+    const { session, input, player: p, world, cameraRig } = this;
+    this.view.update(dt, session, alpha);
+    this.effects.update(dt);
+    const at = this.view.players.get(p.id)?.root.position ?? p.pos;
+
+    // dentro de la cripta se esconde la isla entera, y al revés
+    const inside = inDungeon(p.pos.x);
+    if (inside !== this.inside) {
+      this.inside = inside;
+      world.setInside(inside);
+    }
+    world.dungeon?.update(dt, this.time, session, p.pos);
+    world.setHours(session.hours);
+    world.setLighthouse(session.flags.has('faro'));
+
+    if (this.state === 'ending') this.endingCamera();
+    else {
+      const zoom = BEFORE_PLAYING.has(this.state) || (this.state === 'options' && BEFORE_PLAYING.has(this.optionsFrom)) ? 9 : input.zoom;
+      cameraRig.update(dt, at, input.yaw, input.pitch, zoom, !!p.aiming);
+    }
+    world.follow(this.state === 'ending' ? WORLD.lighthouse : at, this.camera);
+
+    const target = this.lockId === null ? null : this.enemies.find((e) => e.id === this.lockId);
+    this.lockMark.visible = !!target;
+    if (target) {
+      const v = this.view.enemies.get(target.id)?.root.position ?? target.pos;
+      this.lockMark.position.set(v.x, v.y + (target.type === 'boss' ? 3.6 : 1.45) + Math.sin(this.time * 5) * 0.06, v.z);
+      this.lockMark.rotation.y = this.time * 3;
+    }
+    this.drawHud(dt);
+  }
+
+  drawHud(dt) {
+    const { session, player: p } = this;
+    ui.updateHud(this, dt);
+    ui.showPrompt(this.state === 'play' ? interactionFor(p, session) : null, session);
+
+    // ¿qué música toca?
+    this.fightT = Math.max(0, this.fightT - dt);
+    const boss = this.enemies.find((e) => e.type === 'boss' && e.mode !== 'sleep');
+    const night = session.hours > 20 || session.hours < 6;
+    const home = Math.hypot(p.pos.x, p.pos.z - 30) < 45;
+    this.music.setMood(this.state === 'ending' ? 'final' : boss && this.inside ? 'jefe' : this.fightT > 0 ? 'combate' : this.inside ? 'cripta' : night ? 'noche' : home ? 'aldea' : 'dia');
+
+    // marca del objetivo actual sobre el mundo
+    this.lowT -= dt;
+    if (this.lowT <= 0) {
+      this.lowT = 0.25;
+      this.goal = this.goalPoint(mainStep(session));
+    }
+    ui.setMarker(this.state === 'play' && settings.marker ? this.goal : null, this.camera, p.pos);
+  }
+
+  // Dónde está el siguiente objetivo. Si está al otro lado de la escalera, se señala la escalera.
+  goalPoint(step) {
+    if (!step?.at) return null;
+    const goalInside = inDungeon(step.at.x);
+    const inside = inDungeon(this.player.pos.x);
+    let { at } = step;
+    if (goalInside !== inside) at = inside ? (this.session.flags.has('luz') ? D.boss : D.exit) : D.entrance;
+    return { x: at.x, y: inDungeon(at.x) ? D.floor + (at.y ?? 2) : terrainHeight(at.x, at.z) + 2.4, z: at.z };
+  }
+
+  // La cámara rodea el faro mientras se enciende
+  endingCamera() {
+    const L = WORLD.lighthouse;
+    const a = 2.2 + this.stateT * 0.07;
+    const r = 46;
+    const x = L.x + Math.sin(a) * r;
+    const z = L.z + Math.cos(a) * r;
+    const base = terrainHeight(L.x, L.z);
+    this.camera.position.set(x, Math.max(terrainHeight(x, z) + 6, base + 9), z);
+    this.camera.lookAt(L.x, base + L.h * 0.75, L.z);
   }
 }

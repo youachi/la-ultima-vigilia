@@ -37,6 +37,9 @@ export class LocalSession {
     this.sim.step(dt);
   }
 
+  // Mundo en pausa (menús, diálogos): solo se mueven los habitantes
+  idle(dt) { for (const n of this.sim.npcs) n.update(dt, this.sim.players); }
+
   takeEvents() { return this.sim.takeEvents(); }
   selectItem(i) { this.sim.selectItem(this.me, i); }
   endTalk() { this.sim.endTalk(this.me); }

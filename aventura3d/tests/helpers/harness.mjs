@@ -30,33 +30,48 @@ export class FakeInput {
     this.zoom = 6;
     this.down = new Set();
     this.pressed = new Set();
+    this.released = new Set();
   }
   isDown(a) { return this.down.has(a); }
   wasPressed(a) { return this.pressed.has(a); }
-  endStep() { this.pressed.clear(); }
+  wasReleased(a) { return this.released.has(a); }
+  move() {
+    const x = (this.isDown('right') ? 1 : 0) - (this.isDown('left') ? 1 : 0);
+    const z = (this.isDown('back') ? 1 : 0) - (this.isDown('forward') ? 1 : 0);
+    const len = Math.hypot(x, z) || 1;
+    return { x: x / len, z: z / len };
+  }
+  endStep() { this.pressed.clear(); this.released.clear(); }
 }
 
 export function makeGame({ keepSave = false } = {}) {
   if (!keepSave) localStorage.clear();
   const input = new FakeInput();
-  const world = { phys: makePhysics(), follow() {} };
+  const world = { phys: makePhysics(), follow() {}, setInside() {}, setHours() {}, setLighthouse() {} };
   const game = new Game({ scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), world, input, sfx: silentSfx });
 
+  let frames = 0;
   const api = {
     game,
     input,
+    get sim() { return game.session.sim; },
+    // un paso de juego; de vez en cuando también se "dibuja", para probar que las vistas no fallan
+    step() {
+      game.update(DT);
+      if (frames++ % 20 === 0) game.draw(DT * 20);
+    },
     // avanza n segundos; "each" se llama en cada paso y puede devolver true para parar
     run(seconds, each) {
       const steps = Math.round(seconds / DT);
       for (let i = 0; i < steps; i++) {
         if (each?.(i) === true) return true;
-        game.update(DT);
+        api.step();
       }
       return false;
     },
     press(action) {
       input.pressed.add(action);
-      game.update(DT);
+      api.step();
     },
     hold(...actions) { input.down = new Set(actions); },
     release() { input.down.clear(); },
@@ -79,10 +94,13 @@ export function makeGame({ keepSave = false } = {}) {
       const p = game.player.pos;
       return Math.hypot(p.x - x, p.z - z);
     },
+    // quita los enemigos de la isla (los de la cripta no molestan)
     clearEnemies() {
-      for (const e of game.enemies) e.remove();
-      game.enemies = [];
+      const { sim } = api;
+      for (const s of sim.spawns) if (!s.room) s.enemy = null;
+      sim.enemies = sim.enemies.filter((e) => e.pos.x > 1500);
     },
+    addEnemy(type, x, z) { return api.sim.addEnemy(type, x, z); },
   };
   return api;
 }

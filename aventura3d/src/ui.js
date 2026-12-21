@@ -1,38 +1,77 @@
-// HUD en HTML encima del 3D: corazones, monedas, rueda de resistencia, nombre de la zona,
-// destello rojo al recibir daño y pantallas de título y de derrota.
+// Lo que se ve en HTML encima del 3D mientras juegas: corazones, monedas, resistencia, objeto,
+// misión, compañeros, vida del jefe, avisos y diálogos. Los menús con botones están en menus.js.
+
+import { ITEMS } from './sim/player.js';
+import { PLAYER as P } from './sim/config.js';
+import { mainStep } from './sim/quests-data.js';
+import { LOOKS } from './looks.js';
+import { keysFor, keyName } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
 const HEART_PATH = 'M8 14 C3 10 0 7.5 0 4.5 C0 2 2 0 4.3 0 C5.8 0 7.2 .9 8 2.2 C8.8 .9 10.2 0 11.7 0 C14 0 16 2 16 4.5 C16 7.5 13 10 8 14 Z';
 const STAMINA_LEN = 2 * Math.PI * 16; // longitud del círculo de la rueda de resistencia
+const ITEM_INFO = { arco: { icon: '🏹', name: 'Arco' }, bombas: { icon: '💣', name: 'Bombas' } };
 
-let lastHearts = '';
+let shown = {};             // lo último escrito en cada sitio: solo se toca la página si cambia
 let staminaVisibleT = 0;
-let bannerTimer = null;
-let toastTimer = null;
+let helpT = 0;
+const timers = {};
+const screenListeners = [];
 
-export function showScreen(name) {
-  $('title').hidden = name !== 'title';
-  $('gameover').hidden = name !== 'gameover';
-  $('hud').hidden = name === 'title';
+const set = (key, value, write) => {
+  if (shown[key] === value) return;
+  shown[key] = value;
+  write(value);
+};
+const text = (id, value) => set(id, value, (v) => { $(id).textContent = v; });
+const show = (id, on) => set(`${id}?`, on, (v) => { $(id).hidden = !v; });
+
+// Enseña un elemento un rato (añadiéndole la clase "show")
+function flash(id, ms) {
+  const el = $(id);
+  el.classList.remove('show');
+  void el.offsetWidth; // reinicia la animación CSS
+  el.classList.add('show');
+  clearTimeout(timers[id]);
+  timers[id] = setTimeout(() => el.classList.remove('show'), ms);
+  timers[id]?.unref?.(); // en las pruebas de Node, que no impida terminar
+}
+
+// ---------------- Pantallas ----------------
+
+const SCREENS = ['title', 'online', 'lobby', 'pause', 'options', 'map', 'gameover', 'ending'];
+export const onScreen = (fn) => screenListeners.push(fn);
+
+export function showScreen(name, game) {
+  for (const s of SCREENS) $(`${s}-screen`).hidden = s !== name;
+  $('hud').hidden = ['title', 'online', 'lobby', 'options', 'map', 'ending'].includes(name);
   $('dialog').hidden = name !== 'dialog';
-  if (name !== 'play') showPrompt(null);
+  for (const fn of screenListeners) fn(name, game);
 }
 
-// En el título: "Continuar / Nueva partida" si hay una partida guardada
+export function resetHud() {
+  shown = {};
+  helpT = 45; // segundos que se ve la ayuda de teclas al empezar
+}
+
+// En el título: "Continuar" solo si hay una partida guardada
 export function setTitleSave(save) {
-  $('title-new').hidden = !!save;
-  $('title-continue').hidden = !save;
-  if (save) {
-    const date = new Date(save.savedAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
-    $('save-info').textContent = `${save.region ?? ''} · ${save.coins} monedas · ${date}`;
-  }
+  $('btn-continue').hidden = !save;
+  $('btn-new').textContent = save ? 'Partida nueva' : 'Empezar la aventura';
+  $('save-info').textContent = save ? `${save.region} · ${save.coins} monedas · ${formatDate(save.savedAt)}` : '';
 }
+export const formatDate = (t) => new Date(t).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
 
-// Aviso de interacción: "[E] Hablar con ..."
-export function showPrompt(text) {
-  const el = $('prompt');
-  el.hidden = !text;
-  if (text) $('prompt-text').textContent = text;
+// ---------------- Avisos ----------------
+
+// Aviso de interacción: "[E] Hablar con ...". "it" viene de sim/interactions.js
+export function showPrompt(it, session) {
+  show('prompt', !!it);
+  if (!it) return;
+  text('prompt-key', keyName(keysFor('interact')[0]));
+  text('prompt-text', it.label);
+  const revive = it.kind === 'revive' ? session.players.get(it.id)?.revive ?? 0 : 0;
+  set('prompt-bar', Math.round(revive * 100), (v) => { $('prompt-bar').style.width = `${v}%`; });
 }
 
 // Cuadro de diálogo
@@ -43,65 +82,134 @@ export function updateDialog(dialogue) {
   $('dialog-next').style.visibility = dialogue.lineDone ? 'visible' : 'hidden';
 }
 
-// Aviso breve abajo a la derecha (p. ej. "Partida guardada")
-export function toast(text) {
-  const el = $('toast');
-  el.textContent = text;
-  el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+// Aviso breve abajo a la derecha
+export function toast(message, ms = 2600) {
+  $('toast').textContent = message;
+  flash('toast', ms);
 }
+export const showSaved = () => flash('saved', 1600);
 
-export function updateHud(game, dt) {
-  const p = game.player;
-
-  // Corazones (solo se redibujan si cambian)
-  const key = `${p.hp}/${p.maxHp}`;
-  if (key !== lastHearts) {
-    lastHearts = key;
-    const hearts = [];
-    for (let i = 0; i < p.maxHp / 2; i++) {
-      const v = p.hp - i * 2;
-      const state = v >= 2 ? 'full' : v === 1 ? 'half' : 'empty';
-      hearts.push(
-        `<svg class="heart ${state}" viewBox="0 0 16 14"><path class="bg" d="${HEART_PATH}"/>` +
-        `<path class="fg" d="${HEART_PATH}"/></svg>`,
-      );
-    }
-    $('hearts').innerHTML = hearts.join('');
-    $('hearts').classList.toggle('low', p.hp <= 2);
-  }
-
-  $('coin-count').textContent = game.coins;
-
-  // Rueda de resistencia: aparece al gastarla y se esconde un rato después de llenarse
-  const frac = p.stamina / 100;
-  if (frac < 1) staminaVisibleT = 1;
-  else staminaVisibleT = Math.max(0, staminaVisibleT - dt);
-  const ring = $('stamina');
-  ring.style.opacity = staminaVisibleT > 0 ? Math.min(1, staminaVisibleT * 3) : 0;
-  ring.classList.toggle('tired', p.tired);
-  $('stamina-arc').setAttribute('stroke-dasharray', `${frac * STAMINA_LEN} ${STAMINA_LEN}`);
+// Tarjeta grande: algo importante que has conseguido
+export function showCard(title, body) {
+  $('card-title').textContent = title;
+  $('card-text').textContent = body;
+  flash('card', 5500);
 }
 
 // Cartel con el nombre de la zona
-export function showBanner(text) {
-  const el = $('banner');
-  el.textContent = text;
-  el.classList.remove('show');
-  void el.offsetWidth; // reinicia la animación CSS
-  el.classList.add('show');
-  clearTimeout(bannerTimer);
-  bannerTimer = setTimeout(() => el.classList.remove('show'), 3200);
+export function showBanner(name) {
+  $('banner').textContent = name;
+  flash('banner', 3200);
 }
 
-export function flashDamage() {
-  const el = $('damage-flash');
-  el.classList.remove('on');
-  void el.offsetWidth;
-  el.classList.add('on');
+export const flashDamage = () => flash('damage-flash', 500);
+export const fade = () => flash('fade', 700);            // fundido a negro al usar una escalera
+export const questChanged = () => flash('quest', 1500);  // destello en el objetivo
+export const setNetStatus = (message) => { $('net-status').hidden = !message; $('net-status').textContent = message; };
+export const setGameOverCoins = (n) => { $('go-coins').textContent = n; };
+
+export function showEnding(session) {
+  const names = [...session.players.values()].map((p) => p.name).filter(Boolean);
+  $('ending-names').textContent = names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0] ?? 'Tavi';
 }
 
-export function setGameOverCoins(n) {
-  $('go-coins').textContent = n;
+// ---------------- En cada fotograma ----------------
+
+function hearts(hp, maxHp, small = false) {
+  let out = '';
+  for (let i = 0; i < maxHp / 2; i++) {
+    const v = hp - i * 2;
+    out += `<svg class="heart ${v >= 2 ? 'full' : v === 1 ? 'half' : 'empty'}${small ? ' small' : ''}" viewBox="0 0 16 14"><path class="bg" d="${HEART_PATH}"/><path class="fg" d="${HEART_PATH}"/></svg>`;
+  }
+  return out;
+}
+
+export function updateHud(game, dt) {
+  const { player: p, session } = game;
+
+  set('hearts', `${p.hp}/${p.maxHp}`, () => {
+    $('hearts').innerHTML = hearts(p.hp, p.maxHp);
+    $('hearts').classList.toggle('low', p.hp <= 2);
+  });
+  text('coin-count', session.coins);
+
+  // Rueda de resistencia: aparece al gastarla y se esconde un rato después de llenarse
+  const frac = p.stamina / P.staminaMax;
+  staminaVisibleT = frac < 1 ? 1 : Math.max(0, staminaVisibleT - dt);
+  set('stamina', Math.round(Math.min(1, staminaVisibleT * 3) * 20) / 20, (v) => { $('stamina').style.opacity = v; });
+  set('tired', p.tired, (v) => $('stamina').classList.toggle('tired', v));
+  set('stamina-arc', Math.round(frac * 100), (v) => $('stamina-arc').setAttribute('stroke-dasharray', `${(v / 100) * STAMINA_LEN} ${STAMINA_LEN}`));
+
+  // Objeto elegido
+  const item = session.flags.has(ITEMS[p.item]) ? ITEMS[p.item] : null;
+  show('item', !!item);
+  if (item) {
+    text('item-icon', ITEM_INFO[item].icon);
+    text('item-name', ITEM_INFO[item].name);
+    text('item-count', item === 'arco' ? p.arrows : p.bombs);
+    text('item-keys', `${keyName(keysFor('use')[0])} usar${ITEMS.filter((i) => session.flags.has(i)).length > 1 ? ` · ${keyName(keysFor('item')[0])} cambiar` : ''}`);
+  }
+  show('crosshair', !!p.aiming);
+
+  text('quest-text', mainStep(session)?.text ?? 'El faro brilla. La isla es toda vuestra.');
+
+  // Compañeros
+  if (session.online) {
+    const others = [...session.players.values()].filter((q) => q.id !== p.id);
+    const key = others.map((q) => `${q.id}:${q.name}:${q.hp}/${q.maxHp}:${q.down > 0}:${q.away}:${q.look}`).join('|');
+    set('team', key, () => {
+      $('team').innerHTML = '';
+      for (const q of others) {
+        const row = document.createElement('div');
+        row.className = `mate${q.down > 0 || q.dead ? ' down' : ''}${q.away ? ' away' : ''}`;
+        const name = document.createElement('span');
+        name.textContent = q.away ? `${q.name} (volviendo…)` : q.name; // textContent: un nombre nunca puede meter HTML
+        name.style.borderColor = LOOKS[q.look ?? 0].color;
+        const h = document.createElement('span');
+        h.innerHTML = hearts(q.hp, q.maxHp, true);
+        row.append(name, h);
+        $('team').append(row);
+      }
+    });
+    text('ping', `${session.connection.ping} ms`);
+  }
+  show('team', session.online);
+  show('ping', session.online);
+
+  // Jefe
+  const boss = session.enemies.find((e) => e.type === 'boss' && e.mode !== 'sleep' && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 45);
+  show('boss', !!boss);
+  if (boss) set('boss-fill', Math.round((boss.hp / boss.maxHp) * 200) / 2, (v) => { $('boss-fill').style.width = `${v}%`; });
+
+  // Caído o derrotado en línea
+  const fallen = session.online && (p.down > 0 || p.dead);
+  show('fallen', fallen);
+  if (fallen) {
+    text('fallen-text', p.dead ? 'Volvéis enseguida…' : `Has caído. Un compañero puede levantarte: ${Math.ceil(p.down)} s`);
+    set('fallen-bar', Math.round((p.revive ?? 0) * 100), (v) => { $('fallen-bar').style.width = `${v}%`; });
+  }
+
+  if (game.state === 'play' && helpT > 0) helpT -= dt;
+  show('help', helpT > 0);
+}
+
+// Marca del objetivo: un rombo con la distancia. Si queda fuera de la pantalla, se pega al borde.
+export function setMarker(goal, camera, me) {
+  const d = goal ? Math.hypot(goal.x - me.x, goal.z - me.z) : 0;
+  const on = !!goal && d > 5;
+  show('marker', on);
+  if (!on) return;
+  const e = camera.matrixWorldInverse.elements;
+  const vx = e[0] * goal.x + e[4] * goal.y + e[8] * goal.z + e[12];
+  const vy = e[1] * goal.x + e[5] * goal.y + e[9] * goal.z + e[13];
+  const vz = e[2] * goal.x + e[6] * goal.y + e[10] * goal.z + e[14];
+  const depth = Math.max(0.01, Math.abs(vz));
+  let x = (camera.projectionMatrix.elements[0] * vx) / depth;
+  let y = (camera.projectionMatrix.elements[5] * vy) / depth;
+  if (vz > 0) { x = Math.sign(x || 1) * 2; y = -0.2; } // está detrás: a un lado
+  const cx = Math.max(-0.93, Math.min(0.93, x));
+  const cy = Math.max(-0.7, Math.min(0.8, y));
+  const el = $('marker');
+  el.style.transform = `translate(${((cx + 1) * 50).toFixed(2)}vw, ${((1 - cy) * 50).toFixed(2)}vh)`;
+  text('marker-text', `${Math.round(d)} m`);
 }

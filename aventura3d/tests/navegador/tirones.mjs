@@ -15,9 +15,9 @@ await page.keyboard.press('Enter');
 async function sample(label, x, z, yaw, hour) {
   await page.evaluate(([px, pz, y, h]) => {
     const g = window.__game;
-    window.__world.sky.setHours(h);
+    g.session.sim.hours = h;
     g.player.respawn(px, pz);
-    g.player.hurt = () => false; // sin interrupciones por enemigos
+    g.session.sim.hurtPlayer = () => false; // sin interrupciones por enemigos
     g.input.yaw = y;
     g.input.pitch = -0.1;
   }, [x, z, yaw, hour]);
@@ -69,8 +69,7 @@ await sample('valle', -30, -40, 0.4, 17);
 for (const [name, h] of [['manana', 7.2], ['mediodia', 12.5], ['tarde', 17.0]]) {
   await page.evaluate((hour) => {
     const g = window.__game;
-    window.__world.sky.setHours(hour);
-    g.state = 'pausa-prueba'; // la cámara la ponemos nosotros
+    g.session.sim.hours = hour;
     const cam = g.camera;
     g.cameraRig.update = () => { cam.position.set(60, 150, 260); cam.lookAt(0, 10, -160); };
   }, h);

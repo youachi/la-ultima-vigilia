@@ -1,57 +1,49 @@
-// Guardar y cargar la partida en el navegador (localStorage).
-// Se guarda: dónde está Tavi, su vida, sus monedas, qué objetos del mapa ya ha recogido
-// y con quién ha hablado. Los enemigos siempre vuelven a aparecer al cargar.
+// Lo que el juego recuerda en este navegador:
+//  - la partida en solitario (localStorage)
+//  - la partida de grupo, firmada por el servidor (localStorage): cualquiera del grupo puede
+//    volver a abrirla otro día. Sin la firma, el servidor no la acepta.
+//  - el sitio en la partida en línea actual (sessionStorage): sirve para volver tras recargar.
 //
-// Nunca nos fiamos de lo que haya guardado: puede ser de una versión antigua del mapa o estar
-// estropeado. cleanSave() repara lo que se pueda y descarta lo que no tenga sentido.
+// Los datos se limpian siempre al leerlos: ver sim/save-data.js.
 
-import { WORLD } from './sim/world-data.js';
-import { PLAYER as P } from './sim/config.js';
+import { cleanSave, SAVE_VERSION } from './sim/save-data.js';
 
-const KEY = 'tavi-nimbra-partida';
-const VERSION = 1;
+const SOLO = 'tavi-nimbra-partida';
+const GROUP = 'tavi-nimbra-grupo';
+const SEAT = 'tavi-nimbra-asiento';
 
-// Número entero entre min y max; si no es un número, el valor por defecto
-const int = (v, min, max, def) => (Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : def);
-// Lista de textos cortos sin repetir
-const strings = (v) => (Array.isArray(v) ? [...new Set(v.filter((s) => typeof s === 'string' && s.length < 40))].slice(0, 500) : []);
-
-export function cleanSave(data) {
-  if (!data || typeof data !== 'object' || data.version !== VERSION) return null;
-  const okPos = Number.isFinite(data.pos?.x) && Number.isFinite(data.pos?.z) && Math.hypot(data.pos.x, data.pos.z) < 700;
-  return {
-    version: VERSION,
-    pos: okPos ? { x: data.pos.x, z: data.pos.z } : { ...WORLD.start },
-    hp: int(data.hp, 2, P.maxHp, P.maxHp),
-    coins: int(data.coins, 0, 9999, 0),
-    collected: strings(data.collected),
-    talked: strings(data.talked),
-    region: typeof data.region === 'string' ? data.region : '',
-    savedAt: Number.isFinite(data.savedAt) ? data.savedAt : Date.now(),
-  };
-}
-
-export function loadSave() {
+// El navegador puede tener el almacenamiento apagado (modo privado estricto): el juego sigue
+const read = (store, key) => {
+  try { return JSON.parse(globalThis[store].getItem(key)); } catch { return null; }
+};
+const write = (store, key, value) => {
   try {
-    return cleanSave(JSON.parse(localStorage.getItem(KEY)));
-  } catch {
-    return null; // sin localStorage (modo privado estricto) o texto ilegible: empezamos de cero
-  }
-}
-
-export function writeSave(state) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ ...state, version: VERSION, savedAt: Date.now() }));
+    if (value === null) globalThis[store].removeItem(key);
+    else globalThis[store].setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
   }
-}
+};
 
-export function deleteSave() {
+export const loadSave = () => cleanSave(read('localStorage', SOLO));
+export const writeSave = (state) => write('localStorage', SOLO, { ...state, version: SAVE_VERSION, savedAt: Date.now() });
+
+// Partida de grupo: { data, sig }. Devuelve también "info", ya legible, para el menú.
+export function loadGroupSave() {
+  const s = read('localStorage', GROUP);
+  if (typeof s?.data !== 'string' || typeof s.sig !== 'string') return null;
   try {
-    localStorage.removeItem(KEY);
+    const info = cleanSave(JSON.parse(s.data));
+    return info ? { data: s.data, sig: s.sig, info } : null;
   } catch {
-    // nada que borrar
+    return null;
   }
 }
+export const writeGroupSave = ({ data, sig }) => write('localStorage', GROUP, { data, sig });
+
+export function loadSeat() {
+  const s = read('sessionStorage', SEAT);
+  return typeof s?.code === 'string' && typeof s.token === 'string' ? { code: s.code, token: s.token } : null;
+}
+export const writeSeat = (seat) => write('sessionStorage', SEAT, seat && { code: seat.code, token: seat.token });

@@ -1,4 +1,4 @@
-// Punto de entrada: renderizador, carga de recursos, mundo, efectos de cámara y bucle principal.
+// Punto de entrada: renderizador, carga de recursos, mundo, menús y bucle principal.
 
 import * as THREE from 'three';
 import { SIM_DT } from './sim/config.js';
@@ -9,11 +9,22 @@ import { createPostFX, QUALITIES } from './postfx.js';
 import { createAutoQuality } from './auto-quality.js';
 import { Input } from './input.js';
 import { initAudio, sfx } from './audio.js';
+import { createMusic } from './music.js';
 import { Game } from './game.js';
+import { OnlineGame } from './net/online-game.js';
+import { setupMenus } from './menus.js';
 import * as ui from './ui.js';
 
-const container = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const debug = import.meta.env.DEV || new URLSearchParams(location.search).has('debug');
+
+const loadingError = (text) => { document.getElementById('loading-error').textContent = text; };
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  loadingError('Este navegador no puede dibujar en 3D (le falta WebGL 2). Prueba con Chrome, Edge o Firefox actualizados y con la aceleración gráfica encendida.');
+  throw e;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -22,22 +33,31 @@ renderer.shadowMap.type = THREE.PCFShadowMap; // bordes suavizados
 // pantalla de forma natural, como una cámara de fotos, sin apagar los colores
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 0.95;
-container.appendChild(renderer.domElement);
+document.getElementById('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 // lejos: hasta las islas del horizonte (la bruma oculta lo demás)
 const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 9000);
 
 const loadingBar = document.getElementById('loading-bar');
-const assets = await loadAssets(renderer, (p) => {
-  loadingBar.style.width = `${Math.round(p * 90)}%`;
-});
-await new Promise((r) => setTimeout(r, 0)); // deja pintar la barra antes de generar la isla
+const progress = async (p) => {
+  loadingBar.style.width = `${Math.round(p * 100)}%`;
+  await new Promise((r) => setTimeout(r, 0)); // deja pintar la barra
+};
+let assets;
+try {
+  assets = await loadAssets(renderer, (p) => progress(p * 0.7));
+} catch (e) {
+  loadingError('No se han podido descargar los archivos del juego. Comprueba la conexión y recarga la página.');
+  throw e;
+}
+await progress(0.72);
 
 const world = buildWorld(scene, renderer, assets);
 const postfx = createPostFX(renderer, scene, camera);
+await progress(0.82);
 
-// Calidad gráfica (tecla G): alta / media / baja. Se recuerda en este navegador.
+// Calidad gráfica: alta / media / baja (en Opciones, o tecla G). Se recuerda en este navegador.
 // Si el jugador no la ha elegido, empieza en alta y baja sola si el ordenador va justo.
 let quality = localStorage.getItem('tavi-calidad');
 const autoQuality = createAutoQuality(!QUALITIES.includes(quality));
@@ -54,16 +74,28 @@ function applyQuality(q, chosen = false) {
 }
 applyQuality(quality);
 
-// Teclas de ajustes: G = calidad gráfica, T = acelerar el paso del tiempo (día/noche)
+const input = new Input(renderer.domElement);
+input.onFirstInput = initAudio;
+window.addEventListener('pointerdown', initAudio); // también al pulsar un botón del menú
+const music = createMusic();
+const game = new Game({ scene, camera, world, input, sfx, music });
+const online = new OnlineGame(game);
+const menus = setupMenus({ game, online, input, quality: { get: () => quality, set: (q) => applyQuality(q, true) } });
+game.onPad = menus.padMenu;
+// Esc suelta el ratón (lo hace el propio navegador): aprovechamos para abrir la pausa
+input.onUnlock = () => { if (game.state === 'play') game.setState('pause'); };
+
 window.addEventListener('keydown', (e) => {
-  if (e.repeat) return;
-  if (e.code === 'KeyG') {
+  if (e.repeat || !input.enabled || /^(INPUT|SELECT)$/.test(e.target?.tagName ?? '')) return;
+  if (e.code === 'KeyG' && !input.bindings.KeyG) {
     applyQuality(QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length], true);
     ui.toast(`Calidad gráfica: ${quality}`);
-  } else if (e.code === 'KeyT') {
-    const s = world.sky.state;
-    s.speed = s.speed === 1 ? 60 : 1;
-    ui.toast(s.speed === 1 ? 'Tiempo normal' : 'Tiempo acelerado x60');
+  } else if (e.code === 'KeyT' && debug && !game.session.online) {
+    // para probar: acelera el paso del día y la noche
+    const { sim } = game.session;
+    sim.timeSpeed = sim.timeSpeed === 1 ? 60 : 1;
+    world.sky.state.speed = sim.timeSpeed;
+    ui.toast(sim.timeSpeed === 1 ? 'Tiempo normal' : 'Tiempo acelerado ×60');
   }
 });
 
@@ -73,19 +105,45 @@ window.addEventListener('resize', () => {
   postfx.setSize(window.innerWidth, window.innerHeight);
 });
 
-const input = new Input(renderer.domElement);
-input.onFirstInput = initAudio;
-const game = new Game({ scene, camera, world, input, sfx });
-if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) Object.assign(window, { __game: game, __renderer: renderer, __world: world }); // para depurar
+if (debug) Object.assign(window, { __game: game, __online: online, __renderer: renderer, __world: world, __music: music }); // para depurar y para las pruebas
 
 // Bruma atmosférica y sombras de montaña en todos los materiales (ver atmosphere.js)
 world.atmosphere.patchScene(scene);
 
-// Compilamos los shaders antes de quitar la pantalla de carga (evita tirones al empezar)
-await renderer.compileAsync(scene, camera);
+// ---------------- Calentamiento ----------------
+// La primera vez que la tarjeta gráfica dibuja algo tiene que compilar sus programas y copiar sus
+// texturas y mallas, y eso da un tirón. Lo hacemos ahora, detrás de la pantalla de carga: se
+// dibuja TODO una vez, aunque no se vea, en la isla y en la cripta.
+async function warmUp() {
+  const changed = [];
+  scene.traverse((o) => {
+    if (o.isMesh || o.isPoints || o.isSprite) { if (o.frustumCulled) { changed.push(o); o.frustumCulled = false; } }
+  });
+  game.effects.boom(0, -60, 0);
+  game.effects.sparkle(0, -60, 0);
+  game.effects.update(0.01);
+  for (const inside of [true, false]) {
+    game.inside = inside;
+    world.setInside(inside);
+    for (const v of game.view.enemies.values()) v.root.visible = true;
+    game.view.sync(game.view.shots, inside ? ['arrow', 'mist', 'bomb'].map((kind, i) => ({ id: -1 - i, kind })) : [], (s) => game.view.makeShot(s));
+    world.update(0, 0, game.player.pos, camera);
+    await renderer.compileAsync(scene, camera);
+    postfx.render();
+  }
+  for (const o of changed) o.frustumCulled = true;
+  game.effects.clear();
+  game.inside = null;
+}
+game.draw(0);
+await progress(0.9);
+await warmUp();
+await progress(1);
 document.getElementById('loading').remove();
+if (!online.tryResume() && menus.invited) game.setState('online');
 
-// Bucle: lógica en pasos fijos de 1/60 s; dibujo una vez por fotograma
+// ---------------- Bucle ----------------
+// La lógica va en pasos fijos de 1/60 s; el dibujo, una vez por fotograma
 let last = performance.now();
 let accumulator = 0;
 let patchTimer = 0;
@@ -101,8 +159,9 @@ function frame(now) {
     game.update(SIM_DT);
     accumulator -= SIM_DT;
   }
+  game.draw(dt, accumulator / SIM_DT);
   world.update(now / 1000, dt, game.player.pos, camera);
-  // objetos creados durante la partida (monedas, efectos...) también reciben la bruma
+  // por si algo creado durante la partida se ha quedado sin bruma
   patchTimer -= dt;
   if (patchTimer <= 0) {
     patchTimer = 1;

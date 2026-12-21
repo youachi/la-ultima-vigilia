@@ -1,0 +1,192 @@
+// El mapa que dibuja Tavi (tecla M): la isla en papel, los sitios que ya habéis visitado, el
+// objetivo y los compañeros. En la cripta enseña el plano de las salas descubiertas.
+
+import { WORLD } from './sim/world-data.js';
+import { NPCS } from './sim/npcs-data.js';
+import { terrainHeight, slopeAt, regionAt } from './sim/terrain.js';
+import { DUNGEON as D, inDungeon } from './sim/dungeon-data.js';
+import { mainStep, SIDE_QUESTS, sideState, sideProgress } from './sim/quests-data.js';
+import { LOOKS } from './looks.js';
+
+const RES = 360;        // puntos por lado del dibujo del relieve
+const SPAN = 1320;      // metros que abarca el mapa
+const $ = (id) => document.getElementById(id);
+let paper = null;       // el relieve se dibuja una sola vez, la primera vez que se abre
+
+function drawPaper() {
+  const c = document.createElement('canvas');
+  c.width = c.height = RES;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(RES, RES);
+  const step = SPAN / RES;
+  for (let j = 0; j < RES; j++) {
+    for (let i = 0; i < RES; i++) {
+      const x = (i + 0.5) * step - SPAN / 2;
+      const z = (j + 0.5) * step - SPAN / 2;
+      const h = terrainHeight(x, z);
+      let r = 222, g = 202, b = 160;                       // papel
+      if (h < 0) {
+        const k = Math.min(1, -h / 6);                     // agua: más oscura cuanto más honda
+        [r, g, b] = [150 - 40 * k, 176 - 34 * k, 178 - 20 * k];
+      } else {
+        const s = slopeAt(x, z);
+        const light = 1 + Math.max(-0.45, Math.min(0.35, (s.dx * -0.6 + s.dz * -0.6) * 0.45)); // luz desde el noroeste
+        if (h > 80) [r, g, b] = [238, 234, 226];           // nieve
+        else if (WORLD.forests.some((f) => Math.hypot(x - f.x, z - f.z) < f.r)) [r, g, b] = [184, 188, 132];
+        r *= light; g *= light; b *= light;
+      }
+      const n = ((i * 7919 + j * 104729) % 13) - 6;        // grano del papel
+      const k = (j * RES + i) * 4;
+      img.data[k] = r + n; img.data[k + 1] = g + n; img.data[k + 2] = b + n; img.data[k + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
+const INK = '#4a3524';
+
+function label(ctx, text, x, y, size = 15, color = INK) {
+  ctx.font = `italic ${size}px Georgia, serif`;
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(236, 220, 184, 0.85)';
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+
+function person(ctx, p, x, y, me) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-p.facing);
+  ctx.beginPath();
+  ctx.moveTo(0, -11);
+  ctx.lineTo(8, 8);
+  ctx.lineTo(0, 3);
+  ctx.lineTo(-8, 8);
+  ctx.closePath();
+  ctx.fillStyle = LOOKS[p.look ?? 0].color;
+  ctx.strokeStyle = me ? '#fff' : INK;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fill();
+  ctx.restore();
+  if (!me) label(ctx, p.name, x, y - 14, 13);
+}
+
+function star(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 5 : 12;
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#d9713f';
+  ctx.strokeStyle = '#fff4dc';
+  ctx.lineWidth = 2;
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawIsland(ctx, size, s, goal) {
+  paper ??= drawPaper();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(paper, 0, 0, size, size);
+  const at = (x, z) => [((x + SPAN / 2) / SPAN) * size, ((z + SPAN / 2) / SPAN) * size];
+  ctx.strokeStyle = 'rgba(110, 74, 42, 0.75)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([7, 5]);
+  for (const road of WORLD.roads) {
+    ctx.beginPath();
+    for (const [x, z] of road) ctx.lineTo(...at(x, z));
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  for (const r of WORLD.regions) {
+    const [x, y] = at(r.x, r.z);
+    if (s.flags.has(`visto:${r.name}`) || r.name === 'Aldea de Nimbra') label(ctx, r.name, x, y, r.r > 100 ? 17 : 13);
+    else if (r.r < 100) label(ctx, '?', x, y, 16, '#8a6a48');
+  }
+  ctx.fillStyle = INK;
+  for (const n of NPCS) { const [x, y] = at(n.x, n.z); ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
+  if (goal && !inDungeon(goal.x)) star(ctx, ...at(goal.x, goal.z));
+  for (const p of s.players.values()) {
+    const pos = inDungeon(p.pos.x) ? D.entrance : p.pos;
+    person(ctx, p, ...at(pos.x, pos.z), p.id === s.me.id);
+  }
+}
+
+function drawCrypt(ctx, size, s, goal) {
+  ctx.fillStyle = '#d8c49a';
+  ctx.fillRect(0, 0, size, size);
+  const x0 = 1965;
+  const z0 = -82;
+  const k = size / 95;
+  const at = (x, z) => [(x - x0) * k + 60, (z - z0) * k];
+  for (const r of D.rooms) {
+    const seen = s.flags.has(`visto:${r.name}`);
+    const [x, y] = at(r.x0, r.z0);
+    ctx.fillStyle = seen ? '#efe0b8' : 'rgba(120, 92, 60, 0.18)';
+    ctx.fillRect(x, y, (r.x1 - r.x0) * k, (r.z1 - r.z0) * k);
+    ctx.strokeStyle = seen ? INK : 'rgba(74, 53, 36, 0.3)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(x, y, (r.x1 - r.x0) * k, (r.z1 - r.z0) * k);
+    label(ctx, seen ? r.name : '?', x + ((r.x1 - r.x0) * k) / 2, y + 24, 14);
+  }
+  for (const d of D.doors) {
+    const [x, y] = at(d.x, d.z);
+    ctx.fillStyle = !d.flag || s.flags.has(d.flag) ? '#efe0b8' : d.key ? '#b5652f' : '#5f5c60';
+    const [w, h] = d.dir === 'ns' ? [3 * k, 8] : [8, 3 * k];
+    ctx.fillRect(x - w / 2, y - h / 2, w, h);
+  }
+  for (const c of D.chests) {
+    if (s.flags.has(`cofre:${c.id}`) || (c.need && !s.flags.has(c.need)) || !D.rooms.some((r) => s.flags.has(`visto:${r.name}`) && c.x > r.x0 && c.x < r.x1 && c.z > r.z0 && c.z < r.z1)) continue;
+    const [x, y] = at(c.x, c.z);
+    ctx.fillStyle = '#c98a2b';
+    ctx.fillRect(x - 7, y - 5, 14, 10);
+  }
+  if (goal && inDungeon(goal.x)) star(ctx, ...at(goal.x, goal.z));
+  for (const p of s.players.values()) if (inDungeon(p.pos.x)) person(ctx, p, ...at(p.pos.x, p.pos.z), p.id === s.me.id);
+}
+
+// Lista de misiones, a la derecha del mapa
+function writeQuests(s) {
+  const list = $('quest-list');
+  list.replaceChildren();
+  const add = (title, body, state = '') => {
+    const el = document.createElement('div');
+    el.className = `quest-item ${state}`;
+    const h = document.createElement('b');
+    h.textContent = title;
+    const t = document.createElement('p');
+    t.textContent = body;
+    el.append(h, t);
+    list.append(el);
+  };
+  const step = mainStep(s);
+  add('Los faros apagados', step ? step.text : 'Terminada: el faro vuelve a brillar.', step ? 'main' : 'done');
+  for (const q of SIDE_QUESTS) {
+    const st = sideState(q, s);
+    if (st === 'oculto') continue;
+    const giver = NPCS.find((n) => n.id === q.giver).name;
+    if (st === 'hecho') add(q.name, `Hecho. ${q.rewardText}`, 'done');
+    else if (st === 'listo') add(q.name, `¡Listo! Vuelve a hablar con ${giver}.`, 'ready');
+    else add(q.name, `${q.text}. ${sideProgress(q, s)}`);
+  }
+}
+
+export function drawMap(game) {
+  const canvas = $('map-canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const { session, player } = game;
+  const goal = mainStep(session)?.at ?? null;
+  (inDungeon(player.pos.x) ? drawCrypt : drawIsland)(ctx, canvas.width, session, goal);
+  $('map-place').textContent = inDungeon(player.pos.x) ? D.name : regionAt(player.pos.x, player.pos.z);
+  writeQuests(session);
+}

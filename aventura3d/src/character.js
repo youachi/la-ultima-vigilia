@@ -35,18 +35,6 @@ function joint(parent, x, y, z) {
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
 
-// Aspecto de Tavi: aprendiz de cartógrafa con coleta, bufanda naranja, túnica azul,
-// zurrón de cuero y una espada corta.
-export const TAVI_LOOK = {
-  body: 'female',
-  skin: '#f0c8a0', hair: '#6b3f22', hairStyle: 'ponytail', top: '#3b5dc9', pants: '#333c57',
-  boots: '#5c3a21', scarf: '#ef7d57', satchel: true, sword: true,
-};
-
-export function createTavi() {
-  return createHuman(TAVI_LOOK);
-}
-
 // Peinados de los modelos realistas equivalentes a los de las figuras sencillas
 const HAIR_MODELS = { ponytail: 'Hair_Long', short: 'Hair_SimpleParted', bun: 'Hair_Buns', pigtails: 'Hair_Buns', bald: 'Hair_Buzzed' };
 

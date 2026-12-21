@@ -50,7 +50,8 @@ while (Date.now() < end) {
     await page.waitForTimeout(600);
     await page.keyboard.up(key);
     await page.keyboard.up('Shift');
-    if (await page.evaluate(() => window.__game.state === 'gameover')) await page.keyboard.press('Enter');
+    const state = await page.evaluate(() => window.__game.state);
+    if (['gameover', 'dialog', 'pause'].includes(state)) await page.keyboard.press('Enter');
   }
   const m = await timing;
   const s = { lugar: LABELS[k % SPOTS.length], ...m, ...(await sample()) };

@@ -1,0 +1,322 @@
+// La Cripta del Vigía en 3D, construida a partir de sim/dungeon-data.js: muros, suelo, techo,
+// puertas, cofres, bloques, placas, fuego... y la escalera de entrada en las ruinas.
+//
+// Cuando estás dentro se esconde la isla entera (no se ve y ahorra mucho dibujo) y la luz pasa a
+// ser la de las llamas.
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { DUNGEON as D, dungeonWalls, roomAt, inDungeon } from '../sim/dungeon-data.js';
+import { terrainHeight } from '../sim/terrain.js';
+import { pbrMaterial, worldBoxUVs } from '../assets.js';
+
+const F = D.floor;
+const LIGHTS = 4; // siempre el mismo número: cambiarlo obligaría a recompilar los materiales
+
+export function createDungeonView(scene, sets, outside) {
+  const inside = new THREE.Group(); // todo lo de la cripta
+  inside.visible = false;
+  scene.add(inside);
+  const add = (geo, mat, x = 0, y = 0, z = 0, parent = inside) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const scaled = (mat, k) => {
+    for (const t of [mat.map, mat.normalMap, mat.roughnessMap]) t?.repeat.set(k, k);
+    return mat;
+  };
+
+  // ---------------- Materiales ----------------
+  const stone = scaled(pbrMaterial(sets.stone, { color: '#b9b3a8', normalScale: 1.5 }), 0.34);
+  const floorMat = scaled(pbrMaterial(sets.stone, { color: '#8d8a86', normalScale: 1 }), 0.22);
+  const dark = scaled(pbrMaterial(sets.stone, { color: '#5f5c60', normalScale: 1.2 }), 0.3);
+  const wood = scaled(pbrMaterial(sets.wood, { color: '#a98a68' }), 0.8);
+  const iron = new THREE.MeshStandardMaterial({ color: '#3a3f4a', metalness: 0.75, roughness: 0.45 });
+  const brass = new THREE.MeshStandardMaterial({ color: '#c9a25a', metalness: 0.8, roughness: 0.35 });
+  const box = (w, h, d) => worldBoxUVs(new THREE.BoxGeometry(w, h, d), w, h, d);
+
+  // ---------------- Muros, suelo y techo (en una sola malla cada uno) ----------------
+  const walls = dungeonWalls().map((b) => box(b.w, b.h, b.d).translate(b.x, F + b.y + b.h / 2, b.z));
+  // zócalo que asoma un poco: rompe la pared lisa y tapa la junta con el suelo
+  const skirts = dungeonWalls().filter((b) => b.y === 0).map((b) => box(b.w + 0.16, 0.45, b.d + 0.16).translate(b.x, F + 0.225, b.z));
+  add(mergeGeometries(walls), stone);
+  add(mergeGeometries(skirts), dark);
+  const floors = D.rooms.map((r) => box(r.x1 - r.x0, 0.4, r.z1 - r.z0).translate((r.x0 + r.x1) / 2, F - 0.2, (r.z0 + r.z1) / 2));
+  add(mergeGeometries(floors), floorMat);
+  const ceilings = D.rooms.map((r) => box(r.x1 - r.x0, 0.4, r.z1 - r.z0).translate((r.x0 + r.x1) / 2, F + r.h + 0.2, (r.z0 + r.z1) / 2));
+  // vigas de piedra bajo el techo
+  for (const r of D.rooms) for (let x = r.x0 + 5; x < r.x1; x += 5) ceilings.push(box(0.7, 0.5, r.z1 - r.z0).translate(x, F + r.h - 0.25, (r.z0 + r.z1) / 2));
+  add(mergeGeometries(ceilings), dark);
+  const pillars = [];
+  for (const p of D.pillars) {
+    pillars.push(new THREE.CylinderGeometry(p.r, p.r * 1.08, p.h, 18).translate(p.x, F + p.h / 2, p.z));
+    pillars.push(new THREE.CylinderGeometry(p.r * 1.35, p.r * 1.45, 0.5, 18).translate(p.x, F + 0.25, p.z));
+    pillars.push(new THREE.CylinderGeometry(p.r * 1.45, p.r * 1.15, 0.5, 18).translate(p.x, F + p.h - 0.25, p.z));
+  }
+  const pillarMat = pbrMaterial(sets.stone, { color: '#b9b3a8', repeat: [2.5, 3], normalScale: 1.4 });
+  add(mergeGeometries(pillars), pillarMat);
+
+  // ---------------- Puertas ----------------
+  const doors = D.doors.filter((d) => d.flag).map((d) => {
+    const g = new THREE.Group();
+    g.position.set(d.x, F, d.z);
+    if (d.dir === 'ew') g.rotation.y = Math.PI / 2;
+    const w = D.doorWidth;
+    const h = D.doorHeight;
+    if (d.key) {
+      // puerta de madera con herrajes y cerradura
+      add(box(w, h, 0.35), wood, 0, h / 2, 0, g);
+      for (const y of [0.6, h - 0.6]) add(new THREE.BoxGeometry(w, 0.18, 0.42), iron, 0, y, 0, g);
+      const big = d.id === 'jefe';
+      for (const z of [-0.24, 0.24]) {
+        const plate = add(new THREE.CylinderGeometry(big ? 0.42 : 0.24, big ? 0.42 : 0.24, 0.06, 6), big ? brass : iron, 0, 1.5, z, g);
+        plate.rotation.x = Math.PI / 2;
+        const hole = add(new THREE.BoxGeometry(0.06, 0.18, 0.02), new THREE.MeshBasicMaterial({ color: '#0a0a0a' }), 0, 1.48, z * 1.16, g);
+        hole.castShadow = false;
+      }
+    } else {
+      // reja de hierro
+      for (let i = -3; i <= 3; i++) add(new THREE.CylinderGeometry(0.05, 0.05, h, 8), iron, i * 0.44, h / 2, 0, g);
+      for (const y of [0.7, 1.9, 3.1]) add(new THREE.BoxGeometry(w, 0.1, 0.1), iron, 0, y, 0, g);
+    }
+    inside.add(g);
+    return { g, flag: d.flag };
+  });
+
+  // Muro agrietado
+  const w = D.crackedWall;
+  const cracked = new THREE.Group();
+  cracked.position.set(w.x, F, w.z);
+  const crackMat = new THREE.MeshBasicMaterial({ color: '#0b0a0c' });
+  add(box(w.w * 0.9, w.h, w.d), dark, 0, w.h / 2, 0, cracked);
+  let py = 0.3;
+  let pz = -0.4;
+  for (let i = 0; i < 6; i++) { // la grieta: segmentos en zigzag por los dos lados
+    const nz = pz + (i % 2 ? -0.55 : 0.7);
+    const ny = py + 0.5;
+    for (const s of [-1, 1]) {
+      const seg = add(new THREE.BoxGeometry(0.02, Math.hypot(nz - pz, ny - py), 0.09), crackMat, s * 0.455, (py + ny) / 2, (pz + nz) / 2, cracked);
+      seg.rotation.x = Math.atan2(nz - pz, ny - py);
+    }
+    py = ny;
+    pz = nz;
+  }
+  inside.add(cracked);
+  const rubble = new THREE.Group();
+  for (let i = 0; i < 14; i++) {
+    const s = 0.18 + ((i * 37) % 10) / 28;
+    const m = add(new THREE.DodecahedronGeometry(s, 0), dark, w.x + ((i * 53) % 17) / 10 - 0.8, F + s * 0.5, w.z + ((i * 29) % 30) / 10 - 1.5, rubble);
+    m.rotation.set(i, i * 2, i * 3);
+  }
+  inside.add(rubble);
+
+  // ---------------- Cofres ----------------
+  const chests = D.chests.map((c) => {
+    const g = new THREE.Group();
+    g.position.set(c.x, F, c.z);
+    g.rotation.y = c.facing;
+    add(box(0.95, 0.5, 0.65), wood, 0, 0.25, 0, g);
+    for (const x of [-0.42, 0.42]) add(new THREE.BoxGeometry(0.08, 0.53, 0.69), brass, x, 0.26, 0, g);
+    const lid = new THREE.Group();
+    lid.position.set(0, 0.5, 0.32);
+    const top = add(new THREE.CylinderGeometry(0.33, 0.33, 0.95, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2).rotateX(-Math.PI / 2), wood, 0, 0, -0.32, lid);
+    top.scale.y = 0.75;
+    add(new THREE.BoxGeometry(0.16, 0.2, 0.06), brass, 0, 0, -0.66, lid);
+    g.add(lid);
+    inside.add(g);
+    return { g, lid, c, open: 0 };
+  });
+
+  // ---------------- Bloques, placas y palanca ----------------
+  const blockMat = scaled(pbrMaterial(sets.stone, { color: '#c9b48c', normalScale: 1.6 }), 0.55);
+  const blocks = D.blocks.map((b) => {
+    const g = new THREE.Group();
+    add(box(D.blockSize, 1.7, D.blockSize), blockMat, 0, 0.85, 0, g);
+    for (const y of [0.08, 1.62]) add(new THREE.BoxGeometry(D.blockSize + 0.06, 0.12, D.blockSize + 0.06), brass, 0, y, 0, g);
+    g.position.set(b.x, F, b.z);
+    inside.add(g);
+    return g;
+  });
+  const plateMats = D.plates.map((p) => {
+    const m = new THREE.MeshStandardMaterial({ color: '#c9a25a', metalness: 0.6, roughness: 0.4, emissive: '#ffb347', emissiveIntensity: 0 });
+    add(new THREE.BoxGeometry(1.8, 0.08, 1.8), m, p.x, F + 0.04, p.z);
+    add(new THREE.TorusGeometry(0.55, 0.05, 6, 4).rotateX(Math.PI / 2), iron, p.x, F + 0.09, p.z);
+    return m;
+  });
+  const lever = new THREE.Group();
+  lever.position.set(D.lever.x, F + 1, D.lever.z);
+  add(new THREE.BoxGeometry(0.2, 0.5, 0.35), iron, 0.3, 0, 0, lever);
+  const stick = add(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 8).translate(0, 0.35, 0), wood, 0.2, 0, 0, lever);
+  stick.rotation.z = 0.7;
+  add(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshStandardMaterial({ color: '#b13e53', roughness: 0.4 }), 0, 0.7, 0, stick);
+  inside.add(lever);
+  let leverT = 0;
+
+  // ---------------- Ojo de cristal ----------------
+  const eyeMat = new THREE.MeshStandardMaterial({ color: '#7fd8e8', emissive: '#2fb6d8', emissiveIntensity: 2.2, roughness: 0.1 });
+  const eyeball = add(new THREE.IcosahedronGeometry(0.42, 1), eyeMat, D.eye.x, F + D.eye.y, D.eye.z);
+  const ring = add(new THREE.TorusGeometry(0.6, 0.12, 8, 24), brass, D.eye.x - 0.3, F + D.eye.y, D.eye.z);
+  ring.rotation.y = Math.PI / 2;
+
+  // ---------------- Fuego ----------------
+  const flameMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `varying vec2 vUv; varying float vSeed;
+      void main() { vUv = uv; vSeed = modelMatrix[3].x * 3.1 + modelMatrix[3].z;
+        // cartel que siempre mira a la cámara girando solo sobre su eje vertical
+        vec3 c = modelMatrix[3].xyz;
+        vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - c));
+        float sx = length(modelMatrix[0].xyz); float sy = length(modelMatrix[1].xyz);
+        vec3 p = c + right * position.x * sx + vec3(0.0, position.y * sy, 0.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
+    fragmentShader: `varying vec2 vUv; varying float vSeed; uniform float uTime;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+      void main() {
+        float y = vUv.y;
+        float wob = (n(vec2(vUv.x * 3.0 + vSeed, y * 3.0 - uTime * 2.6)) - 0.5) * 0.5 * y;
+        float d = abs(vUv.x - 0.5 + wob) * 2.0;
+        float shape = smoothstep(0.75 * (1.0 - y) + 0.02, 0.0, d) * smoothstep(0.0, 0.08, y);
+        shape *= 0.75 + 0.5 * n(vec2(vUv.x * 5.0, y * 5.0 - uTime * 4.0));
+        vec3 col = mix(vec3(1.0, 0.25, 0.04), vec3(1.0, 0.85, 0.4), shape);
+        gl_FragColor = vec4(col * shape * 2.6, shape);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const flameGeo = new THREE.PlaneGeometry(1, 1.5).translate(0, 0.62, 0);
+  const flames = [];
+  const flame = (x, y, z, size, group = inside) => {
+    const m = new THREE.Mesh(flameGeo, flameMat);
+    m.position.set(x, y, z);
+    m.scale.setScalar(size);
+    m.userData.noAO = true;
+    group.add(m);
+    const f = { m, x, y: y + size * 0.6, z, size };
+    flames.push(f);
+    return f;
+  };
+  const bowl = (x, z, r, h) => {
+    add(new THREE.CylinderGeometry(r, r * 0.45, h * 0.4, 14), iron, x, F + h * 0.8, z);
+    add(new THREE.CylinderGeometry(r * 0.28, r * 0.6, h * 0.6, 10), iron, x, F + h * 0.3, z);
+  };
+  bowl(D.brazier.x, D.brazier.z, 0.7, 1.1);
+  flame(D.brazier.x, F + 0.95, D.brazier.z, 1.5);
+  const torches = D.torches.map((t) => {
+    bowl(t.x, t.z, 0.35, 1.5);
+    return flame(t.x, F + 1.42, t.z, 0.75);
+  });
+  // antorchas de pared, solo decoración: dos por sala
+  for (const r of D.rooms) {
+    const zs = [r.z0 + (r.z1 - r.z0) * 0.25, r.z0 + (r.z1 - r.z0) * 0.75];
+    for (const [x, dir] of [[r.x0 + 0.62, 1], [r.x1 - 0.62, -1]]) {
+      const z = dir > 0 ? zs[0] : zs[1];
+      const arm = add(new THREE.CylinderGeometry(0.05, 0.035, 0.6, 8), wood, x + dir * 0.12, F + 2.2, z);
+      arm.rotation.z = -dir * 0.45;
+      flame(x + dir * 0.26, F + 2.42, z, 0.55);
+    }
+  }
+
+  // ---------------- Salida: escalera con luz del día ----------------
+  const steps = [];
+  for (let i = 0; i < 7; i++) steps.push(box(3, 0.3 * (i + 1), 0.42).translate(D.exit.x, F + 0.15 * (i + 1), D.exit.z + 1.6 - 0.42 * (6 - i) + 0.1));
+  add(mergeGeometries(steps), dark);
+  const daylight = add(new THREE.PlaneGeometry(2.6, 2.8), new THREE.MeshBasicMaterial({ color: '#dcebff' }), D.exit.x, F + 3.2, D.exit.z + 1.48);
+  daylight.rotation.y = Math.PI;
+  daylight.castShadow = false;
+  // portal de salida tras vencer al jefe
+  const portal = add(new THREE.TorusGeometry(1.3, 0.07, 8, 48).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffe3a0', emissive: '#ffbe55', emissiveIntensity: 4 }), D.boss.x, F + 0.08, D.boss.z);
+
+  const lights = Array.from({ length: LIGHTS }, () => {
+    const l = new THREE.PointLight('#ff9a4a', 0, 22, 1.5);
+    inside.add(l);
+    return l;
+  });
+
+  // ---------------- Entrada en las ruinas (en la isla) ----------------
+  const E = D.entrance;
+  const gy = terrainHeight(E.x, E.z);
+  const entrance = new THREE.Group();
+  entrance.position.set(E.x, gy, E.z);
+  const slab = (ww, h, d, x, y, z) => add(box(ww, h, d), stone, x, y, z, entrance);
+  slab(0.4, 0.45, 2.6, -1.3, 0.15, 0);
+  slab(0.4, 0.45, 2.6, 1.3, 0.15, 0);
+  slab(3, 0.45, 0.4, 0, 0.15, -1.3);
+  const hole = add(new THREE.PlaneGeometry(2.3, 2.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#07060a' }), 0, 0.06, 0, entrance);
+  hole.castShadow = false;
+  for (let i = 0; i < 5; i++) { // peldaños que se pierden en la oscuridad
+    const c = new THREE.Color('#8d8a86').multiplyScalar((1 - i / 5) ** 2);
+    const st = add(new THREE.PlaneGeometry(2.2, 0.38).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: c, roughness: 1 }), 0, 0.075, 1 - i * 0.44, entrance);
+    st.castShadow = false;
+  }
+  outside.add(entrance);
+  const glow = flame(0, 0.5, -1.3, 0.5, entrance);
+  glow.outside = true;
+
+  // ---------------- Cada fotograma ----------------
+  const near = [];
+  return {
+    inside, entrance,
+    pull() { leverT = 0.6; },
+    // s: la partida (LocalSession o NetSession); p: posición del jugador
+    update(dt, time, s, p) {
+      flameMat.uniforms.uTime.value = time;
+      if (!inDungeon(p.x)) return;
+      for (const d of doors) {
+        // las puertas suben despacio al abrirse
+        const target = s.flags.has(d.flag) ? D.doorHeight + 0.1 : 0;
+        d.g.position.y += (F + target - d.g.position.y) * (1 - Math.exp(-dt * 2.5));
+        d.g.visible = d.g.position.y < F + D.doorHeight - 0.05;
+      }
+      const broken = s.flags.has(D.crackedWall.flag);
+      cracked.visible = !broken;
+      rubble.visible = broken;
+      for (const c of chests) {
+        c.g.visible = !c.c.need || s.flags.has(c.c.need);
+        const target = s.flags.has(`cofre:${c.c.id}`) ? 1.9 : 0;
+        c.open += (target - c.open) * (1 - Math.exp(-dt * 6));
+        c.lid.rotation.x = c.open;
+      }
+      s.dungeon.blocks.forEach((b, i) => {
+        const g = blocks[i];
+        const k = 1 - Math.exp(-dt * 20);
+        g.position.x += (b.x - g.position.x) * k;
+        g.position.z += (b.z - g.position.z) * k;
+      });
+      D.plates.forEach((pl, i) => { plateMats[i].emissiveIntensity = s.flags.has(D.platesFlag) || s.dungeon.platePressed(pl) ? 1.6 : 0; });
+      if (leverT > 0) leverT -= dt;
+      stick.rotation.z += ((leverT > 0 ? -0.7 : 0.7) - stick.rotation.z) * (1 - Math.exp(-dt * 12));
+      const eyeOn = s.flags.has(D.eye.flag);
+      eyeMat.emissiveIntensity = eyeOn ? 0.1 : 2 + Math.sin(time * 3) * 0.7;
+      eyeball.rotation.y = time * 0.7;
+      torches.forEach((t, i) => { t.m.visible = s.dungeon.lit[i]; });
+      portal.visible = s.flags.has('luz');
+
+      // las luces de verdad son pocas: se ponen en las llamas más cercanas (de esta sala primero)
+      const room = roomAt(p.x, p.z);
+      near.length = 0;
+      for (const f of flames) {
+        if (f.outside || !f.m.visible) continue;
+        const same = room && f.x > room.x0 && f.x < room.x1 && f.z > room.z0 && f.z < room.z1;
+        near.push([Math.hypot(f.x - p.x, f.z - p.z) + (same ? 0 : 14), f]);
+      }
+      near.sort((a, b) => a[0] - b[0]);
+      lights.forEach((l, i) => {
+        const f = near[i]?.[1];
+        if (!f) { l.intensity = 0; return; }
+        const moved = l.userData.f !== f;
+        l.userData.f = f;
+        l.position.set(f.x, f.y + 0.3, f.z);
+        const flick = 1 + Math.sin(time * 11 + f.x) * 0.07 + Math.sin(time * 23 + f.z) * 0.05;
+        const target = (f.size > 1 ? 60 : 34) * flick;
+        l.intensity = moved ? target * 0.2 : l.intensity + (target - l.intensity) * (1 - Math.exp(-dt * 5));
+      });
+    },
+  };
+}

@@ -1,6 +1,7 @@
 // Construye la isla en 3D: cielo con día y noche, bruma atmosférica, terreno con texturas
 // fotográficas, agua con reflejos, hierba densa, árboles, rocas, ruinas, faro, aldea e islas
 // lejanas. Devuelve la física (con todos los sólidos) y lo que hay que actualizar cada fotograma.
+// La cripta es otro decorado (views/dungeon-view.js): al entrar se esconde la isla, y al revés.
 
 import * as THREE from 'three';
 import { WORLD } from './sim/world-data.js';
@@ -18,26 +19,34 @@ import { createGrass } from './grass.js';
 import { addTrees, addRocks, windTime, foliageLight, cameraGap } from './vegetation.js';
 import { addHorizon } from './horizon.js';
 import { addVillage } from './village.js';
+import { createDungeonView } from './views/dungeon-view.js';
 
 export function buildWorld(scene, renderer, assets) {
   const { sets } = assets;
+  const outside = new THREE.Group(); // la isla entera
+  scene.add(outside);
   const grid = buildTerrainGrid();
   const sky = createSky(scene, renderer);
   const atmosphere = createAtmosphere(grid);
-  addTerrain(scene, sets, grid.groundTex);
-  const water = createWater(scene, grid);
-  const grass = createGrass(scene, grid);
+  addTerrain(outside, sets, grid.groundTex);
+  const water = createWater(outside, grid);
+  const grass = createGrass(outside, grid);
 
   const trees = generateTrees();
   const rocks = generateRocks();
-  addTrees(scene, sets, trees);
-  addRocks(scene, sets, rocks);
-  addHorizon(scene);
-  const village = addVillage(scene, sets);
-  addRuinsAndLighthouse(scene, sets);
+  addTrees(outside, sets, trees);
+  addRocks(outside, sets, rocks);
+  addHorizon(outside);
+  const village = addVillage(outside, sets);
+  const lighthouse = addRuinsAndLighthouse(outside, sets);
+  const dungeon = createDungeonView(scene, sets, outside);
 
   const phys = new Physics(buildSolids(trees, rocks));
   const ahead = new THREE.Vector3();
+  const CAVE_FOG = new THREE.Color('#0b0a12');
+  const CAVE_LIGHT = new THREE.Color('#7f86b0');
+  const openAir = atmosphere.uniforms.uFogParams.value.clone();
+  let inside = false;
 
   return {
     phys,
@@ -45,6 +54,19 @@ export function buildWorld(scene, renderer, assets) {
     sun: sky.sun,
     grass,
     atmosphere,
+    dungeon,
+    setHours(h) { sky.state.hours = h; },
+    setLighthouse: lighthouse.setLit,
+    setInside(on) {
+      inside = on;
+      outside.visible = !on;
+      sky.dome.visible = !on;
+      sky.sun.visible = !on;
+      dungeon.inside.visible = on;
+      // el aire de la cripta es denso y oscuro; el de fuera, el de siempre
+      if (on) atmosphere.uniforms.uFogParams.value.set(0.014, 0.0001, 0, 6500);
+      else atmosphere.uniforms.uFogParams.value.copy(openAir);
+    },
     // La luz del sol (o de la luna) y su zona de sombras siguen a Tavi
     follow(target, camera) {
       camera.getWorldDirection(ahead);
@@ -54,6 +76,16 @@ export function buildWorld(scene, renderer, assets) {
     update(time, dt, player, camera) {
       sky.update(dt);
       atmosphere.update(sky.state);
+      if (inside) {
+        sky.hemi.intensity = 0.9;
+        sky.hemi.color.copy(CAVE_LIGHT);
+        scene.environmentIntensity = 0.1;
+        atmosphere.uniforms.uFogHorizon.value.copy(CAVE_FOG);
+        atmosphere.uniforms.uFogSunColor.value.copy(CAVE_FOG);
+        cameraGap.value = 100;
+        return;
+      }
+      lighthouse.update(time);
       water.update(time);
       windTime.value = time;
       cameraGap.value = Math.hypot(camera.position.x - player.x, camera.position.y - player.y - 1.2, camera.position.z - player.z);
@@ -158,11 +190,43 @@ function addRuinsAndLighthouse(scene, sets) {
   const roof = new THREE.Mesh(new THREE.ConeGeometry(L.r * 0.72, 1.5, 24), iron);
   roof.position.y = top + 2.7;
   tower.add(gallery, rail, lantern, roof);
+
+  // La luz del faro (solo cuando se le devuelve el corazón): bombilla y dos haces que giran
+  const lamp = new THREE.Group();
+  lamp.position.y = top + 1.05;
+  lamp.visible = false;
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 10, 5) }));
+  lamp.add(bulb);
+  const beamMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: `varying float vAlong; varying vec3 vN; varying vec3 vV;
+      void main() { vAlong = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying float vAlong; varying vec3 vN; varying vec3 vV;
+      void main() {
+        float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.6); // se deshace por los bordes
+        gl_FragColor = vec4(vec3(1.0, 0.82, 0.5) * 0.9, edge * vAlong * vAlong * 0.55);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  for (const s of [-1, 1]) {
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 9, 150, 32, 1, true), beamMat);
+    beam.rotation.z = (s * Math.PI) / 2;
+    beam.position.x = s * 75;
+    beam.castShadow = false;
+    beam.userData.noAO = true;
+    lamp.add(beam);
+  }
+  tower.add(lamp);
   tower.traverse((o) => {
-    if (o.isMesh) {
+    if (o.isMesh && o.parent !== lamp) {
       o.castShadow = true;
       o.receiveShadow = true;
     }
   });
   scene.add(tower);
+  return {
+    setLit(on) { lamp.visible = on; },
+    update(time) { lamp.rotation.y = time * 0.45; },
+  };
 }

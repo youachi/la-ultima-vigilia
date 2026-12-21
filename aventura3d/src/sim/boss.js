@@ -5,7 +5,8 @@
 //   Fase 1 (espada): te persigue y golpea el suelo. La onda se salta o se esquiva; tras el golpe
 //                    se queda mareado unos segundos.
 //   Fase 2 (arco):   flota fuera de tu alcance y escupe bolas de niebla. Un flechazo lo derriba.
-//   Fase 3 (bombas): caparazón cerrado y embestidas. Una bomba cercana lo marea.
+//   Fase 3 (bombas): caparazón cerrado y embestidas. Una bomba lo marea, y si la pisa estalla
+//                    al momento: basta con dejársela en su camino.
 
 import { Enemy, registerEnemy } from './enemies.js';
 import { DUNGEON } from './dungeon-data.js';

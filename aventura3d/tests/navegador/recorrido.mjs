@@ -39,9 +39,9 @@ results.gpu = await page.evaluate(() => {
 async function go(x, z, yawDeg, pitch, hour) {
   await page.evaluate(([px, pz, yaw, pt, h]) => {
     const g = window.__game;
-    window.__world.sky.setHours(h);
-    if (g.state === 'gameover' || g.state === 'dying') g.setState('play');
-    g.player.hurt = () => false; // que ningún enemigo estropee la foto
+    g.session.sim.hours = h;
+    if (g.state !== 'play') g.setState('play');
+    g.session.sim.hurtPlayer = () => false; // que ningún enemigo estropee la foto
     g.player.respawn(px, pz);
     g.input.yaw = (yaw * Math.PI) / 180;
     g.input.pitch = pt;
@@ -73,7 +73,7 @@ for (const [name, ...args] of PLACES) {
 await go(30, 12, 0, -0.25, 11);
 await page.evaluate(() => {
   const g = window.__game;
-  g.enemies.slice(0, 8).forEach((e, i) => { e.pos.x = 30 + Math.cos(i) * 4; e.pos.z = 12 + Math.sin(i) * 4; e.home = { x: 30, z: 12 }; });
+  g.enemies.slice(0, 8).forEach((e, i) => { e.pos.x = 30 + Math.cos(i) * 4; e.pos.z = 12 + Math.sin(i) * 4; e.home = { x: 30, z: 12 }; e.pos.y = g.player.pos.y; });
 });
 const fight = measure(page, 5);
 for (let i = 0; i < 6; i++) { await page.keyboard.press('j'); await page.waitForTimeout(650); }

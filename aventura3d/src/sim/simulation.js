@@ -392,6 +392,9 @@ export class Simulation {
       s.life -= dt;
       if (s.kind === 'bomb') {
         this.rollBomb(s, dt);
+        // el Tragaluz acorazado revienta la bomba que pisa: déjasela en su camino
+        const boss = this.enemies.find((e) => e.type === 'boss' && e.phase === 3 && (e.mode === 'chase' || e.mode === 'aim' || e.mode === 'charge'));
+        if (boss && Math.hypot(boss.pos.x - s.pos.x, boss.pos.z - s.pos.z) < boss.radius + 0.4) s.life = 0;
         if (s.life <= 0) this.explode(s);
         continue;
       }

@@ -3,105 +3,49 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Una aventura en una isla con los faros apagados, para una a cuatro personas." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a1c2c'/%3E%3Cpath d='M12 27l2-15h4l2 15z' fill='%23f4f4f4'/%3E%3Ccircle cx='16' cy='8' r='4' fill='%23ffcd75'/%3E%3C/svg%3E" />
     <title>Tavi y los Faros de Nimbra</title>
-    <style>
-      * { box-sizing: border-box; }
-      html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1c2c; font-family: Georgia, 'Times New Roman', serif; }
-      #game canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-      [hidden] { display: none !important; }
-
-      /* ---------- HUD ---------- */
-      #hud { position: fixed; inset: 0; pointer-events: none; color: #f4f4f4; text-shadow: 0 2px 4px rgba(0,0,0,.6); }
-      #hearts { position: absolute; top: 18px; left: 22px; display: flex; gap: 4px; }
-      .heart { width: 30px; height: 27px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
-      .heart .bg { fill: rgba(26, 28, 44, .55); stroke: #f4f4f4; stroke-width: 1; }
-      .heart .fg { fill: #e0435a; }
-      .heart.empty .fg { display: none; }
-      .heart.half .fg { clip-path: inset(0 50% 0 0); }
-      #hearts.low .heart:not(.empty) { animation: beat .9s infinite; }
-      @keyframes beat { 0%,100% { transform: scale(1); } 15% { transform: scale(1.15); } }
-
-      #coins { position: absolute; top: 20px; right: 26px; font-size: 24px; display: flex; align-items: center; gap: 8px; }
-      .coin-icon { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3c4, #ffcd75 45%, #c98a2b); box-shadow: 0 0 0 2px #5c3a21; }
-
-      #stamina { position: absolute; left: calc(50% + 70px); top: calc(50% - 90px); width: 46px; height: 46px; transition: opacity .3s; opacity: 0; }
-      #stamina .bg { fill: none; stroke: rgba(26, 28, 44, .5); stroke-width: 5; }
-      #stamina-arc { fill: none; stroke: #ffcd75; stroke-width: 5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 20px 20px; }
-      #stamina.tired #stamina-arc { stroke: #e0435a; }
-
-      #banner { position: absolute; top: 18%; left: 0; right: 0; text-align: center; font-size: 34px; letter-spacing: 3px; opacity: 0; }
-      #banner.show { animation: banner 3.2s ease forwards; }
-      @keyframes banner { 0% { opacity: 0; transform: translateY(8px); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-      #banner::before, #banner::after { content: '—'; margin: 0 14px; color: #ffcd75; }
-
-      #help { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); font-family: system-ui, sans-serif; font-size: 13px;
-        background: rgba(26, 28, 44, .55); padding: 6px 12px; border-radius: 8px; white-space: nowrap; }
-
-      /* aviso "[E] Hablar con..." */
-      #prompt { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); font-family: system-ui, sans-serif; font-size: 17px;
-        background: rgba(26, 28, 44, .7); padding: 8px 16px; border-radius: 22px; border: 1px solid rgba(255, 205, 117, .5); }
-      #prompt kbd { background: #ffcd75; color: #1a1c2c; font-weight: bold; margin-right: 6px; }
-
-      /* cuadro de diálogo */
-      #dialog { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); width: min(760px, 92vw); min-height: 130px;
-        background: rgba(20, 22, 36, .88); border: 2px solid rgba(255, 205, 117, .55); border-radius: 14px; padding: 26px 28px 18px;
-        color: #f4f4f4; font-size: 21px; line-height: 1.5; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
-      #dialog-name { position: absolute; top: -17px; left: 22px; background: #ffcd75; color: #1a1c2c; font-weight: bold;
-        padding: 4px 14px; border-radius: 8px; font-size: 17px; }
-      #dialog-next { position: absolute; right: 18px; bottom: 10px; color: #ffcd75; font-size: 16px; animation: nudge .8s infinite; }
-      @keyframes nudge { 50% { transform: translateY(4px); } }
-
-      /* aviso "Partida guardada" */
-      #toast { position: fixed; right: 24px; bottom: 60px; font-family: system-ui, sans-serif; font-size: 14px; color: #f4f4f4;
-        background: rgba(26, 28, 44, .7); padding: 6px 12px; border-radius: 8px; opacity: 0; transition: opacity .3s; pointer-events: none; }
-      #toast.show { opacity: 1; }
-      #toast::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%;
-        border: 2px solid #ffcd75; border-top-color: transparent; animation: spin .8s linear infinite; vertical-align: -1px; }
-      @keyframes spin { to { transform: rotate(360deg); } }
-      #save-info { font-size: 15px !important; color: #94b0c2 !important; }
-
-      #damage-flash { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle, transparent 55%, rgba(177, 20, 40, .55)); opacity: 0; }
-      #damage-flash.on { animation: dmg .5s ease-out; }
-      @keyframes dmg { 0% { opacity: 1; } 100% { opacity: 0; } }
-
-      /* ---------- Pantallas ---------- */
-      .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #f4f4f4; gap: 10px; text-shadow: 0 3px 8px rgba(0,0,0,.6); }
-      #title { background: linear-gradient(180deg, rgba(26,28,44,.15), rgba(26,28,44,.65)); }
-      #title h1 { font-size: 84px; margin: 0; letter-spacing: 10px; color: #ffcd75; }
-      #title h2 { font-size: 26px; margin: 0 0 18px; font-weight: normal; letter-spacing: 2px; color: #a6e3ff; }
-      #title p { margin: 0; font-size: 18px; max-width: 520px; color: #dfe7ee; }
-      .blink { margin-top: 24px !important; font-size: 22px !important; animation: blink 1.2s infinite; }
-      @keyframes blink { 50% { opacity: .25; } }
-      .controls { margin-top: 18px; font-family: system-ui, sans-serif; font-size: 14px; line-height: 1.8; background: rgba(26,28,44,.6); padding: 10px 18px; border-radius: 10px; }
-      kbd { background: #333c57; border-radius: 4px; padding: 1px 6px; font-family: system-ui, sans-serif; }
-      #gameover { background: rgba(26, 10, 20, .7); }
-      #gameover h1 { font-size: 54px; margin: 0; color: #e0435a; }
-      #loading { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center;
-        color: #94b0c2; font-size: 22px; background: #1a1c2c; z-index: 20; }
-      #loading-track { width: 320px; height: 8px; background: #333c57; border-radius: 4px; overflow: hidden; }
-      #loading-bar { width: 0; height: 100%; background: #ffcd75; transition: width .2s; }
-    </style>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <div id="game"></div>
+    <div id="fade"></div>
 
+    <!-- Lo que se ve mientras juegas (ver src/ui.js) -->
     <div id="hud" hidden>
       <div id="hearts"></div>
-      <div id="coins"><span class="coin-icon"></span><span id="coin-count">0</span></div>
+      <div id="team" hidden></div>
+      <div id="top-right">
+        <div id="coins"><span class="coin-icon"></span><span id="coin-count">0</span></div>
+        <div id="quest"><b>Objetivo</b><span id="quest-text"></span></div>
+        <div id="ping" hidden></div>
+      </div>
       <svg id="stamina" viewBox="0 0 40 40">
         <circle class="bg" cx="20" cy="20" r="16" />
         <circle id="stamina-arc" cx="20" cy="20" r="16" />
       </svg>
+      <div id="crosshair" hidden></div>
+      <div id="marker" hidden><i></i><span id="marker-text"></span></div>
+      <div id="boss" hidden><b>El Tragaluz</b><div class="track"><div id="boss-fill"></div></div></div>
       <div id="banner"></div>
-      <div id="prompt" hidden><kbd>E</kbd><span id="prompt-text"></span></div>
+      <div id="prompt" hidden><kbd id="prompt-key">E</kbd><span id="prompt-text"></span><div id="prompt-bar"></div></div>
+      <div id="fallen" hidden><span id="fallen-text"></span><div class="track"><div id="fallen-bar"></div></div></div>
+      <div id="item" hidden>
+        <span id="item-icon"></span>
+        <div><b id="item-name"></b> <span id="item-count"></span><br /><small id="item-keys"></small></div>
+      </div>
       <div id="help">
-        <kbd>WASD</kbd> moverse · <kbd>Shift</kbd> correr · <kbd>Espacio</kbd> saltar ·
-        <kbd>Clic</kbd>/<kbd>J</kbd> espada · <kbd>E</kbd> hablar · ratón/arrastrar: cámara · rueda: zoom · <kbd>G</kbd> calidad
+        <kbd>WASD</kbd> moverse · <kbd>Mayús</kbd> correr · <kbd>Espacio</kbd> saltar · <kbd>Clic</kbd> espada ·
+        <kbd>C</kbd> voltereta · <kbd>R</kbd> fijar enemigo · <kbd>M</kbd> mapa · <kbd>Esc</kbd> pausa
       </div>
     </div>
+
     <div id="damage-flash"></div>
-    <div id="toast"></div>
+    <div id="card"><b id="card-title"></b><p id="card-text"></p></div>
+    <div id="toast" role="status"></div>
+    <div id="saved">Partida guardada</div>
+    <div id="net-status" role="status" hidden></div>
 
     <div id="dialog" hidden>
       <div id="dialog-name"></div>
@@ -109,33 +53,129 @@
       <div id="dialog-next">▼ E</div>
     </div>
 
-    <div id="title" class="overlay">
+    <!-- Menús (ver src/menus.js) -->
+    <div id="title-screen" class="overlay title">
       <h1>TAVI</h1>
       <h2>y los Faros de Nimbra</h2>
-      <p>La niebla se ha tragado los faros de la isla de Nimbra.</p>
-      <p>Una aprendiz de cartógrafa sale a averiguar por qué.</p>
-      <p id="title-new" class="blink">Pulsa ENTER para empezar</p>
-      <div id="title-continue" hidden>
-        <p class="blink">ENTER: continuar la partida</p>
-        <p id="save-info"></p>
-        <p>N: empezar una partida nueva</p>
+      <p>La niebla se ha tragado los faros de la isla.<br />Una aprendiz de cartógrafa sale a averiguar por qué.</p>
+      <div id="title-buttons" class="buttons">
+        <button id="btn-continue" hidden>Continuar<small id="save-info"></small></button>
+        <button id="btn-new">Empezar la aventura</button>
+        <button id="btn-online">Jugar con amigos</button>
+        <button id="btn-options">Opciones</button>
       </div>
-      <div class="controls">
-        <kbd>WASD</kbd> moverse &nbsp; <kbd>Shift</kbd> correr &nbsp; <kbd>Espacio</kbd> saltar &nbsp; <kbd>E</kbd> hablar<br />
-        <kbd>Clic izquierdo</kbd> o <kbd>J</kbd> espada &nbsp; Ratón (clic para capturarlo) o arrastrar: cámara &nbsp; Rueda: zoom<br />
-        La partida se guarda sola en este navegador
+      <div id="title-confirm" class="buttons" hidden>
+        <p>Si empiezas de nuevo se borra tu partida guardada.</p>
+        <button id="btn-new-yes">Empezar de nuevo</button>
+        <button id="btn-new-no">Mejor no</button>
       </div>
     </div>
 
-    <div id="gameover" class="overlay" hidden>
-      <h1>Tavi ha caído...</h1>
-      <p>Monedas: <span id="go-coins">0</span></p>
-      <p class="blink">Pulsa ENTER para volver a intentarlo</p>
+    <div id="online-screen" class="overlay menu" hidden>
+      <div class="panel">
+        <h3>Jugar con amigos</h3>
+        <p id="online-invite" hidden>Te han invitado a una partida. Elige tu nombre y tu ropa, y pulsa «Entrar».</p>
+        <label>Tu nombre <input id="online-name" maxlength="16" placeholder="Viajera" autocomplete="off" /></label>
+        <div class="label">Tu ropa</div>
+        <div id="online-looks" class="looks"></div>
+        <div class="row">
+          <input id="online-code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" aria-label="Código de la partida" />
+          <button id="btn-join">Entrar</button>
+        </div>
+        <hr />
+        <button id="btn-create">Crear una partida nueva</button>
+        <button id="btn-create-saved" hidden></button>
+        <p id="online-error" class="error" role="alert"></p>
+        <button id="btn-online-back" class="quiet">Volver</button>
+      </div>
+    </div>
+
+    <div id="lobby-screen" class="overlay menu" hidden>
+      <div class="panel">
+        <h3>Sala de espera</h3>
+        <div id="lobby-code"></div>
+        <button id="btn-copy">Copiar el enlace para invitar</button>
+        <input id="lobby-link" readonly hidden />
+        <div id="lobby-members"></div>
+        <div class="label">Tu ropa</div>
+        <div id="lobby-looks" class="looks"></div>
+        <button id="btn-start" class="main">Empezar la partida</button>
+        <p id="lobby-wait" hidden></p>
+        <button id="btn-lobby-leave" class="quiet">Salir de la sala</button>
+      </div>
+    </div>
+
+    <div id="pause-screen" class="overlay menu" hidden>
+      <div class="panel">
+        <h3>Pausa</h3>
+        <p id="pause-note"></p>
+        <button id="btn-resume" class="main">Seguir jugando</button>
+        <button id="btn-pause-map">Mapa y misiones</button>
+        <button id="btn-pause-options">Opciones</button>
+        <button id="btn-pause-copy" hidden>Copiar el enlace para invitar</button>
+        <button id="btn-leave" class="quiet">Guardar y salir al título</button>
+      </div>
+    </div>
+
+    <div id="options-screen" class="overlay menu" hidden>
+      <div class="panel wide">
+        <h3>Opciones</h3>
+        <div class="columns">
+          <div>
+            <label>Volumen general <span id="opt-volume-value"></span><input id="opt-volume" type="range" min="0" max="1" step="0.05" /></label>
+            <label>Música <span id="opt-music-value"></span><input id="opt-music" type="range" min="0" max="1" step="0.05" /></label>
+            <label>Efectos <span id="opt-effects-value"></span><input id="opt-effects" type="range" min="0" max="1" step="0.05" /></label>
+            <label>Sensibilidad de la cámara <span id="opt-sensitivity-value"></span><input id="opt-sensitivity" type="range" min="0.2" max="3" step="0.1" /></label>
+            <label>Calidad gráfica
+              <select id="opt-quality"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select>
+            </label>
+            <label class="check"><input id="opt-invert" type="checkbox" /> Cámara vertical invertida</label>
+            <label class="check"><input id="opt-shake" type="checkbox" /> La cámara tiembla con los golpes</label>
+            <label class="check"><input id="opt-marker" type="checkbox" /> Señalar el objetivo en pantalla</label>
+          </div>
+          <div>
+            <div class="label">Teclas</div>
+            <div id="opt-keys"></div>
+            <button id="btn-keys-reset" class="quiet">Volver a las de fábrica</button>
+            <p class="note">Con mando: A saltar · B voltereta · X espada · Y hablar · LB cambiar objeto · RB usar · LT fijar · RT correr</p>
+          </div>
+        </div>
+        <button id="btn-options-back" class="main">Listo</button>
+      </div>
+    </div>
+
+    <div id="map-screen" class="overlay menu" hidden>
+      <div class="panel map">
+        <canvas id="map-canvas" width="900" height="900"></canvas>
+        <div class="quests">
+          <h3 id="map-place"></h3>
+          <div id="quest-list"></div>
+          <button id="btn-map-close" class="main">Cerrar el mapa</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="gameover-screen" class="overlay gameover" hidden>
+      <h1>Tavi ha caído…</h1>
+      <p>Conservas todo lo que has conseguido. Monedas: <span id="go-coins">0</span></p>
+      <div class="buttons"><button id="btn-retry">Volver a intentarlo</button></div>
+    </div>
+
+    <div id="ending-screen" class="overlay ending" hidden>
+      <div class="lines">
+        <p>El corazón de luz encaja en su sitio con un suspiro.</p>
+        <p>Primero es un parpadeo. Luego, un camino dorado sobre el mar.</p>
+        <p>Muy lejos, entre la niebla, contesta la sirena de un barco.</p>
+        <h1>Nimbra vuelve a tener faro</h1>
+        <p class="names">Gracias, <span id="ending-names">Tavi</span></p>
+      </div>
+      <div class="buttons"><button id="btn-ending">Seguir explorando</button></div>
     </div>
 
     <div id="loading">
       <div>Cargando la isla de Nimbra…</div>
       <div id="loading-track"><div id="loading-bar"></div></div>
+      <div id="loading-error" role="alert"></div>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

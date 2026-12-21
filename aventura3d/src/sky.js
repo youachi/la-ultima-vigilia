@@ -4,12 +4,11 @@
 //   - La luz del sol cambia de color (dorada al amanecer y al atardecer) y de intensidad.
 //   - La luz ambiental y los reflejos se recalculan a partir del propio cielo cada pocos segundos.
 //   - El color de la bruma sigue al del horizonte.
-// Un día completo dura DAY_SECONDS segundos reales (la tecla T acelera el tiempo).
+// La hora la manda la partida (DAY_SECONDS en sim/config.js): aquí solo se dibuja.
 
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 
-export const DAY_SECONDS = 24 * 60; // 24 minutos reales por día
 const ENV_EVERY = 2.5;              // segundos entre recálculos de la luz ambiental
 
 const smooth = (a, b, x) => {
@@ -18,6 +17,9 @@ const smooth = (a, b, x) => {
 };
 
 export function createSky(scene, renderer) {
+  const dome = new THREE.Group(); // todo lo del cielo, para esconderlo bajo tierra
+  scene.add(dome);
+
   // ---- cielo con nubes ----
   const sky = new Sky();
   sky.scale.setScalar(20000);
@@ -31,7 +33,7 @@ export function createSky(scene, renderer) {
   u.cloudScale.value = 0.00022;
   u.cloudSpeed.value = 0.00025;
   u.cloudElevation.value = 0.55;
-  scene.add(sky);
+  dome.add(sky);
 
   // Copia del cielo en una escena aparte para "fotografiarla" como luz ambiental
   const envScene = new THREE.Scene();
@@ -57,7 +59,7 @@ export function createSky(scene, renderer) {
   const nightDome = new THREE.Mesh(nightGeo, nightMat);
   nightDome.frustumCulled = false;
   nightDome.renderOrder = -1;
-  scene.add(nightDome);
+  dome.add(nightDome);
   envScene.add(new THREE.Mesh(nightGeo, nightMat));
 
   // ---- estrellas ----
@@ -72,14 +74,14 @@ export function createSky(scene, renderer) {
   const starMat = new THREE.PointsMaterial({ color: '#dfe8ff', size: 1.6, sizeAttenuation: false, transparent: true, depthWrite: false, fog: false });
   const stars = new THREE.Points(starGeo, starMat);
   stars.frustumCulled = false;
-  scene.add(stars);
+  dome.add(stars);
 
   // ---- luna ----
   const moon = new THREE.Mesh(
     new THREE.SphereGeometry(110, 24, 16),
     new THREE.MeshBasicMaterial({ color: '#e9eef7', fog: false, transparent: true }),
   );
-  scene.add(moon);
+  dome.add(moon);
 
   // ---- luces ----
   const sun = new THREE.DirectionalLight(0xffffff, 3);
@@ -93,7 +95,7 @@ export function createSky(scene, renderer) {
 
   const state = {
     hours: 9.5,          // hora del día (0-24)
-    speed: 1,            // multiplicador del paso del tiempo (tecla T)
+    speed: 1,            // a qué velocidad pasa el tiempo (para las nubes)
     sunDir: new THREE.Vector3(),   // dirección hacia el sol
     lightDir: new THREE.Vector3(), // dirección de la luz que proyecta sombras (sol o luna)
     lightColor: new THREE.Color(),
@@ -119,7 +121,6 @@ export function createSky(scene, renderer) {
   }
 
   function update(dt) {
-    state.hours = (state.hours + (dt * state.speed * 24) / DAY_SECONDS) % 24;
     const s = computeSun(state.hours, state.sunDir);
     const elev = s.y;
     state.daylight = smooth(-0.1, 0.12, elev);
@@ -181,7 +182,7 @@ export function createSky(scene, renderer) {
   }
 
   update(0);
-  return { sky, sun, state, update, follow, setHours: (h) => (state.hours = h) };
+  return { dome, sun, hemi, state, update, follow };
 }
 
 // Tamaño del mapa de sombras y de la zona con sombras nítidas alrededor de Tavi según la calidad

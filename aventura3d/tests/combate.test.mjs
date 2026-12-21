@@ -2,15 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startedGame, DT } from './helpers/harness.mjs';
-import { createEnemy } from '../src/enemies.js';
 import { WORLD } from '../src/sim/world-data.js';
 import { PLAYER as P } from '../src/sim/config.js';
 
-const addEnemy = (g, type, x, z) => {
-  const e = createEnemy(type, g.game.scene, g.game.world.phys, x, z);
-  g.game.enemies.push(e);
-  return e;
-};
+const addEnemy = (g, type, x, z) => g.addEnemy(type, x, z);
 
 test('andar y correr van a la velocidad configurada', () => {
   const g = startedGame();
@@ -92,7 +87,7 @@ test('tocar una babosa quita medio corazón y da invulnerabilidad', () => {
   g.clearEnemies();
   g.place(24, 34);
   const e = addEnemy(g, 'slime', 24, 34.2);
-  e.update = () => null;
+  e.move = () => false; // quieta en el sitio
   const p = g.game.player;
   g.run(0.1);
   assert.equal(p.hp, P.maxHp - 1);
@@ -152,8 +147,8 @@ test('morir lleva a la pantalla de derrota y Enter empieza de nuevo', () => {
   const g = startedGame();
   g.clearEnemies();
   const p = g.game.player;
-  g.game.coins = 7;
-  p.hurt(99, p.pos.x + 1, p.pos.z);
+  g.sim.coins = 7;
+  g.sim.hurtPlayer(p, 99, p.pos.x + 1, p.pos.z);
   g.run(3);
   assert.equal(g.game.state, 'gameover');
   g.press('start');
@@ -175,7 +170,7 @@ test('diez minutos de paseo al azar sin salirse del mundo ni valores imposibles'
     if (rnd() < 0.01) g.input.pressed.add('attack');
     if (rnd() < 0.01) g.input.pressed.add('jump');
     if (g.game.state === 'gameover') g.input.pressed.add('start');
-    g.game.update(DT);
+    g.step();
     const { x, y, z } = g.game.player.pos;
     assert.ok(Number.isFinite(x + y + z) && y > -10 && y < 300 && Math.hypot(x, z) <= 701, `posición ${x},${y},${z}`);
   }
