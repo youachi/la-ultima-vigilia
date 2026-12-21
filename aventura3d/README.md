@@ -1,123 +1,139 @@
-﻿# Tavi y los Faros de Nimbra (3D)
+﻿# Tavi y los Faros de Nimbra
 
-Aventura de acción en mundo abierto 3D, inspirada en la jugabilidad de las aventuras de
-exploración modernas. Todo es original: protagonista, isla, enemigos, arte (generado por código)
-y sonidos (sintetizados con Web Audio). Hecha con **Three.js + Vite**, sin servidor.
+Aventura de acción en una isla abierta en 3D, para **1 a 4 personas**, en el navegador. La niebla
+se ha tragado los faros de Nimbra y Tavi, aprendiz de cartógrafa, sale a averiguar por qué.
 
-## Cómo jugar en local
+Historia, personajes, isla, música y sonidos son originales. Las texturas y los cuerpos animados
+son recursos libres (CC0): ver [public/res/CREDITS.md](public/res/CREDITS.md).
 
-Necesitas [Node.js](https://nodejs.org) 20 o superior.
+## Jugar en tu ordenador
+
+Necesitas [Node.js](https://nodejs.org) 20.12 o superior.
 
 ```powershell
 cd aventura3d
 npm install
-npm run dev
+npm run build
+npm start
 ```
 
-Abre http://localhost:5175 y pulsa **Enter**.
+Abre http://localhost:3000. Hace falta un navegador reciente (Chrome, Edge o Firefox) con la
+aceleración gráfica encendida.
+
+- **En solitario:** «Empezar la aventura». Se guarda sola en tu navegador.
+- **Con amigos:** «Jugar con amigos» → «Crear una partida nueva» → «Copiar el enlace para invitar».
+  Quien lo abra solo tiene que elegir nombre y ropa. También vale el código de 5 letras.
+  - Con `npm start`, el servidor solo se ve desde tu propio ordenador (puedes probarlo con dos
+    ventanas). Para jugar con alguien de fuera hay que publicarlo: mira «Publicarlo en internet».
+  - Si a alguien se le corta la conexión, vuelve solo a su sitio. Tiene 60 segundos, aunque recargue.
+  - El progreso del grupo se guarda en el navegador de cada persona. Otro día, cualquiera puede
+    abrirlo con «Seguir la partida de grupo».
 
 ## Controles
 
-| Acción | Tecla |
+| Acción | Teclado y ratón | Mando |
+|---|---|---|
+| Moverse / cámara | WASD o flechas / ratón | sticks |
+| Correr (gasta resistencia) | Mayús | RT |
+| Saltar | Espacio | A |
+| Espada (tres golpes seguidos: combo) | Clic izquierdo o J | X |
+| Voltereta (esquiva golpes) | C | B |
+| Usar objeto: mantener y soltar el arco; pulsar para una bomba | F o clic derecho | RB |
+| Cambiar de objeto | Q | LB |
+| Fijar un enemigo | R o botón central | LT |
+| Hablar, abrir, reanimar (mantener) | E | Y |
+| Mapa y misiones | M o Tab | Select |
+| Pausa | Esc o P | Start |
+| Acercar la cámara / calidad gráfica | rueda / G | |
+
+Las teclas, el volumen, la sensibilidad y la calidad se cambian en **Opciones**.
+
+## Cómo se juega
+
+1. Habla con Maese Ilen, en la aldea. La marca amarilla señala siempre el siguiente objetivo.
+2. Baja a la **Cripta del Vigía**: llaves, bloques que se empujan, antorchas que se encienden con
+   flechas, un muro agrietado... Si un bloque se queda mal, la palanca de la pared lo devuelve.
+3. Vence al **Tragaluz**. Tiene tres fases: esquiva su golpe y ataca cuando se maree; derríbalo con
+   el arco; y déjale bombas en su camino.
+4. Lleva la luz al faro.
+
+Hay además tres encargos en la aldea con recompensa. Las flechas y las bombas se recuperan solas.
+En grupo los enemigos aguantan más, y quien cae puede ser reanimado durante 30 segundos.
+
+## Publicarlo en internet (gratis)
+
+Está preparado para [Render](https://render.com), con el archivo `render.yaml` de la raíz.
+
+1. Crea una cuenta en GitHub y otra en Render.
+2. Sube este proyecto a un repositorio de GitHub.
+3. En Render: **New → Blueprint**, elige el repositorio y acepta. Render lo compila, crea la clave
+   secreta de las partidas y te da una dirección `https://...onrender.com`.
+4. Compruébalo con `node tests/navegador/dos-ventanas.mjs https://tu-direccion.onrender.com`
+
+Límites del plan gratuito (documentación de Render, consultada el 21-12-2026):
+
+- Se duerme tras 15 minutos sin nadie; la primera visita después tarda alrededor de un minuto.
+  Mientras alguien juega no se duerme.
+- 0,1 CPU y 512 MB: por eso `render.yaml` limita a 4 salas a la vez.
+- 5 GB de salida al mes. La primera visita descarga unos 9 MB, y luego quedan en el navegador.
+- Render puede reiniciarlo en cualquier momento. La partida se cierra, pero el progreso está guardado.
+
+Los ajustes del servidor (puerto, límites, clave) son variables de entorno: ver `.env.example`.
+
+## Desarrollo
+
+```powershell
+npm run dev        # http://localhost:5175, se actualiza al guardar (incluye el servidor en línea)
+npm test           # todas las pruebas sin navegador (alrededor de un minuto)
+npm run recursos   # vuelve a optimizar texturas y personajes (necesita recursos-originales/)
+```
+
+Con `npm run dev`, si cambias algo de `server/` o de `src/sim/`, reinicia para que el servidor lo note.
+
+Pruebas en un navegador real (abren una ventana de Chrome o Edge con un perfil vacío; las capturas
+quedan en `tests/salida/`):
+
+| Comando | Qué hace |
 |---|---|
-| Moverse (relativo a la cámara) | WASD o flechas |
-| Correr (gasta resistencia) | Shift |
-| Saltar | Espacio |
-| Espadazo | Clic izquierdo o J |
-| Hablar / pasar el texto | E (también Espacio, Enter o clic) |
-| Girar la cámara | Mover el ratón (tras hacer clic) o arrastrar |
-| Acercar / alejar la cámara | Rueda del ratón |
-| Empezar o continuar / reintentar | Enter |
-| Partida nueva (en el título) | N |
-| Calidad gráfica (alta / media / baja) | G |
-| Acelerar el paso del tiempo (día/noche) x60 | T |
+| `node tests/navegador/dos-ventanas.mjs` | dos personas juegan juntas: sala, combate, reanimar, reconectar |
+| `node tests/navegador/pantallas.mjs` | una captura de cada pantalla, sala y fase del jefe |
+| `node tests/navegador/recorrido.mjs` | capturas y rendimiento en 9 lugares y en combate |
+| `node tests/navegador/aguante.mjs 10` | 10 minutos de juego: errores, memoria y tiempos |
+| `node tests/largas/online-10min.mjs 10` | 4 jugadores automáticos con mala red |
 
-La partida se **guarda sola** en el navegador (localStorage): al terminar una conversación,
-al recoger un objeto del mapa, al entrar en otra zona y cada 20 segundos. Se guarda dónde
-está Tavi, su vida, sus monedas, lo recogido y con quién ha hablado.
+## Cómo está hecho
 
-## Qué hay en la fase 1
-
-- Isla de 460 m con pradera, bosques, lagos, montaña nevada, ruinas y un faro apagado.
-- Correr con **rueda de resistencia**: si se vacía, Tavi va lenta hasta recuperarla entera.
-- **Nadar** gasta resistencia; si se agota, vuelves a la orilla con un corazón menos.
-- **Daño por caída** desde mucha altura.
-- **Babosa de niebla** (deambula a saltos) y **cangrejo pinzarroja** (persigue, avisa levantando
-  las pinzas y pellizca). Retroceso y destello al recibir golpes.
-- **Corazones** (HUD arriba a la izquierda), **monedas**, corazones que curan, botín al derrotar enemigos.
-- Nombre de la **zona** al entrar en ella. Muerte y reinicio con Enter.
-
-## Qué hay en la fase 2
-
-- **Aldea de Nimbra**: cuatro casas con tejado, puerta y ventanas, pozo, farolas, cartel,
-  herrería con yunque, cajas y barriles. **Caminos de tierra** hacia las ruinas, el faro y el lago.
-- **Cinco habitantes** con aspecto propio: Maese Ilen (cartógrafo y maestro de Tavi), la Abuela
-  Mirta, Odón el herrero, Nilo el pescador y Brisa, una niña que corretea por la plaza.
-  Te miran al acercarte, gesticulan al hablar y dicen otra cosa la segunda vez.
-- **Diálogos** con efecto de máquina de escribir y sonido; el mundo se detiene mientras hablas.
-- **Guardado automático** y pantalla de título con «Continuar» o «Partida nueva».
-
-## Gráficos y mundo
-
-- **Isla de 1,2 km**: Cordillera Albina nevada al norte, Meseta de los Vientos con su templo,
-  Río Sereno, Colinas Doradas con la Torre del Sur, Bosque de Umbría con el Círculo de Piedras,
-  lagos, costas de playa y acantilado, e islas lejanas en el horizonte.
-- **Cielo vivo con día y noche** (24 min por día; T acelera): nubes que se mueven, amaneceres y
-  atardeceres dorados, luna, estrellas y farolas y ventanas que se encienden de noche.
-- **Bruma atmosférica**: las montañas lejanas se vuelven azuladas y la bruma brilla hacia el sol.
-- **Sombras de montaña**: un trabajador en segundo plano calcula qué valles quedan a la sombra de
-  las cumbres según la hora; además, el relieve oscurece los valles (oclusión).
-- **Hierba densa** (hasta 700.000 briznas alrededor de la cámara) con ráfagas de viento, flores
-  y que se aparta al pasar Tavi. Calculada en la GPU (ver src/grass.js).
-- **Árboles** con copas de tarjetas de hojas, sombreado interior y translucidez a contraluz;
-  **rocas** con musgo. Repartidos por zonas para dibujar solo lo visible.
-- **Texturas fotográficas PBR** (Poly Haven, CC0), **agua** con reflejos, olas y espuma, y
-  **personas con esqueleto** y animaciones de captura de movimiento (Quaternius, CC0).
-- **Efectos de cámara**: oclusión ambiental (GTAO), resplandor del sol y antialiasing.
-- Tecla **G** para bajar la calidad si el ordenador va justo.
-## Estructura
+La **simulación** (`src/sim/`) es la partida entera sin dibujo ni navegador. En solitario se ejecuta
+en tu navegador y en línea se ejecuta en el servidor: es el mismo código. El resto del juego solo
+mira el estado de la partida y lo dibuja.
 
 ```
 aventura3d/
-├── index.html          ← HUD, título y pantalla de derrota (HTML/CSS)
-└── src/
-    ├── main.js         ← renderizador y bucle principal
-    ├── config.js       ← números de jugabilidad (velocidades, resistencia, daño…)
-    ├── world-data.js   ← LA ISLA COMO DATOS: relieve, zonas, caminos, aldea, ruinas, enemigos, objetos
-    ├── npcs-data.js    ← LOS HABITANTES COMO DATOS: aspecto, posición y frases
-    ├── village.js      ← dibuja la aldea (casas, pozo, farolas...) y los caminos
-    ├── npc.js          ← comportamiento de los habitantes
-    ├── dialogue.js     ← conversaciones con efecto de máquina de escribir
-    ├── save.js         ← guardar y cargar la partida (localStorage)
-    ├── terrain.js      ← altura del terreno en cada punto (ruido + montañas + lagos)
-    ├── world-gen.js    ← coloca árboles y rocas y lista todo lo sólido
-    ├── physics.js      ← suelo, pendientes, colisiones, saltos, caídas y agua
-    ├── world.js        ← monta la isla: terreno, agua, vegetación, ruinas, faro, aldea
-    ├── assets.js       ← carga las texturas PBR y los personajes (public/res/)
-    ├── terrain-grid.js ← texturas de altura y de vegetación del terreno
-    ├── sky.js          ← cielo, día y noche, sol, luna, estrellas, sombras
-    ├── atmosphere.js   ← bruma atmosférica y sombras de montaña en todos los materiales
-    ├── shadow-worker.js← calcula en segundo plano las sombras del relieve
-    ├── grass.js        ← hierba densa y flores con viento (GPU)
-    ├── horizon.js      ← islas lejanas
-    ├── terrain-material.js ← mezcla de texturas del terreno (shader)
-    ├── water.js        ← agua con reflejos, olas, profundidad y espuma
-    ├── vegetation.js   ← árboles, hierba y rocas, con viento
-    ├── postfx.js       ← efectos de cámara y niveles de calidad
-    ├── textures.js     ← texturas con transparencia dibujadas por código (hojas, hierba)
-    ├── humans.js       ← personas realistas: esqueleto, ropa, accesorios y animaciones
-    ├── character.js    ← elige persona realista (o figura sencilla si no hay modelos)
-    ├── player.js       ← control de Tavi: correr, saltar, nadar, espada, daño
-    ├── enemies.js      ← babosa y cangrejo (modelos 3D + comportamiento)
-    ├── items.js        ← monedas y corazones
-    ├── effects.js      ← partículas (humo, chispas, salpicaduras)
-    ├── camera.js       ← cámara en tercera persona
-    ├── input.js        ← teclado y ratón
-    ├── audio.js        ← efectos de sonido sintetizados
-    ├── ui.js           ← HUD (corazones, monedas, resistencia, zona)
-    └── game.js         ← reglas y estados del juego
+├── index.html, src/style.css   pantallas y marcadores (HTML y CSS)
+├── src/
+│   ├── sim/            LA PARTIDA (sin dibujo; la usan el navegador y el servidor)
+│   │   ├── config.js         números de jugabilidad: velocidades, daño, arco, bombas...
+│   │   ├── world-data.js     LA ISLA COMO DATOS: relieve, zonas, caminos, enemigos, objetos
+│   │   ├── dungeon-data.js   LA CRIPTA COMO DATOS: salas, puertas, cofres, bloques
+│   │   ├── npcs-data.js      LOS HABITANTES COMO DATOS: aspecto, posición y frases
+│   │   ├── quests-data.js    LAS MISIONES COMO DATOS: historia y encargos
+│   │   ├── simulation.js     une todo: golpes, flechas, bombas, puzles, objetos
+│   │   ├── player.js, enemies.js, boss.js, npc.js, dungeon.js, interactions.js
+│   │   ├── physics.js, terrain.js, world-gen.js   suelo, choques, relieve, árboles
+│   │   └── save-data.js      qué se guarda y cómo se revisa al cargarlo
+│   ├── local-session.js      partida en solitario
+│   ├── net/                  partida en línea: conexión, mensajes, predicción e interpolación
+│   ├── views/                dibujan jugadores, enemigos, objetos, habitantes y la cripta
+│   ├── game.js               estados del juego, órdenes, cámara, sonidos y avisos
+│   ├── menus.js, ui.js, map-view.js, dialogue.js    pantallas
+│   ├── settings.js, looks.js opciones y teclas; aspectos que se pueden elegir
+│   ├── audio.js, music.js    sonidos y música, generados por código
+│   └── world.js, sky.js, grass.js, water.js, humans.js...   el mundo en 3D
+├── server/             servidor: web y partidas en línea en el mismo puerto
+└── tests/              pruebas
 ```
 
-Para cambiar la isla, edita `src/world-data.js`: mover una montaña, añadir un enemigo o
-colocar una moneda es cambiar unos números. Para añadir un habitante o cambiar lo que dice,
-edita `src/npcs-data.js`.
+**En línea, el servidor manda.** El navegador solo envía órdenes («quiero ir hacia allí», «ataco»);
+las posiciones, la vida, los enemigos, los objetos y los puzles los decide el servidor. Para que no
+se note la distancia, tu personaje se mueve al instante y se corrige si hace falta (*predicción*), y
+a los demás se les ve con una décima de retraso para que se muevan suaves (*interpolación*).

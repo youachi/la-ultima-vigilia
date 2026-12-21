@@ -57,7 +57,7 @@ export async function startServer(options = {}) {
   });
   http.requestTimeout = 30000;
 
-  const ipOf = (req) => (config.trustProxy && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress || '?';
+  const ipOf = (req) => (config.trustProxy && (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']?.split(',')[0].trim())) || req.socket.remoteAddress || '?';
 
   // Solo se aceptan conexiones desde la propia web (o las de ALLOWED_ORIGINS)
   const originOk = (req) => {
@@ -137,7 +137,7 @@ export async function startServer(options = {}) {
       const target = rooms.get(code);
       if (msg.k === 'resume') {
         const m = target?.resume(link, msg.token);
-        if (!m) return fail('Esa partida ya no existe.', 'caducada');
+        if (!m) return fail('Esa partida ya se ha cerrado. Lo conseguido está guardado: en «Jugar con amigos» podéis seguirla.', 'caducada');
         room = target;
         member = m;
         return undefined;

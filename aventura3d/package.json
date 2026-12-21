@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "description": "Aventura de acción en mundo abierto 3D (Three.js + Vite)",
+  "engines": { "node": ">=20.12 <27" },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

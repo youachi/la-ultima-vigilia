@@ -51,6 +51,7 @@ const go = async (x, z, yaw, pitch, ms = 1300) => {
     g.input.pitch = p;
     g.player.facing = g.input.yaw;
     g.cameraRig.smooth = null;
+    g.session.sim.talked.add('ilen');
   }, [x, z, yaw, pitch]);
   await wait(ms);
 };

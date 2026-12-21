@@ -1,0 +1,23 @@
+# Receta para publicar el juego en Render (https://render.com), plan gratuito.
+# En Render: New > Blueprint > elige este repositorio. Los pasos están en aventura3d/README.md.
+services:
+  - type: web
+    name: faros-de-nimbra
+    runtime: node
+    region: frankfurt        # el centro de datos europeo (no se puede cambiar después)
+    plan: free               # 0,1 CPU, 512 MB; se duerme tras 15 minutos sin nadie
+    rootDir: aventura3d
+    buildCommand: npm ci --include=dev && npm run build && npm prune --omit=dev
+    startCommand: npm start
+    healthCheckPath: /salud
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY     # la dirección real de cada jugador llega en una cabecera
+        value: "1"
+      - key: SAVE_SECRET     # firma las partidas de grupo; Render inventa una clave y la conserva
+        generateValue: true
+      - key: MAX_ROOMS       # pocas salas: la CPU gratuita es pequeña
+        value: "4"
+      - key: MAX_CONNECTIONS
+        value: "24"

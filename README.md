@@ -1,4 +1,25 @@
-# Arena de cubos: juego 3D multijugador en el navegador
+# Tavi y los Faros de Nimbra
+
+El juego principal está en **[aventura3d/](aventura3d/README.md)**: una aventura en 3D para 1 a 4
+personas, en el navegador. Ahí se explica cómo jugar, cómo publicarlo y cómo está hecho.
+
+```powershell
+cd aventura3d
+npm install
+npm run build
+npm start
+```
+
+| Carpeta | Qué es |
+|---|---|
+| `aventura3d/` | el juego |
+| `render.yaml` | receta para publicarlo gratis en Render |
+| `GAUNTLET.md` | lista de comprobaciones y su estado |
+| `aventura/` | versión 2D anterior, terminada y aparte |
+| `client/`, `server/`, `shared/` | primer prototipo en línea (arena de cubos), aparte |
+
+---
+# El primer prototipo: arena de cubos
 
 Cliente con **Three.js + Vite** y servidor **autoritativo** con **Node.js + Socket.io**.
 

@@ -3,6 +3,7 @@
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 const TYPES = {
@@ -28,11 +29,12 @@ export function createStatic(dir) {
       const url = '/' + path.relative(dir, full).split(path.sep).join('/');
       const ext = path.extname(entry.name).toLowerCase();
       const body = readFileSync(full);
-      const gz = COMPRESS.has(ext) ? gzipSync(body, { level: 9 }) : null;
+      const gz = COMPRESS.has(ext) ? gzipSync(body, { level: 6 }) : null;
       files.set(url, {
         type: TYPES[ext] ?? 'application/octet-stream', body, gz: gz && gz.length < body.length * 0.95 ? gz : null,
+        tag: `"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`,
         // los de /assets llevan un código en el nombre que cambia con el contenido
-        cache: url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : ext === '.html' ? 'no-cache' : 'public, max-age=86400',
+        cache: url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : ext === '.html' ? 'no-cache' : 'public, max-age=604800', // una semana: ahorra tráfico
       });
     }
   }
@@ -56,10 +58,14 @@ export function createStatic(dir) {
       res.end(files.size ? 'No existe' : 'Falta compilar el juego: ejecuta "npm run build"');
       return;
     }
+    if (req.headers['if-none-match'] === f.tag) { // el navegador ya lo tiene
+      res.writeHead(304, { ETag: f.tag, 'Cache-Control': f.cache, ...SECURITY }).end();
+      return;
+    }
     const gzip = f.gz && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
     const body = gzip ? f.gz : f.body;
     res.writeHead(200, {
-      'Content-Type': f.type, 'Content-Length': body.length, 'Cache-Control': f.cache, Vary: 'Accept-Encoding',
+      'Content-Type': f.type, 'Content-Length': body.length, 'Cache-Control': f.cache, ETag: f.tag, Vary: 'Accept-Encoding',
       ...(gzip && { 'Content-Encoding': 'gzip' }), ...SECURITY,
     });
     res.end(req.method === 'HEAD' ? undefined : body);
