@@ -23,6 +23,7 @@ const MAX_DELAY = 27;   // ...que sube hasta aquí si la red va a tirones
 const AHEAD = 6;        // si aun así falta la foto siguiente, se prolonga el movimiento hasta 100 ms
 const MAX_PENDING = 120;
 const RESEND = 30;      // cuántas órdenes sin confirmar se repiten en cada envío
+const MAX_EVENTS = 60;  // con la pestaña oculta no se vacían: se guardan solo los últimos
 const SNAP = 4;         // si el error es mayor que esto (m), se salta directamente
 // lo que hace tu personaje ya suena al predecirlo: no hay que repetirlo cuando lo confirma el servidor
 const PREDICTED = new Set(['sword', 'jump', 'roll', 'splash', 'tired', 'bow', 'bomb', 'empty']);
@@ -99,6 +100,7 @@ export class NetSession {
         break;
       case 'ev':
         for (const e of msg.e) if (!(e.p === this.id && PREDICTED.has(e.t))) this.events.push(e);
+        if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
         break;
       case 's': this.snapshot(msg); break;
     }

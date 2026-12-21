@@ -99,6 +99,7 @@ quedan en `tests/salida/`):
 |---|---|
 | `node tests/navegador/dos-ventanas.mjs` | dos personas juegan juntas: sala, combate, reanimar, reconectar |
 | `node tests/navegador/pantallas.mjs` | una captura de cada pantalla, sala y fase del jefe |
+| `node tests/navegador/imprevistos.mjs` | cerrar en pleno salto, partida guardada rota, reinicio de la tarjeta gráfica |
 | `node tests/navegador/mando.mjs` | menús y juego con un mando simulado, opciones y teclas |
 | `node tests/navegador/seis-lugares.mjs` | seis sitios de la isla, de día y de noche |
 | `node tests/navegador/gente.mjs` y `detalle.mjs` | retratos de los habitantes; personajes, enemigos y agua de cerca |

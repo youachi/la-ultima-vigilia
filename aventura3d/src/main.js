@@ -168,6 +168,7 @@ let last = performance.now();
 let accumulator = 0;
 let patchTimer = 0;
 function frame(now) {
+  requestAnimationFrame(frame); // lo primero: si un fotograma falla, el juego no se queda congelado
   const dt = Math.min((now - last) / 1000, 0.25);
   if (autoQuality.tooSlow(now - last) && quality !== 'baja') {
     applyQuality(QUALITIES[QUALITIES.indexOf(quality) + 1]);
@@ -189,6 +190,16 @@ function frame(now) {
   }
   postfx.setDarkness(game.inside ? 1 : world.sky.state.night);
   postfx.render();
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// ---------------- Imprevistos ----------------
+window.addEventListener('pagehide', () => game.saveBeforeClosing());
+
+// La tarjeta gráfica se ha reiniciado (pasa al suspender el PC o actualizar el controlador): se
+// guarda y se recarga la página. En línea, al recargar se vuelve solo a la misma partida.
+renderer.domElement.addEventListener('webglcontextlost', () => {
+  game.saveBeforeClosing();
+  ui.toast('La tarjeta gráfica se ha reiniciado. Si no se arregla solo, recarga la página.', 60000);
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());

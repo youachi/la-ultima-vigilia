@@ -97,6 +97,7 @@ export class Game {
 
   setSession(session) {
     this.session = session;
+    this.soloStarted = false; // lo pone a true startSolo()
     this.view.reset();
     this.effects.clear();
     this.cameraRig.phys = session.phys;
@@ -122,6 +123,7 @@ export class Game {
 
   startSolo(save) {
     this.setSession(new LocalSession(this.world.phys, save));
+    this.soloStarted = true;
     this.input.yaw = this.player.facing;
     this.sfx.start();
     this.setState('play');
@@ -159,6 +161,13 @@ export class Game {
     this.saveWanted = false;
     this.saveTimer = AUTOSAVE_EVERY;
     if (ok) ui.showSaved();
+  }
+
+  // Al cerrar o recargar la página: último intento, aunque esté saltando o nadando
+  saveBeforeClosing() {
+    // sin «soloStarted» se guardaría la isla vacía que se ve detrás del título, borrando la partida
+    if (!this.soloStarted || this.player.dead) return;
+    this.trySave(true);
   }
 
   updateSave(dt) {

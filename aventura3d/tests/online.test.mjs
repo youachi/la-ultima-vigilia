@@ -275,6 +275,29 @@ test('un intento de reconexión que se queda colgado no impide volver', async ()
   stop();
 });
 
+test('con la pestaña oculta no se acumulan sucesos, y al volver se sigue en la partida', async () => {
+  const { robots: [a, b], room, stop } = await party(server, 2);
+  // un navegador deja de dibujar las pestañas ocultas: llegan mensajes, pero nadie da pasos
+  const { update, takeEvents } = b.session;
+  b.session.update = () => {};
+  b.session.takeEvents = () => [];
+  for (let i = 0; i < 300; i++) {
+    room.sim.emit({ t: 'chest', x: 0, y: 0, z: 0 });
+    if (i % 30 === 0) await sleep(40);
+  }
+  a.think = walk(2);
+  await sleep(1500);
+  a.think = () => NO_CMD;
+  await sleep(500);
+  assert.ok(b.session.events.length > 0 && b.session.events.length <= 60, `sucesos guardados: ${b.session.events.length}`);
+  Object.assign(b.session, { update, takeEvents });
+  await sleep(800);
+  assert.equal(b.connection.state, 'dentro');
+  const seen = b.session.players.get(a.me.id);
+  assert.ok(gap(seen.pos, official(room, a).pos) < 0.1, 'al volver ve a la otra persona donde está');
+  stop();
+});
+
 test('pasados 60 s sin volver se libera el sitio; al salir bien, al momento', async () => {
   const { robots: [a, b, c], room, stop } = await party(server, 3);
   b.connection.closed = true; // no intentará volver
