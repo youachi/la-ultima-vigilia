@@ -168,3 +168,22 @@ export function moveBody(phys, b, dx, dz, dt, { canSwim = false, avoidWater = fa
   }
   return landed;
 }
+
+// Busca un sitio donde se pueda estar de pie cerca de (x, z): en tierra, sin mucha pendiente y
+// sin nada encima. Prueba el propio punto y luego círculos cada vez mayores. Si no hay, null.
+export function safeSpot(phys, x, z, maxRadius = 40) {
+  for (let r = 0; r <= maxRadius; r += 1.5) {
+    const n = r === 0 ? 1 : Math.ceil(r * 3);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const px = x + Math.cos(a) * r;
+      const pz = z + Math.sin(a) * r;
+      const y = terrainHeight(px, pz);
+      if (y < WATER_LEVEL + 0.4 || slopeAt(px, pz).mag > MAX_SLOPE * 0.8) continue;
+      const pos = { x: px, y, z: pz };
+      phys.pushOut(pos, 0.4, 1.8);
+      if (Math.hypot(pos.x - px, pos.z - pz) < 0.01) return { x: px, z: pz };
+    }
+  }
+  return null;
+}

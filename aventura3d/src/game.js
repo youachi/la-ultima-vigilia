@@ -8,6 +8,7 @@ import { WORLD } from './world-data.js';
 import { NPCS } from './npcs-data.js';
 import { PLAYER as P } from './config.js';
 import { regionAt } from './terrain.js';
+import { safeSpot } from './physics.js';
 import { Player } from './player.js';
 import { createEnemy } from './enemies.js';
 import { Npc, TALK_DISTANCE } from './npc.js';
@@ -84,7 +85,9 @@ export class Game {
     this.coins = save.coins;
     this.collected = new Set(save.collected);
     this.talked = new Set(save.talked);
-    this.resetWorld(save.pos, Math.max(2, save.hp));
+    // si la partida es de un mapa antiguo, ese punto puede ser ahora una casa o un lago
+    const pos = safeSpot(this.world.phys, save.pos.x, save.pos.z) ?? WORLD.start;
+    this.resetWorld(pos, save.hp);
   }
 
   // ---------------- Guardado ----------------
