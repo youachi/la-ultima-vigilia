@@ -55,6 +55,49 @@ export class Physics {
     return g;
   }
 
+  // Distancia desde o en la dirección d (unitaria) hasta el primer sólido, o maxDist si no hay.
+  // Los troncos no cuentan: la cámara los ve transparentes (ver vegetation.js).
+  raycast(o, d, maxDist, pad = 0.15) {
+    let best = maxDist;
+    const seen = new Set();
+    for (let t = 0; t <= maxDist + CELL; t += CELL) {
+      for (const s of this.nearby(o.x + d.x * Math.min(t, maxDist), o.z + d.z * Math.min(t, maxDist))) {
+        if (s.tree || seen.has(s)) continue;
+        seen.add(s);
+        // tramo del rayo [t0, t1] dentro del sólido, primero en altura
+        let t0 = 0;
+        let t1 = best;
+        const clip = (p, v, lo, hi) => {
+          if (Math.abs(v) < 1e-9) return p >= lo && p <= hi;
+          const a = (lo - p) / v;
+          const b = (hi - p) / v;
+          t0 = Math.max(t0, Math.min(a, b));
+          t1 = Math.min(t1, Math.max(a, b));
+          return t0 <= t1;
+        };
+        if (!clip(o.y, d.y, s.y0 - pad, s.y1 + pad)) continue;
+        if (s.kind === 'box') {
+          if (!clip(o.x, d.x, s.minX - pad, s.maxX + pad) || !clip(o.z, d.z, s.minZ - pad, s.maxZ + pad)) continue;
+        } else {
+          const ox = o.x - s.x;
+          const oz = o.z - s.z;
+          const a = d.x * d.x + d.z * d.z;
+          const b = ox * d.x + oz * d.z;
+          const c = ox * ox + oz * oz - (s.r + pad) ** 2;
+          const disc = b * b - a * c;
+          if (a < 1e-9 ? c > 0 : disc < 0) continue;
+          if (a >= 1e-9) {
+            t0 = Math.max(t0, (-b - Math.sqrt(disc)) / a);
+            t1 = Math.min(t1, (-b + Math.sqrt(disc)) / a);
+            if (t0 > t1) continue;
+          }
+        }
+        if (t0 < best) best = t0;
+      }
+    }
+    return best;
+  }
+
   // Saca al personaje de dentro de los sólidos que tenga a su altura
   pushOut(pos, radius, height) {
     for (const s of this.nearby(pos.x, pos.z)) {

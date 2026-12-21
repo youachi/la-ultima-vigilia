@@ -27,9 +27,8 @@ function metric(set, meters, opts = {}) {
   return pbrMaterial(set, { repeat: [r, r], ...opts });
 }
 
-// Devuelve { colliders, setNight }: setNight(0..1) enciende farolas y ventanas al anochecer
+// Devuelve { setNight }: setNight(0..1) enciende farolas y ventanas al anochecer
 export function addVillage(scene, sets) {
-  const colliders = [];
   const lamps = [];
   const M = {
     stone: metric(sets.stone, 2.2, { normalScale: 1.3 }),
@@ -40,7 +39,7 @@ export function addVillage(scene, sets) {
     glow: new THREE.MeshStandardMaterial({ color: '#ffe2a0', emissive: '#ffc070', emissiveIntensity: 2.5 }),
   };
 
-  for (const h of WORLD.houses) colliders.push(...buildHouse(scene, h, sets, M));
+  for (const h of WORLD.houses) buildHouse(scene, h, sets, M);
 
   for (const p of WORLD.props) {
     const g = new THREE.Group();
@@ -66,7 +65,6 @@ export function addVillage(scene, sets) {
         const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.4, 4), M.darkWood);
         rope.position.y = 1.5;
         g.add(rope, box(0.25, 0.25, 0.25, M.wood, 0, 0.8, 0));
-        colliders.push(ring);
         break;
       }
       case 'lamp': {
@@ -114,7 +112,6 @@ export function addVillage(scene, sets) {
     scene.add(g);
   }
   return {
-    colliders,
     setNight(night) {
       for (const l of lamps) l.intensity = night * 9;
       M.glow.emissiveIntensity = 0.25 + night * 3;
@@ -232,7 +229,6 @@ function buildHouse(scene, h, sets, M) {
     g.add(face);
   }
   scene.add(g);
-  return [walls, roof];
 }
 
 // Tablón del cartel con el texto pintado

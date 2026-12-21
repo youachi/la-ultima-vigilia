@@ -89,6 +89,7 @@ export function createWater(scene, grid) {
         gDepth = max(0.0, waterLevel - ground);
         diffuseColor.rgb = mix(shallowColor, deepColor, smoothstep(0.0, 6.0, gDepth));
         diffuseColor.a = mix(0.15, 0.93, smoothstep(0.0, 2.8, gDepth));
+        diffuseColor.a = mix(diffuseColor.a, 1.0, smoothstep(4.0, 7.5, gDepth)); // en alta mar no se ve el fondo
         // espuma en la orilla, que va y viene
         float wave = 0.5 + 0.5 * sin(time * 1.6 - gDepth * 9.0 + vWaterPos.x * 0.15);
         float foam = (1.0 - smoothstep(0.0, 0.5, gDepth)) * (0.55 + 0.45 * wave);

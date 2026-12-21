@@ -40,7 +40,8 @@ async function go(x, z, yawDeg, pitch, hour) {
   await page.evaluate(([px, pz, yaw, pt, h]) => {
     const g = window.__game;
     window.__world.sky.setHours(h);
-    for (const e of g.enemies) e.root.visible = true;
+    if (g.state === 'gameover' || g.state === 'dying') g.setState('play');
+    g.player.hurt = () => false; // que ningún enemigo estropee la foto
     g.player.respawn(px, pz);
     g.input.yaw = (yaw * Math.PI) / 180;
     g.input.pitch = pt;

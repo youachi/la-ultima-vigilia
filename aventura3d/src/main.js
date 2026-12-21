@@ -6,6 +6,7 @@ import { loadAssets } from './assets.js';
 import { buildWorld } from './world.js';
 import { setShadowQuality } from './sky.js';
 import { createPostFX, QUALITIES } from './postfx.js';
+import { createAutoQuality } from './auto-quality.js';
 import { Input } from './input.js';
 import { initAudio, sfx } from './audio.js';
 import { Game } from './game.js';
@@ -16,7 +17,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap; // bordes suavizados
 // "Tone mapping" neutro: convierte la luz HDR (que puede ser muy intensa) en colores de
 // pantalla de forma natural, como una cámara de fotos, sin apagar los colores
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -37,14 +38,19 @@ const world = buildWorld(scene, renderer, assets);
 const postfx = createPostFX(renderer, scene, camera);
 
 // Calidad gráfica (tecla G): alta / media / baja. Se recuerda en este navegador.
+// Si el jugador no la ha elegido, empieza en alta y baja sola si el ordenador va justo.
 let quality = localStorage.getItem('tavi-calidad');
+const autoQuality = createAutoQuality(!QUALITIES.includes(quality));
 if (!QUALITIES.includes(quality)) quality = 'alta';
-function applyQuality(q) {
+function applyQuality(q, chosen = false) {
   quality = q;
   postfx.setQuality(q);
   setShadowQuality(world.sun, q);
   world.grass.setQuality(q);
-  localStorage.setItem('tavi-calidad', q);
+  if (chosen) {
+    localStorage.setItem('tavi-calidad', q);
+    autoQuality.stop();
+  }
 }
 applyQuality(quality);
 
@@ -52,7 +58,7 @@ applyQuality(quality);
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'KeyG') {
-    applyQuality(QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length]);
+    applyQuality(QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length], true);
     ui.toast(`Calidad gráfica: ${quality}`);
   } else if (e.code === 'KeyT') {
     const s = world.sky.state;
@@ -85,6 +91,10 @@ let accumulator = 0;
 let patchTimer = 0;
 function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.25);
+  if (autoQuality.tooSlow(now - last) && quality !== 'baja') {
+    applyQuality(QUALITIES[QUALITIES.indexOf(quality) + 1]);
+    ui.toast(`Calidad gráfica: ${quality} (ajuste automático)`);
+  }
   accumulator += dt;
   last = now;
   while (accumulator >= SIM_DT) {

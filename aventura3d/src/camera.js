@@ -8,10 +8,9 @@ import { WATER_LEVEL } from './config.js';
 const HEAD_HEIGHT = 1.5;
 
 export class CameraRig {
-  constructor(camera, colliders) {
+  constructor(camera, phys) {
     this.camera = camera;
-    this.colliders = colliders;
-    this.raycaster = new THREE.Raycaster();
+    this.phys = phys;
     this.distance = 6;
     this.target = new THREE.Vector3();
     this.smooth = null;
@@ -26,12 +25,8 @@ export class CameraRig {
     // dirección desde Tavi hacia la cámara
     this.dir.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 
-    // ¿Un muro o el faro en medio? -> acercar la cámara
-    let wanted = zoom;
-    this.raycaster.set(this.smooth, this.dir);
-    this.raycaster.far = zoom + 0.3;
-    const hit = this.raycaster.intersectObjects(this.colliders, false)[0];
-    if (hit) wanted = Math.max(0.8, hit.distance - 0.3);
+    // ¿Un muro, una roca o el faro en medio? -> acercar la cámara
+    let wanted = Math.max(0.8, this.phys.raycast(this.smooth, this.dir, zoom + 0.3) - 0.3);
 
     // ¿El terreno (una colina) en medio? -> comprobamos varios puntos del recorrido
     for (let i = 1; i <= 10; i++) {

@@ -39,7 +39,7 @@ export class FakeInput {
 export function makeGame({ keepSave = false } = {}) {
   if (!keepSave) localStorage.clear();
   const input = new FakeInput();
-  const world = { phys: makePhysics(), cameraColliders: [], follow() {} };
+  const world = { phys: makePhysics(), follow() {} };
   const game = new Game({ scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), world, input, sfx: silentSfx });
 
   const api = {

@@ -39,6 +39,27 @@ export function createSky(scene, renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   let envRT = null;
 
+  // ---- noche: una cúpula azul oscuro que aparece al ponerse el sol (el cielo físico se queda negro) ----
+  const nightMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+    uniforms: { uNight: { value: 0 } },
+    vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 vP; uniform float uNight;
+      void main() {
+        float h = max(normalize(vP).y, 0.0);
+        vec3 c = mix(vec3(0.055, 0.10, 0.20), vec3(0.010, 0.022, 0.065), pow(h, 0.5));
+        gl_FragColor = vec4(c, uNight);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const nightGeo = new THREE.SphereGeometry(8900, 32, 16);
+  const nightDome = new THREE.Mesh(nightGeo, nightMat);
+  nightDome.frustumCulled = false;
+  nightDome.renderOrder = -1;
+  scene.add(nightDome);
+  envScene.add(new THREE.Mesh(nightGeo, nightMat));
+
   // ---- estrellas ----
   const starCount = 2600;
   const starPos = new Float32Array(starCount * 3);
@@ -117,17 +138,20 @@ export function createSky(scene, renderer) {
     } else {
       state.lightDir.set(-s.x, Math.max(0.35, -s.y), -s.z).normalize();
       state.lightColor.copy(MOON_LIGHT);
-      sun.intensity = 0.45 * state.night;
+      sun.intensity = 0.95 * state.night;
     }
     sun.color.copy(state.lightColor);
-    hemi.intensity = 0.12 + 0.3 * state.daylight;
-    hemi.color.setHSL(0.58, 0.5, 0.35 + 0.4 * state.daylight);
+    // luz del cielo que llega también a la sombra: sin ella, bosques y noches serían negros
+    hemi.intensity = 0.75 + 0.55 * state.daylight;
+    hemi.color.setHSL(0.59, 0.45, 0.42 + 0.38 * state.daylight);
 
     // Bruma: azul de día, dorada en el ocaso, azul noche
     state.fogColor.copy(DAY_FOG).lerp(GOLD_FOG, golden * 0.8).lerp(NIGHT_FOG, state.night);
     scene.fog.color.copy(state.fogColor);
 
     // Estrellas y luna
+    nightMat.uniforms.uNight.value = state.night * 0.96;
+    nightDome.visible = state.night > 0.01;
     starMat.opacity = state.night * 0.95;
     stars.visible = state.night > 0.01;
     const moonDir = state.lightDir;
@@ -147,7 +171,7 @@ export function createSky(scene, renderer) {
       envRT?.dispose();
       envRT = rt;
     }
-    scene.environmentIntensity = 0.12 + 0.75 * state.daylight;
+    scene.environmentIntensity = 0.7 + 0.3 * state.daylight;
   }
 
   // La luz direccional y su zona de sombras siguen a Tavi (y un poco hacia donde mira la cámara)

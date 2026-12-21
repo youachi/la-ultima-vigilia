@@ -15,7 +15,7 @@ import { createAtmosphere } from './atmosphere.js';
 import { createTerrainMaterial } from './terrain-material.js';
 import { createWater } from './water.js';
 import { createGrass } from './grass.js';
-import { addTrees, addRocks, windTime, foliageLight } from './vegetation.js';
+import { addTrees, addRocks, windTime, foliageLight, cameraGap } from './vegetation.js';
 import { addHorizon } from './horizon.js';
 import { addVillage } from './village.js';
 
@@ -24,7 +24,7 @@ export function buildWorld(scene, renderer, assets) {
   const grid = buildTerrainGrid();
   const sky = createSky(scene, renderer);
   const atmosphere = createAtmosphere(grid);
-  addTerrain(scene, sets, atmosphere.shadeTex);
+  addTerrain(scene, sets, grid.groundTex);
   const water = createWater(scene, grid);
   const grass = createGrass(scene, grid);
 
@@ -34,14 +34,13 @@ export function buildWorld(scene, renderer, assets) {
   addRocks(scene, sets, rocks);
   addHorizon(scene);
   const village = addVillage(scene, sets);
-  const cameraColliders = [...addRuinsAndLighthouse(scene, sets), ...village.colliders];
+  addRuinsAndLighthouse(scene, sets);
 
   const phys = new Physics(buildSolids(trees, rocks));
   const ahead = new THREE.Vector3();
 
   return {
     phys,
-    cameraColliders,
     sky,
     sun: sky.sun,
     grass,
@@ -57,6 +56,7 @@ export function buildWorld(scene, renderer, assets) {
       atmosphere.update(sky.state);
       water.update(time);
       windTime.value = time;
+      cameraGap.value = Math.hypot(camera.position.x - player.x, camera.position.y - player.y - 1.2, camera.position.z - player.z);
       grass.update(time, player, camera, sky.state.lightDir, sky.state.lightColor);
       foliageLight.uSunView.value.copy(sky.state.lightDir).transformDirection(camera.matrixWorldInverse);
       foliageLight.uSunColor.value.copy(sky.state.lightColor).multiplyScalar(sky.state.daylight * 0.9 + 0.1);
@@ -68,7 +68,7 @@ export function buildWorld(scene, renderer, assets) {
 // ---------------- Terreno ----------------
 // Malla de 1400 x 1400 m con un vértice cada ~2,2 m. Cada vértice lleva la altura del relieve
 // y unos "pesos" que dicen cuánto hay de pradera, bosque, arena y nieve en ese punto.
-function addTerrain(scene, sets, shadeTex) {
+function addTerrain(scene, sets, groundTex) {
   const SIZE = MAP_SIZE;
   const SEG = 640;
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
@@ -94,14 +94,13 @@ function addTerrain(scene, sets, shadeTex) {
   geo.setAttribute('splat', new THREE.BufferAttribute(splat, 4));
   geo.computeVertexNormals();
 
-  const mesh = new THREE.Mesh(geo, createTerrainMaterial(sets, shadeTex));
+  const mesh = new THREE.Mesh(geo, createTerrainMaterial(sets, groundTex));
   mesh.receiveShadow = true;
   scene.add(mesh);
 }
 
 // ---------------- Ruinas y faro ----------------
 function addRuinsAndLighthouse(scene, sets) {
-  const colliders = [];
   const stone = (rx, ry) => pbrMaterial(sets.stone, { repeat: [rx, ry], normalScale: 1.4 });
   const wallStone = stone(1, 1); // con UV en metros (worldBoxUVs)
   wallStone.map.repeat.set(0.4, 0.4);
@@ -121,7 +120,6 @@ function addRuinsAndLighthouse(scene, sets) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     scene.add(mesh);
-    colliders.push(mesh);
   }
 
   // Faro: torre de piedra con franjas rojas, galería y linterna apagada
@@ -167,6 +165,4 @@ function addRuinsAndLighthouse(scene, sets) {
     }
   });
   scene.add(tower);
-  colliders.push(body);
-  return colliders;
 }

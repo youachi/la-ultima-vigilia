@@ -1,16 +1,22 @@
 // Carga de recursos descargados: texturas PBR de Poly Haven y personajes de Quaternius (CC0).
 // Todo está en public/res/ (ver public/res/CREDITS.md).
 //
-// Cada textura PBR tiene 3 imágenes:
-//   color.jpg  -> color de la superficie
-//   normal.jpg -> relieve fino (cómo rebota la luz en grietas y bultos)
-//   rough.jpg  -> rugosidad (zonas mates o brillantes)
+// Cada textura PBR tiene hasta 3 imágenes (las que no se usan no se descargan):
+//   color.webp  -> color de la superficie
+//   normal.webp -> relieve fino (cómo rebota la luz en grietas y bultos)
+//   rough.webp  -> rugosidad (zonas mates o brillantes)
+// Las genera "npm run recursos" a partir de recursos-originales/.
 
 import * as THREE from 'three';
 import { loadHumans } from './humans.js';
 
 const BASE = './res/';
-export const TEXTURE_SETS = ['meadow', 'forest', 'leaves', 'cliff', 'sand', 'snow', 'dirt', 'bark', 'stone', 'plaster', 'wood', 'roof'];
+const ALL = ['color', 'normal', 'rough'];
+export const TEXTURE_SETS = {
+  meadow: ['color', 'normal'], forest: ['color', 'normal'], sand: ['color', 'normal'], snow: ['color'],
+  dirt: ['color'], cliff: ALL, bark: ALL, stone: ALL, plaster: ALL, wood: ALL, roof: ALL,
+};
+const SLOTS = { color: 'map', normal: 'normalMap', rough: 'roughnessMap' };
 
 export async function loadAssets(renderer, onProgress) {
   const manager = new THREE.LoadingManager();
@@ -29,11 +35,9 @@ export async function loadAssets(renderer, onProgress) {
 
   const sets = {};
   const jobs = [];
-  for (const name of TEXTURE_SETS) {
+  for (const [name, maps] of Object.entries(TEXTURE_SETS)) {
     sets[name] = {};
-    jobs.push(load(`textures/${name}/color.jpg`, true).then((t) => (sets[name].map = t)));
-    jobs.push(load(`textures/${name}/normal.jpg`, false).then((t) => (sets[name].normalMap = t)));
-    jobs.push(load(`textures/${name}/rough.jpg`, false).then((t) => (sets[name].roughnessMap = t)));
+    for (const map of maps) jobs.push(load(`textures/${name}/${map}.webp`, map === 'color').then((t) => (sets[name][SLOTS[map]] = t)));
   }
   // Personajes con esqueleto y animaciones (Quaternius, CC0): ver humans.js
   await Promise.all([loadHumans(manager), ...jobs]);

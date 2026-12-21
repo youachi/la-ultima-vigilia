@@ -132,6 +132,12 @@ export function terrainHeight(x, z) {
     h = Math.min(h, lerp(h, r.depth, w));
   }
 
+  // Los caminos pasan siempre en seco: si cruzan una orilla o una charca, van por un terraplén
+  if (h < 1.1) {
+    const rd = roadDistance(x, z);
+    if (rd < 8) h = lerp(h, 1.1, 1 - smoothstep(2, 8, rd));
+  }
+
   // Costa: el terreno se hunde bajo el mar. Donde la transición es corta hay acantilados;
   // donde es larga, playas
   const dist = Math.hypot(x, z) / T.islandRadius + fbm(x / 170 + 9, z / 170 - 4, 3) * 0.1;

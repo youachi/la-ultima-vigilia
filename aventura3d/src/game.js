@@ -31,7 +31,7 @@ export class Game {
     this.input = input;
     this.sfx = sfx;
     this.effects = new Effects(scene);
-    this.cameraRig = new CameraRig(camera, world.cameraColliders);
+    this.cameraRig = new CameraRig(camera, world.phys);
     this.player = new Player(scene, world.phys, sfx);
     this.npcs = NPCS.map((def) => new Npc(scene, world.phys, def));
     this.dialogue = new Dialogue(sfx);

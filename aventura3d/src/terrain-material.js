@@ -10,8 +10,10 @@
 import * as THREE from 'three';
 import { WORLD } from './world-data.js';
 
-// shadeTex: sombras de montaña (R) y oclusión del relieve (G), ver atmosphere.js
-export function createTerrainMaterial(sets, shadeTex) {
+// Ojo: WebGL admite como mucho 16 texturas por material y este va casi al límite. Por eso la nieve
+// comparte relieve con la arena, y las sombras de montaña (tTerrainShade) las pone atmosphere.js.
+// groundTex: qué crece en cada sitio (hierba, flores, sequedad), ver terrain-grid.js
+export function createTerrainMaterial(sets, groundTex) {
   // segmentos de camino como vec4 (ax, az, bx, bz)
   const segs = [];
   for (const road of WORLD.roads) {
@@ -25,10 +27,10 @@ export function createTerrainMaterial(sets, shadeTex) {
     tMeadow: { value: sets.meadow.map }, tMeadowN: { value: sets.meadow.normalMap },
     tForest: { value: sets.forest.map }, tForestN: { value: sets.forest.normalMap },
     tSand: { value: sets.sand.map }, tSandN: { value: sets.sand.normalMap },
-    tSnow: { value: sets.snow.map }, tSnowN: { value: sets.snow.normalMap },
+    tSnow: { value: sets.snow.map },
     tCliff: { value: sets.cliff.map }, tCliffN: { value: sets.cliff.normalMap },
     tDirt: { value: sets.dirt.map },
-    tShade: { value: shadeTex },
+    tGround: { value: groundTex },
     uShadeWorldT: { value: 1440 },
     roadSegs: { value: segs.slice(0, MAX_SEGS) },
     roadHalf: { value: WORLD.roadWidth / 2 },
@@ -50,7 +52,7 @@ export function createTerrainMaterial(sets, shadeTex) {
 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D tMeadow, tMeadowN, tForest, tForestN, tSand, tSandN, tSnow, tSnowN, tCliff, tCliffN, tDirt, tShade;
+        uniform sampler2D tMeadow, tMeadowN, tForest, tForestN, tSand, tSandN, tSnow, tCliff, tCliffN, tDirt, tGround;
         uniform float uShadeWorldT;
         uniform vec4 roadSegs[${MAX_SEGS}];
         uniform float roadHalf;
@@ -100,6 +102,15 @@ export function createTerrainMaterial(sets, shadeTex) {
                  + texture2D(tForest, uv * 0.25).rgb * gSplat.y
                  + texture2D(tSand, uv * 0.30).rgb * gSplat.z
                  + texture2D(tSnow, uv * 0.18).rgb * gSplat.w;
+        // Las briznas solo existen cerca de la cámara; más allá pintamos el suelo del mismo verde
+        // para que el campo no parezca un desierto y no se note dónde acaban
+        vec4 gt = texture2D(tGround, uv / uShadeWorldT + 0.5);
+        float camD = distance(vTPos, cameraPosition);
+        vec3 lush = mix(vec3(0.13, 0.30, 0.05), vec3(0.28, 0.46, 0.09), n1);
+        vec3 grassCol = mix(lush, vec3(0.52, 0.48, 0.20), gt.b * 0.85) * 0.62;
+        float detail = dot(col, vec3(0.3, 0.59, 0.11)) * 2.2 + 0.45;
+        float cover = smoothstep(0.02, 0.45, gt.r) * mix(0.45, 0.92, smoothstep(14.0, 40.0, camD));
+        col = mix(col, grassCol * detail, cover);
         col = mix(col, col * vec3(0.95, 0.88, 0.75), worn * 0.5);
         col = mix(col, texture2D(tDirt, uv * 0.33).rgb, gDirt);
         vec3 p = vTPos * 0.11;
@@ -116,8 +127,7 @@ export function createTerrainMaterial(sets, shadeTex) {
         vec2 uvN = vTPos.xz;
         vec3 nb = unpackN(texture2D(tMeadowN, uvN * 0.20)) * gSplat.x
                 + unpackN(texture2D(tForestN, uvN * 0.25)) * gSplat.y
-                + unpackN(texture2D(tSandN, uvN * 0.30)) * gSplat.z
-                + unpackN(texture2D(tSnowN, uvN * 0.18)) * gSplat.w;
+                + unpackN(texture2D(tSandN, uvN * 0.30)) * (gSplat.z + gSplat.w);
         nb = mix(nb, unpackN(texture2D(tForestN, uvN * 0.33)), gDirt * 0.7);
         vec3 pn = vTPos * 0.11;
         vec3 nc = unpackN(texture2D(tCliffN, pn.zy)) * gBlend.x + unpackN(texture2D(tCliffN, pn.xz)) * gBlend.y + unpackN(texture2D(tCliffN, pn.xy)) * gBlend.z;
@@ -131,8 +141,8 @@ export function createTerrainMaterial(sets, shadeTex) {
         normal = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);`)
       // oclusión del relieve: los valles y hondonadas reciben menos luz del cielo
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-        float tAO = texture2D(tShade, vTPos.xz / uShadeWorldT + 0.5).g;
-        reflectedLight.indirectDiffuse *= mix(0.4, 1.0, tAO);
+        float tAO = texture2D(tTerrainShade, vTPos.xz / uShadeWorldT + 0.5).g;
+        reflectedLight.indirectDiffuse *= mix(0.55, 1.0, tAO);
         reflectedLight.indirectSpecular *= mix(0.55, 1.0, tAO);`);
   };
   return material;

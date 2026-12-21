@@ -133,7 +133,7 @@ export function ruinSpan(p) {
 //   box: caja alineada con los ejes (muros)                  -> minX, maxX, minZ, maxZ, y0, y1
 export function buildSolids(trees, rocks) {
   const solids = [];
-  for (const t of trees) solids.push({ kind: 'cyl', x: t.x, z: t.z, r: 0.4, y0: t.y - 1, y1: t.y + t.height });
+  for (const t of trees) solids.push({ kind: 'cyl', x: t.x, z: t.z, r: 0.4, y0: t.y - 1, y1: t.y + t.height, tree: true });
   for (const r of rocks) {
     if (r.size < 0.7) continue; // las piedrecitas no estorban
     solids.push({ kind: 'cyl', x: r.x, z: r.z, r: r.size * 0.8, y0: r.y - 1, y1: r.y + r.size * 0.75 });

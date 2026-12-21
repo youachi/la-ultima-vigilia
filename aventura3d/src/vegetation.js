@@ -21,10 +21,30 @@ export const foliageLight = {
   uSunColor: { value: new THREE.Color(1, 0.95, 0.85) },
 };
 
+// Distancia de la cámara al jugador (la actualiza world.js)
+export const cameraGap = { value: 6 };
+
+// Lo que queda entre la cámara y el jugador se dibuja "agujereado" (tramado): se ve a través
+const SEE_THROUGH = `
+  {
+    float side = length(vViewPosition.xy);
+    float keepIt = max(smoothstep(0.8, 1.7, side), smoothstep(uCamGap - 1.0, uCamGap - 0.3, vViewPosition.z));
+    keepIt *= smoothstep(0.5, 1.8, length(vViewPosition));
+    float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (keepIt < dither) discard;
+  }`;
+function seeThrough(shader) {
+  shader.uniforms.uCamGap = cameraGap;
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float uCamGap;')
+    .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${SEE_THROUGH}`);
+}
+
 // Añade viento (y translucidez) a un material de hojas.
 //  amount: balanceo general   flutter: temblor rápido de las hojas   base: altura extra
 function foliageMaterial(material, { amount, flutter, base = 0, name }) {
   material.onBeforeCompile = (shader) => {
+    seeThrough(shader);
     shader.uniforms.uTime = windTime;
     Object.assign(shader.uniforms, foliageLight);
     shader.vertexShader = shader.vertexShader
@@ -104,7 +124,7 @@ function pineCanopyGeometry() {
     const branches = 8 - Math.floor(t * 4);
     for (let j = 0; j < branches; j++) {
       const len = radius * (0.85 + rand() * 0.3);
-      const g = new THREE.PlaneGeometry(0.3 + radius * 0.5, len);
+      const g = new THREE.PlaneGeometry(0.06 + radius * 0.72, len); // estrecha arriba: sin puntas sueltas
       g.rotateX(-Math.PI / 2);
       g.translate(0, 0, -len / 2);
       g.rotateX(-0.42 - rand() * 0.2); // caen hacia abajo
@@ -113,6 +133,8 @@ function pineCanopyGeometry() {
       parts.push(g);
     }
   }
+  // guía: el brote vertical del extremo (dos tarjetas cruzadas)
+  for (const r of [0, Math.PI / 2]) parts.push(new THREE.PlaneGeometry(0.16, 0.2).rotateY(r).translate(0, 0.98, 0));
   const geo = mergeGeometries(parts);
   const pos = geo.attributes.position;
   const nor = geo.attributes.normal;
@@ -165,6 +187,8 @@ function treeResources(sets) {
   }
   trunkGeo.computeVertexNormals();
   const trunkMat = pbrMaterial(sets.bark, { repeat: [1, 3], normalScale: 1.4 });
+  trunkMat.onBeforeCompile = seeThrough;
+  trunkMat.customProgramCacheKey = () => 'trunk';
 
   const leafMat = foliageMaterial(new THREE.MeshStandardMaterial({
     map: tex.leaves, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8, vertexColors: true,

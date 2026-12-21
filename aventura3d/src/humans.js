@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const BASE = './res/characters/';
@@ -27,7 +28,7 @@ export function humansLoaded() {
 }
 
 export async function loadHumans(manager) {
-  const loader = new GLTFLoader(manager);
+  const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder); // animaciones comprimidas
   const tex = new THREE.TextureLoader(manager);
   const loadTex = async (file) => {
     const t = await tex.loadAsync(BASE + file);
@@ -42,8 +43,8 @@ export async function loadHumans(manager) {
     ...HAIRS.map((h) => loader.loadAsync(`${BASE}${h}.gltf`)),
   ]);
   const skins = {
-    female: { light: await loadTex('T_Superhero_Female_Light_BaseColor.png'), dark: await loadTex('T_Superhero_Female_Dark_BaseColor.png') },
-    male: { light: await loadTex('T_Superhero_Male_Ligh.png'), dark: await loadTex('T_Superhero_Male_Dark.png') },
+    female: { light: await loadTex('T_Superhero_Female_Light_BaseColor.webp'), dark: await loadTex('T_Superhero_Female_Dark_BaseColor.webp') },
+    male: { light: await loadTex('T_Superhero_Male_Ligh.webp'), dark: await loadTex('T_Superhero_Male_Dark.webp') },
   };
   const clips = new Map();
   for (const c of anims.animations) if (CLIPS.includes(c.name)) clips.set(c.name, c);
@@ -99,7 +100,6 @@ function addOutfitAttribute(mesh, model, look) {
     belt: new THREE.Color(look.belt ?? '#6b4423'),
     dress: new THREE.Color(look.dress ?? look.top ?? '#7a4b8f'),
   };
-  for (const c of Object.values(colors)) c.convertSRGBToLinear();
   const out = new Float32Array(pos.count * 4);
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);

@@ -42,7 +42,7 @@ export async function openPage(browser, url, { width = 1920, height = 1080, wait
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   const errors = [];
-  page.on('console', (m) => { if (m.type() === 'error' || /THREE\.|WebGL|shader/i.test(m.text()) && m.type() === 'warning') errors.push(`${m.type()}: ${m.text().slice(0, 400)}`); });
+  page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /THREE\.|WebGL|shader/i.test(m.text()))) errors.push(`${m.type()}: ${m.text().slice(0, 400)}`); });
   page.on('pageerror', (e) => errors.push(`excepción: ${e.message}`));
   page.on('requestfailed', (r) => errors.push(`petición fallida: ${r.url()}`));
   await page.goto(url);
