@@ -143,3 +143,20 @@ Repetido desde cero después de corregir: `npm test` (63 de 63, y la historia 8 
 
 Sin probar: Firefox, un mando físico, cuatro ventanas de navegador a la vez (sí cuatro jugadores
 automáticos), un ordenador modesto y el servidor real de Render.
+
+## Después del examen — Retos de la isla (22-12-2026)
+
+El Templo, la Torre, el Círculo y el Lago tienen reto, enemigo y tesoro propios, en solitario y en línea.
+
+- `npm test`: 85 de 85. Un robot supera cada reto solo con órdenes de jugador y los enemigos sueltos
+  (8 a 60 s), también en línea con 150 ms y 2 % de pérdida. `online-10min.mjs 3`: sin problemas.
+- En el navegador: `menus`, `imprevistos`, `dos-ventanas` y `pantallas` pasan. `mando.mjs` falla en las
+  ventanas de prueba (también con la versión anterior) porque ahí el juego iba a 1 fotograma por
+  segundo; no se sabe por qué. Los mismos pasos en el navegador de la app funcionan, a 100-160 fps.
+- Rendimiento (p95, 1080p, alta): templo 7,4 · torre 7,1 · círculo 11,6 · lago 7,6 ms.
+- Aldea de día: 14-16 ms de p95 frente a 9,5 de la versión anterior medida ese mismo rato. No se ha
+  encontrado una causa en los retos (quitarlos no cambia nada). Los enemigos se dejan de dibujar
+  ahora a 110 m en vez de 150, que ahorra parte; falta repetir la medida a 1080p.
+- Una vez, de unas 40 cargas, los árboles de hoja ancha salieron sin copa. No se pudo repetir. Arreglo
+  por la causa más probable: las texturas dibujadas van en memoria normal. Lo vigila `texturas.mjs`.
+- Falta: `aguante.mjs` (10 minutos) no se ha repetido con los retos.

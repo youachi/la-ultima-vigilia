@@ -61,7 +61,16 @@ Las teclas, el volumen, la sensibilidad y la calidad se cambian en **Opciones**.
    el arco; y déjale bombas en su camino.
 4. Lleva la luz al faro.
 
-Hay además tres encargos en la aldea con recompensa. Las flechas y las bombas se recuperan solas.
+Fuera de la historia hay **cuatro retos**, cada uno con enemigos propios y un cofre con un tesoro:
+
+| Sitio | Reto | Enemigo | Tesoro |
+|---|---|---|---|
+| Templo de los Vientos | tocar las cuatro campanas antes de que se apague la primera | vilano: cae en picado | Pluma: un segundo salto en el aire |
+| Torre del Sur | subir de losa en losa | rodapiedra: parece una roca y embiste | Catalejo: el mapa enseña monedas y corazones |
+| Círculo de Piedras | repetir la canción de las piedras | candelilla: dispara y desaparece | Anillo: el tercer golpe suelta una onda |
+| Lago del Ciervo | encender tres faroles saltando por los nenúfares | carpa: salta del agua | Escama: nadar más deprisa y cansarse la mitad |
+
+Hay además cuatro encargos en la aldea con recompensa; el de Mirta pide los cuatro tesoros. Las flechas y las bombas se recuperan solas.
 En grupo los enemigos aguantan más, y quien cae puede ser reanimado durante 30 segundos.
 
 ## Publicarlo en internet (gratis)
@@ -108,6 +117,8 @@ quedan en `tests/salida/`):
 | `node tests/navegador/imprevistos.mjs` | cerrar en pleno salto, partida guardada rota, reinicio de la tarjeta gráfica |
 | `node tests/navegador/mando.mjs` | menús y juego con un mando simulado, opciones y teclas |
 | `node tests/navegador/seis-lugares.mjs` | seis sitios de la isla, de día y de noche |
+| `node tests/navegador/retos.mjs` | los cuatro retos, sus enemigos y el mapa: fotos y rendimiento |
+| `node tests/navegador/texturas.mjs` | que hojas y pinos llegan enteros a la tarjeta gráfica |
 | `node tests/navegador/gente.mjs` y `detalle.mjs` | retratos de los habitantes; personajes, enemigos y agua de cerca |
 | `node tests/navegador/primera-visita.mjs` | cuánto descarga y cuánto tarda en abrirse |
 | `node tests/navegador/recorrido.mjs` | capturas y rendimiento en 9 lugares y en combate |
@@ -131,6 +142,8 @@ aventura3d/
 │   │   ├── dungeon-data.js   LA CRIPTA COMO DATOS: salas, puertas, cofres, bloques
 │   │   ├── npcs-data.js      LOS HABITANTES COMO DATOS: aspecto, posición y frases
 │   │   ├── quests-data.js    LAS MISIONES COMO DATOS: historia y encargos
+│   │   ├── challenges-data.js LOS RETOS COMO DATOS: piezas, enemigos, tiempos y tesoros
+│   │   ├── challenges.js, enemies-island.js   reglas de los retos y sus enemigos
 │   │   ├── simulation.js     une todo: golpes, flechas, bombas, puzles, objetos
 │   │   ├── player.js, enemies.js, boss.js, npc.js, dungeon.js, interactions.js
 │   │   ├── physics.js, terrain.js, world-gen.js   suelo, choques, relieve, árboles
