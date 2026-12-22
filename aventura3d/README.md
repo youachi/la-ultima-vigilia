@@ -21,7 +21,7 @@ npm start
 Abre http://localhost:3000. Hace falta un navegador reciente (Chrome, Edge o Firefox) con la
 aceleración gráfica encendida.
 
-- **En solitario:** «Empezar la aventura». Se guarda sola en tu navegador. Si la abres en dos pestañas,
+- **En solitario:** «Nueva partida». Se guarda sola en tu navegador. Si la abres en dos pestañas,
   sigue la última y la otra se aparta.
 - **En línea:** «Partida en línea» → «Crear una partida nueva» → «Copiar el enlace para invitar».
   Quien lo abra solo tiene que elegir nombre y ropa. También vale el código de 5 letras.
