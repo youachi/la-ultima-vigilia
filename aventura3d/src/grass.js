@@ -6,7 +6,7 @@
 // Así parece que el mundo entero está cubierto de hierba.
 // Para cada brizna el shader lee la altura del suelo (heightTex) y cuánta hierba debe haber
 // ahí (groundTex). Las ráfagas de viento son ruido que se desplaza por el campo, y la hierba
-// se aparta alrededor de Tavi.
+// se aparta alrededor de Maren.
 
 import * as THREE from 'three';
 import { GRID_WORLD } from './terrain-grid.js';
@@ -139,7 +139,7 @@ function makeMaterial(grid, kind, field) {
         float gust = gNoise(wp * 0.035 - uWind * uTime * 0.9);
         float bend = (0.12 + 0.88 * gust * gust) * ${flower ? '0.45' : '0.85'} + 0.06 * sin(uTime * 5.0 + aSeed.x * 60.0);
         vec2 push = uWind * bend;
-        // la hierba se aparta alrededor de Tavi
+        // la hierba se aparta alrededor de Maren
         vec2 away = wp - uPlayer.xz;
         float pd = length(away);
         float pp = (1.0 - smoothstep(0.25, 1.25, pd)) * (1.0 - smoothstep(1.0, 2.5, abs(uPlayer.y - ground)));
@@ -216,7 +216,7 @@ export function createGrass(scene, grid) {
       blades.material.userData.uniforms.uField.value = c.field;
       flowers.material.userData.uniforms.uField.value = c.field * 0.85;
     },
-    // camera: para el contraluz; sunDir/sunColor: del cielo; player: posición de Tavi
+    // camera: para el contraluz; sunDir/sunColor: del cielo; player: posición de Maren
     update(time, player, camera, sunDir, sunColor) {
       shared.uTime.value = time;
       shared.uPlayer.value.set(player.x, player.y, player.z);

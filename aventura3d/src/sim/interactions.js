@@ -32,7 +32,7 @@ export function interactionFor(p, s) {
     if (best) return { kind: 'talk', id: best.id, label: `Hablar con ${best.name}` };
     if (near(p, D.entrance, 1.9)) return { kind: 'enter', label: 'Bajar a la cripta' };
     if (s.flags.has('luz') && !s.flags.has('faro') && near(p, WORLD.lighthouse, WORLD.lighthouse.r + 2.2)) {
-      return { kind: 'light', label: 'Devolver la luz al faro' };
+      return { kind: 'light', label: 'Encender el faro' };
     }
     return challengeInteraction(p, s);
   }

@@ -1,4 +1,4 @@
-// Dibujo de cosas pequeñas: monedas, corazones, el corazón de luz, flechas, bolas de niebla y
+// Dibujo de cosas pequeñas: monedas, corazones, el ascua del faro, flechas, bolas de niebla y
 // bombas. Todas las del mismo tipo comparten geometría y material.
 
 import * as THREE from 'three';

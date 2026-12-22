@@ -5,7 +5,7 @@
 //
 // Plano (norte arriba):
 //
-//                 [ 8 Tragaluz ]
+//                 [ 8 Extinto ]
 //   [ 7 Grieta ]--[ 6 Llamas   ]--[ 5 Arco    ]
 //                       |               |
 //   [ 3 Nido   ]--[ 2 Pilares  ]--[ 4 Bloques ]
@@ -39,7 +39,7 @@ export const DUNGEON = {
     { id: 'arco', name: 'Cámara del Arco', x0: 2010, x1: 2030, z0: -50, z1: -30, h: 6 },
     { id: 'llamas', name: 'Sala de las Llamas', x0: 1990, x1: 2010, z0: -50, z1: -30, h: 6 },
     { id: 'grieta', name: 'La Grieta', x0: 1970, x1: 1990, z0: -50, z1: -30, h: 5 },
-    { id: 'tragaluz', name: 'Guarida del Tragaluz', x0: 1984, x1: 2016, z0: -78, z1: -50, h: 10 },
+    { id: 'tragaluz', name: 'Cámara del Extinto', x0: 1984, x1: 2016, z0: -78, z1: -50, h: 10 },
   ],
 
   // Huecos entre salas. dir: 'ns' = se cruza de norte a sur; 'ew' = de este a oeste.
@@ -53,7 +53,7 @@ export const DUNGEON = {
     { id: 'reja-ojo', x: 2010, z: -40, dir: 'ew', flag: 'abierta:ojo' },
     { id: 'reja-atajo', x: 2000, z: -30, dir: 'ns', flag: 'abierta:llamas' },
     { id: 'reja-grieta', x: 1990, z: -40, dir: 'ew', flag: 'abierta:llamas' },
-    { id: 'jefe', x: 2000, z: -50, dir: 'ns', flag: 'abierta:jefe', key: 'llave-grande', label: 'el portón del Tragaluz' },
+    { id: 'jefe', x: 2000, z: -50, dir: 'ns', flag: 'abierta:jefe', key: 'llave-grande', label: 'el portón del Extinto' },
   ],
 
   // Muro agrietado: divide la sala 7. Solo cae con una bomba.
@@ -73,10 +73,10 @@ export const DUNGEON = {
 
   // Cofres. need: marca necesaria para que aparezca. gives: marca que da.
   chests: [
-    { id: 'cofre-llave', x: 1974, z: -20, facing: -Math.PI / 2, need: 'limpio:nido', gives: 'llave', text: '¡Una llave! Abrirá alguna puerta de la cripta.' },
-    { id: 'cofre-arco', x: 2020, z: -46, facing: Math.PI, gives: 'arco', text: '¡El arco del Vigía! Elígelo con Q y dispara con F o el botón derecho.' },
-    { id: 'cofre-bombas', x: 1984, z: -46, facing: Math.PI, gives: 'bombas', text: '¡Una bolsa de bombas! Elígelas con Q, suéltalas con F... y apártate.' },
-    { id: 'cofre-llave-grande', x: 1973, z: -40, facing: -Math.PI / 2, gives: 'llave-grande', text: '¡La llave grande! Abre el portón de la Sala de las Llamas.' },
+    { id: 'cofre-llave', x: 1974, z: -20, facing: -Math.PI / 2, need: 'limpio:nido', gives: 'llave', text: 'Una llave de hierro. Abrirá alguna puerta de la cripta.' },
+    { id: 'cofre-arco', x: 2020, z: -46, facing: Math.PI, gives: 'arco', text: 'El arco del Vigía. Elígelo con Q y dispara con F o el botón derecho.' },
+    { id: 'cofre-bombas', x: 1984, z: -46, facing: Math.PI, gives: 'bombas', text: 'Cargas de pólvora. Elígelas con Q, suéltalas con F y ponte a cubierto.' },
+    { id: 'cofre-llave-grande', x: 1973, z: -40, facing: -Math.PI / 2, gives: 'llave-grande', text: 'La llave grande. Abre el portón de la Sala de las Llamas.' },
   ],
 
   // Bloques que se empujan en pasos de 2 m, y placas que hay que tapar con ellos

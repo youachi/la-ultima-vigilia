@@ -137,7 +137,7 @@ export async function startServer(options = {}) {
       const target = rooms.get(code);
       if (msg.k === 'resume') {
         const m = target?.resume(link, msg.token);
-        if (!m) return fail('Esa partida ya se ha cerrado. Lo conseguido está guardado: en «Jugar con amigos» podéis seguirla.', 'caducada');
+        if (!m) return fail('Esa partida ya se ha cerrado. Lo conseguido está guardado: en «Partida en línea» podéis seguirla.', 'caducada');
         room = target;
         member = m;
         return undefined;
@@ -201,7 +201,7 @@ export async function startServer(options = {}) {
     http.listen(config.port, config.host, resolve);
   });
   const { port } = http.address();
-  config.log(`Nimbra en marcha: http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${port}`);
+  config.log(`Halmar en marcha: http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${port}`);
 
   return {
     port, rooms, http, url: `http://127.0.0.1:${port}/`,

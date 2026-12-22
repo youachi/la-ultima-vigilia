@@ -240,7 +240,7 @@ export class Game {
     const accept = input.wasPressed('start');
     switch (this.state) {
       case 'title':
-        input.yaw += dt * 0.15; // la cámara da vueltas alrededor de Tavi
+        input.yaw += dt * 0.15; // la cámara da vueltas alrededor de Maren
         if (accept) this.continueGame();
         break;
       case 'online':
@@ -442,7 +442,7 @@ export class Game {
       case 'splash': sfx.splash(v); effects.splash(e.x, 0, e.z); break;
       case 'tired': if (e.p === me.id) sfx.tired(); break;
       case 'empty':
-        if (e.p === me.id) { sfx.empty(); ui.toast(ITEMS[me.item] === 'arco' ? 'Sin flechas: se recuperan solas' : 'Sin bombas: se recuperan solas'); }
+        if (e.p === me.id) { sfx.empty(); ui.toast(ITEMS[me.item] === 'arco' ? 'Sin flechas: se recuperan solas' : 'Sin pólvora: se recupera sola'); }
         break;
       case 'hurt':
         sfx.hurt(v);
@@ -481,7 +481,7 @@ export class Game {
         sfx.solved(Math.max(v, 0.6));
         effects.sparkle(e.x, e.y, e.z, '#8fe3ff', 36);
         effects.ring(e.x, e.y - 0.6, e.z, 4, '#8fe3ff', 0.9);
-        ui.showBanner(`Reto superado`);
+        ui.showBanner('Prueba superada');
         break;
       case 'sealed': if (e.p === me.id) { sfx.locked(); ui.toast(`${challenge(e.id).hint}.`, 5000); } break;
       case 'prize':
@@ -510,7 +510,7 @@ export class Game {
         effects.boom(D.boss.x, D.floor + 1, D.boss.z);
         effects.sparkle(D.boss.x, D.floor + 1.5, D.boss.z, '#ffe3a0', 40);
         this.cameraRig.shake(1);
-        ui.showBanner('El Tragaluz ha caído');
+        ui.showBanner('El Extinto ha caído');
         break;
       case 'spit': sfx.spit(v); break;
       case 'pop': sfx.pop(v); effects.sparkle(e.x, e.y, e.z, '#c7b8dc', 6); break;
@@ -522,13 +522,13 @@ export class Game {
         const kind = e.kind;
         sfx[kind](v);
         effects.sparkle(e.x, e.y, e.z, { coin: '#ffcd75', heart: '#e0435a', light: '#fff2c0' }[kind], kind === 'light' ? 40 : 9);
-        if (kind === 'light') ui.showCard('El corazón de luz', 'Late en tus manos, tibio. Hay que llevarlo al faro de la colina.');
+        if (kind === 'light') ui.showCard('El ascua del faro', 'Arde sin consumirse. Hay que llevarla al faro de la colina.');
         break;
       }
       case 'region': if (e.p === me.id) { ui.showBanner(e.name); this.requestSave(); } break;
       case 'quest': sfx.quest(); ui.questChanged(); break;
       case 'ending': this.startEnding(); break;
-      case 'roar': sfx.roar(1); this.cameraRig.shake(0.8); if (e.phase === 1) ui.showBanner('El Tragaluz'); break;
+      case 'roar': sfx.roar(1); this.cameraRig.shake(0.8); if (e.phase === 1) ui.showBanner('El Extinto'); break;
       case 'slam': sfx.boom(0.8 * v); effects.ring(e.x, e.y, e.z, e.r, '#ffd98a', 0.4); effects.dust(e.x, e.y, e.z, 24); this.cameraRig.shake(0.8 * v); break;
       case 'charge': sfx.charge(v); break;
       case 'puff': effects.puff(e.x, e.y, e.z); break;

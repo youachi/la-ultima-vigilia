@@ -10,7 +10,7 @@ import { keysFor, keyName } from './settings.js';
 const $ = (id) => document.getElementById(id);
 const HEART_PATH = 'M8 14 C3 10 0 7.5 0 4.5 C0 2 2 0 4.3 0 C5.8 0 7.2 .9 8 2.2 C8.8 .9 10.2 0 11.7 0 C14 0 16 2 16 4.5 C16 7.5 13 10 8 14 Z';
 const STAMINA_LEN = 2 * Math.PI * 16; // longitud del círculo de la rueda de resistencia
-const ITEM_INFO = { arco: { icon: '🏹', name: 'Arco' }, bombas: { icon: '💣', name: 'Bombas' } };
+const ITEM_INFO = { arco: { name: 'Arco' }, bombas: { name: 'Pólvora' } };
 
 let shown = {};             // lo último escrito en cada sitio: solo se toca la página si cambia
 let staminaVisibleT = 0;
@@ -57,7 +57,7 @@ export function resetHud() {
 // En el título: "Continuar" solo si hay una partida guardada
 export function setTitleSave(save) {
   $('btn-continue').hidden = !save;
-  $('btn-new').textContent = save ? 'Partida nueva' : 'Empezar la aventura';
+  $('btn-new').textContent = 'Nueva partida';
   $('save-info').textContent = save ? `${save.region} · ${save.coins} monedas · ${formatDate(save.savedAt)}` : '';
 }
 export const formatDate = (t) => new Date(t).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
@@ -117,7 +117,7 @@ export const setGameOverCoins = (n) => { $('go-coins').textContent = n; };
 
 export function showEnding(session) {
   const names = [...session.players.values()].map((p) => p.name).filter(Boolean);
-  $('ending-names').textContent = names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0] ?? 'Tavi';
+  $('ending-names').textContent = names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0] ?? 'Maren';
 }
 
 // ---------------- En cada fotograma ----------------
@@ -151,14 +151,14 @@ export function updateHud(game, dt) {
   const item = session.flags.has(ITEMS[p.item]) ? ITEMS[p.item] : null;
   show('item', !!item);
   if (item) {
-    text('item-icon', ITEM_INFO[item].icon);
+    $('item-icon').className = item; // el dibujo está en style.css
     text('item-name', ITEM_INFO[item].name);
     text('item-count', item === 'arco' ? p.arrows : p.bombs);
     text('item-keys', `${keyName(keysFor('use')[0])} usar${ITEMS.filter((i) => session.flags.has(i)).length > 1 ? ` · ${keyName(keysFor('item')[0])} cambiar` : ''}`);
   }
   show('crosshair', !!p.aiming);
 
-  text('quest-text', mainStep(session)?.text ?? 'El faro brilla. La isla es toda vuestra.');
+  text('quest-text', mainStep(session)?.text ?? 'El faro vuelve a arder. La isla es vuestra.');
 
   // Compañeros
   if (session.online) {

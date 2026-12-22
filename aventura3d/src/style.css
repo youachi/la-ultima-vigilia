@@ -74,7 +74,6 @@ kbd { background: #333c57; border-radius: 4px; padding: 1px 6px; font-family: sy
 
 #item { position: absolute; right: 26px; bottom: 24px; display: flex; align-items: center; gap: 12px; font-family: system-ui, sans-serif; font-size: 16px;
   background: rgba(26, 28, 44, 0.65); border: 1px solid rgba(255, 205, 117, 0.45); padding: 10px 16px; border-radius: 12px; }
-#item-icon { font-size: 28px; }
 #item-count { color: var(--gold); font-weight: bold; }
 #item small { color: var(--soft); }
 
@@ -110,7 +109,7 @@ kbd { background: #333c57; border-radius: 4px; padding: 1px 6px; font-family: sy
 /* ---------------- Menús ---------------- */
 .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; text-align: center; color: var(--light); gap: 10px; }
 .title { background: linear-gradient(180deg, rgba(26, 28, 44, 0.15), rgba(26, 28, 44, 0.7)); text-shadow: 0 3px 8px rgba(0, 0, 0, 0.6); }
-.title h1 { font-size: clamp(56px, 9vh, 96px); margin: 0; letter-spacing: 10px; color: var(--gold); }
+.title h1 { font-size: clamp(34px, min(8.5vh, 7vw), 84px); margin: 0; letter-spacing: 0.09em; text-align: center; color: var(--gold); }
 .title h2 { font-size: 26px; margin: 0 0 14px; font-weight: normal; letter-spacing: 2px; color: var(--sky); }
 .title > p { margin: 0 0 18px; font-size: 18px; line-height: 1.5; }
 .menu { background: rgba(14, 15, 26, 0.55); }
@@ -191,7 +190,7 @@ button.quiet { background: transparent; border-color: rgba(255, 255, 255, 0.2); 
   #help { display: none; }
 }
 @media (max-height: 560px) { /* ventana baja o móvil tumbado: todo más compacto */
-  .title h1 { font-size: 40px; }
+  .title h1 { font-size: 30px; }
   .title h2 { font-size: 18px; margin: 0 0 4px; }
   .title > p { display: none; }
   .buttons { gap: 6px; }
@@ -202,3 +201,8 @@ button.quiet { background: transparent; border-color: rgba(255, 255, 255, 0.2); 
 @media (prefers-reduced-motion: reduce) {
   #hearts.low .heart, #dialog-next { animation: none; }
 }
+
+/* Dibujos del objeto en la mano: sencillos y de un solo color */
+#item-icon { width: 34px; height: 34px; background: center / contain no-repeat; }
+#item-icon.arco { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23f4e6c4' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M9 3c13 3 13 23 0 26M9 3v26' /%3E%3Cpath d='M4 16h24m-5-4 5 4-5 4' stroke='%23ffcd75'/%3E%3C/svg%3E"); }
+#item-icon.bombas { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23f4e6c4' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='8' y='11' width='16' height='17' rx='3'/%3E%3Cpath d='M8 17h16M8 23h16'/%3E%3Cpath d='M16 11c0-5 4-3 6-7' stroke='%23ffcd75'/%3E%3C/svg%3E"); }

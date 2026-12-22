@@ -1,7 +1,8 @@
-# Tavi y los Faros de Nimbra
+# La última vigilia
 
 Aventura de acción en una isla abierta en 3D, para **1 a 4 personas**, en el navegador. La niebla
-se ha tragado los faros de Nimbra y Tavi, aprendiz de cartógrafa, sale a averiguar por qué.
+cerca la isla de Halmar, los faros se han apagado y ningún barco vuelve. Maren, cartógrafa, parte en
+busca de la luz que les falta.
 
 Historia, personajes, isla, música y sonidos son originales. Las texturas y los cuerpos animados
 son recursos libres (CC0): ver [public/res/CREDITS.md](public/res/CREDITS.md).
@@ -22,7 +23,7 @@ aceleración gráfica encendida.
 
 - **En solitario:** «Empezar la aventura». Se guarda sola en tu navegador. Si la abres en dos pestañas,
   sigue la última y la otra se aparta.
-- **Con amigos:** «Jugar con amigos» → «Crear una partida nueva» → «Copiar el enlace para invitar».
+- **En línea:** «Partida en línea» → «Crear una partida nueva» → «Copiar el enlace para invitar».
   Quien lo abra solo tiene que elegir nombre y ropa. También vale el código de 5 letras.
   - Con `npm start`, el servidor solo se ve desde tu propio ordenador (puedes probarlo con dos
     ventanas). Para jugar con alguien de fuera hay que publicarlo: mira «Publicarlo en internet».
@@ -54,23 +55,23 @@ Las teclas, el volumen, la sensibilidad y la calidad se cambian en **Opciones**.
 
 ## Cómo se juega
 
-1. Habla con Maese Ilen, en la aldea. La marca amarilla señala siempre el siguiente objetivo.
+1. Habla con Aldren, en la aldea. La marca amarilla señala siempre el siguiente objetivo.
 2. Baja a la **Cripta del Vigía**: llaves, bloques que se empujan, antorchas que se encienden con
    flechas, un muro agrietado... Si un bloque se queda mal, la palanca de la pared lo devuelve.
-3. Vence al **Tragaluz**. Tiene tres fases: esquiva su golpe y ataca cuando se maree; derríbalo con
+3. Vence al **Extinto**. Tiene tres fases: esquiva su golpe y ataca cuando se maree; derríbalo con
    el arco; y déjale bombas en su camino.
-4. Lleva la luz al faro.
+4. Lleva el ascua al faro.
 
 Fuera de la historia hay **cuatro retos**, cada uno con enemigos propios y un cofre con un tesoro:
 
 | Sitio | Reto | Enemigo | Tesoro |
 |---|---|---|---|
-| Templo de los Vientos | tocar las cuatro campanas antes de que se apague la primera | vilano: cae en picado | Pluma: un segundo salto en el aire |
-| Torre del Sur | subir de losa en losa | rodapiedra: parece una roca y embiste | Catalejo: el mapa enseña monedas y corazones |
-| Círculo de Piedras | repetir la canción de las piedras | candelilla: dispara y desaparece | Anillo: el tercer golpe suelta una onda |
-| Lago del Ciervo | encender tres faroles saltando por los nenúfares | carpa: salta del agua | Escama: nadar más deprisa y cansarse la mitad |
+| Santuario de las Campanas | hacer sonar las cuatro campanas antes de que se apague la primera | vilano: cae en picado | Pluma de azor: un segundo salto en el aire |
+| Torre de los Caídos | subir de losa en losa | rodapiedra: parece una roca y embiste | Catalejo: el mapa enseña monedas y corazones |
+| Círculo de los Juramentos | repetir el canto de las piedras | candelilla: dispara y desaparece | Anillo del juramento: el tercer golpe suelta una onda |
+| Lago de los Ahogados | encender tres faroles saltando por los nenúfares | carpa: salta del agua | Escama negra: nadar más deprisa y cansarse la mitad |
 
-Hay además cuatro encargos en la aldea con recompensa; el de Mirta pide los cuatro tesoros. Las flechas y las bombas se recuperan solas.
+Hay además cuatro encargos en la aldea con recompensa; el de Edda pide las cuatro reliquias. Las flechas y las bombas se recuperan solas.
 En grupo los enemigos aguantan más, y quien cae puede ser reanimado durante 30 segundos.
 
 ## Publicarlo en internet (gratis)
@@ -118,6 +119,7 @@ quedan en `tests/salida/`):
 | `node tests/navegador/mando.mjs` | menús y juego con un mando simulado, opciones y teclas |
 | `node tests/navegador/seis-lugares.mjs` | seis sitios de la isla, de día y de noche |
 | `node tests/navegador/retos.mjs` | los cuatro retos, sus enemigos y el mapa: fotos y rendimiento |
+| `node tests/navegador/textos.mjs` | título, diálogos, mapa y final; navegador invisible, no abre ventanas |
 | `node tests/navegador/texturas.mjs` | que hojas y pinos llegan enteros a la tarjeta gráfica |
 | `node tests/navegador/gente.mjs` y `detalle.mjs` | retratos de los habitantes; personajes, enemigos y agua de cerca |
 | `node tests/navegador/primera-visita.mjs` | cuánto descarga y cuánto tarda en abrirse |

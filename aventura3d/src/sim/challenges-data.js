@@ -1,10 +1,10 @@
 // Los cuatro retos de la isla, como DATOS: dónde está cada pieza, qué enemigos hay y qué tesoro
 // se gana. Las reglas están en challenges.js y el dibujo en views/challenge-view.js.
 //
-//   Templo de los Vientos   contrarreloj: las cuatro campanas encendidas a la vez
-//   Torre del Sur           escalada: de losa en losa por fuera de la torre
-//   Círculo de Piedras      memoria: repetir la melodía de las piedras
-//   Lago del Ciervo         saltos: encender tres faroles pasando por los nenúfares
+//   Santuario de las Campanas   contrarreloj: las cuatro campanas encendidas a la vez
+//   Torre de los Caídos           escalada: de losa en losa por fuera de la torre
+//   Círculo de los Juramentos      memoria: repetir la melodía de las piedras
+//   Lago de los Ahogados         saltos: encender tres faroles pasando por los nenúfares
 //
 // Alturas: "y" es la altura sobre el terreno que hay en "base" (o en la propia pieza si no se
 // dice). En el lago, "abs" es la altura desde el nivel del agua.
@@ -23,12 +23,12 @@ const slabs = Array.from({ length: 12 }, (_, i) => {
 export const CHALLENGES = [
   {
     id: 'templo',
-    place: 'Templo de los Vientos',
-    name: 'Las campanas del viento',
+    place: 'Santuario de las Campanas',
+    name: 'El toque de difuntos',
     area: { x: 400, z: -60, r: 32 },
-    hint: 'Toca las cuatro campanas antes de que se apague la primera',
+    hint: 'Haz sonar las cuatro campanas antes de que se apague la primera',
     chest: { x: 400, z: -62.8, y: 0.5, base: { x: 400, z: -60 }, facing: Math.PI },
-    prize: { flag: 'pluma', icon: '🪶', name: 'Pluma del viento', text: '¡La Pluma del viento! Pulsa saltar otra vez en el aire para dar un segundo salto.' },
+    prize: { flag: 'pluma', name: 'Pluma de azor', text: 'La Pluma de azor. Pulsa saltar otra vez en el aire para dar un segundo salto.' },
     enemies: [['vilano', 393, -66], ['vilano', 407, -66], ['vilano', 401, -53]],
     // campanas colgadas de un poste. dir: hacia dónde sale el brazo (radianes)
     bells: [{ x: 400, z: -67.6 }, { x: 408.6, z: -60 }, { x: 400, z: -51.6 }, { x: 391.6, z: -60 }],
@@ -36,23 +36,23 @@ export const CHALLENGES = [
   },
   {
     id: 'torre',
-    place: 'Torre del Sur',
-    name: 'La torre sin escalera',
+    place: 'Torre de los Caídos',
+    name: 'El ascenso',
     area: { x: 120, z: 260, r: 22 },
-    hint: 'Sube hasta lo alto saltando de losa en losa',
+    hint: 'Sube hasta lo alto de la torre por las losas',
     chest: { x: 120, z: 260, y: TOWER.h, base: TOWER, facing: Math.PI, open: true }, // open: sin sello
-    prize: { flag: 'catalejo', icon: '🔭', name: 'Catalejo del Vigía', text: '¡El Catalejo del Vigía! Ahora el mapa enseña las monedas y los corazones que te faltan.' },
+    prize: { flag: 'catalejo', name: 'Catalejo del Vigía', text: 'El Catalejo del Vigía. El mapa muestra ahora las monedas y los corazones que te faltan.' },
     enemies: [['rodapiedra', 113, 261], ['rodapiedra', 126, 250], ['rodapiedra', 121, 270]],
     slabs,
   },
   {
     id: 'circulo',
-    place: 'Círculo de Piedras',
-    name: 'La canción de las piedras',
+    place: 'Círculo de los Juramentos',
+    name: 'El canto de las piedras',
     area: { x: -260, z: 210, r: 26 },
-    hint: 'Escucha a las piedras en el altar',
+    hint: 'Escucha el canto en el altar y repítelo',
     chest: { x: -260, z: 213.6, y: 0, facing: Math.PI },
-    prize: { flag: 'eco', icon: '🔔', name: 'Anillo del eco', text: '¡El Anillo del eco! Tu tercer golpe seguido suelta una onda que alcanza a todo lo que te rodea.' },
+    prize: { flag: 'eco', name: 'Anillo del juramento', text: 'El Anillo del juramento. Tu tercer golpe seguido libera una onda que hiere a todo lo que te rodea.' },
     enemies: [['candelilla', -254, 212], ['candelilla', -266, 208]],
     altar: { x: -260, z: 210 },
     // las ocho piedras del círculo, en orden de nota (de grave a aguda). Son ruinas de world-data.js
@@ -68,12 +68,12 @@ export const CHALLENGES = [
   },
   {
     id: 'lago',
-    place: 'Lago del Ciervo',
-    name: 'Los faroles del lago',
+    place: 'Lago de los Ahogados',
+    name: 'Luces para los ahogados',
     area: { x: 230, z: 141, r: 34 },
     hint: 'Enciende los tres faroles pasando por los nenúfares',
     chest: { x: 230.5, z: 139.5, abs: 0.6, facing: Math.PI },
-    prize: { flag: 'escama', icon: '🐟', name: 'Escama de carpa', text: '¡La Escama de carpa! Nadas mucho más deprisa y te cansas la mitad.' },
+    prize: { flag: 'escama', name: 'Escama negra', text: 'La Escama negra. Nadas mucho más deprisa y te cansas la mitad.' },
     enemies: [['carpa', 226, 145.5], ['carpa', 236, 142], ['carpa', 231, 131.5]],
     islet: { x: 230.5, z: 139.5, r: 3.2, abs: 0.6 },
     pads: [

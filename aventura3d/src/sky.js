@@ -175,7 +175,7 @@ export function createSky(scene, renderer) {
     scene.environmentIntensity = 0.7 + 0.3 * state.daylight;
   }
 
-  // La luz direccional y su zona de sombras siguen a Tavi (y un poco hacia donde mira la cámara)
+  // La luz direccional y su zona de sombras siguen a Maren (y un poco hacia donde mira la cámara)
   function follow(target, ahead) {
     sun.target.position.set(target.x + ahead.x * 18, target.y, target.z + ahead.z * 18);
     sun.position.copy(sun.target.position).addScaledVector(state.lightDir, 200);
@@ -185,7 +185,7 @@ export function createSky(scene, renderer) {
   return { dome, sun, hemi, state, update, follow };
 }
 
-// Tamaño del mapa de sombras y de la zona con sombras nítidas alrededor de Tavi según la calidad
+// Tamaño del mapa de sombras y de la zona con sombras nítidas alrededor de Maren según la calidad
 export function setShadowQuality(sun, quality) {
   const [size, extent] = { alta: [4096, 60], media: [2048, 50], baja: [1024, 40] }[quality];
   if (sun.shadow.mapSize.x !== size) {

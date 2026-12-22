@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Una aventura en una isla con los faros apagados, para una a cuatro personas." />
+    <meta name="description" content="Una isla cercada por la niebla, un faro sin luz y una última vigilia. Para una a cuatro personas." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a1c2c'/%3E%3Cpath d='M12 27l2-15h4l2 15z' fill='%23f4f4f4'/%3E%3Ccircle cx='16' cy='8' r='4' fill='%23ffcd75'/%3E%3C/svg%3E" />
-    <title>Tavi y los Faros de Nimbra</title>
+    <title>La última vigilia</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -28,7 +28,7 @@
       </svg>
       <div id="crosshair" hidden></div>
       <div id="marker" hidden><i></i><span id="marker-text"></span></div>
-      <div id="boss" hidden><b>El Tragaluz</b><div class="track"><div id="boss-fill"></div></div></div>
+      <div id="boss" hidden><b>El Extinto</b><div class="track"><div id="boss-fill"></div></div></div>
       <div id="banner"></div>
       <div id="prompt" hidden><kbd id="prompt-key">E</kbd><span id="prompt-text"></span><div id="prompt-bar"></div></div>
       <div id="fallen" hidden><span id="fallen-text"></span><div class="track"><div id="fallen-bar"></div></div></div>
@@ -56,25 +56,25 @@
 
     <!-- Menús (ver src/menus.js) -->
     <div id="title-screen" class="overlay title">
-      <h1>TAVI</h1>
-      <h2>y los Faros de Nimbra</h2>
-      <p>La niebla se ha tragado los faros de la isla.<br />Una aprendiz de cartógrafa sale a averiguar por qué.</p>
+      <h1>LA ÚLTIMA VIGILIA</h1>
+      <h2>Los faros de Halmar se han apagado</h2>
+      <p>Once noches sin luz. Ningún barco ha vuelto a puerto.<br />Una cartógrafa parte en busca de la luz que les falta.</p>
       <div id="title-buttons" class="buttons">
         <button id="btn-continue" hidden>Continuar<small id="save-info"></small></button>
-        <button id="btn-new">Empezar la aventura</button>
-        <button id="btn-online">Jugar con amigos</button>
+        <button id="btn-new">Nueva partida</button>
+        <button id="btn-online">Partida en línea</button>
         <button id="btn-options">Opciones</button>
       </div>
       <div id="title-confirm" class="buttons" hidden>
         <p>Si empiezas de nuevo se borra tu partida guardada.</p>
         <button id="btn-new-yes">Empezar de nuevo</button>
-        <button id="btn-new-no">Mejor no</button>
+        <button id="btn-new-no">Cancelar</button>
       </div>
     </div>
 
     <div id="online-screen" class="overlay menu" hidden>
       <div class="panel">
-        <h3>Jugar con amigos</h3>
+        <h3>Partida en línea</h3>
         <p id="online-invite" hidden>Te han invitado a una partida. Elige tu nombre y tu ropa, y pulsa «Entrar».</p>
         <label>Tu nombre <input id="online-name" maxlength="16" placeholder="Viajera" autocomplete="off" /></label>
         <div class="label">Tu ropa</div>
@@ -157,24 +157,24 @@
     </div>
 
     <div id="gameover-screen" class="overlay gameover" hidden>
-      <h1>Tavi ha caído…</h1>
+      <h1>Maren ha caído</h1>
       <p>Conservas todo lo que has conseguido. Monedas: <span id="go-coins">0</span></p>
       <div class="buttons"><button id="btn-retry">Volver a intentarlo</button></div>
     </div>
 
     <div id="ending-screen" class="overlay ending" hidden>
       <div class="lines">
-        <p>El corazón de luz encaja en su sitio con un suspiro.</p>
-        <p>Primero es un parpadeo. Luego, un camino dorado sobre el mar.</p>
-        <p>Muy lejos, entre la niebla, contesta la sirena de un barco.</p>
-        <h1>Nimbra vuelve a tener faro</h1>
-        <p class="names">Gracias, <span id="ending-names">Tavi</span></p>
+        <p>El ascua vuelve a su sitio, y el cristal frío empieza a arder.</p>
+        <p>La luz cruza la niebla y alcanza el mar abierto.</p>
+        <p>A lo lejos, después de once días de silencio, responde la sirena de un barco.</p>
+        <h1>La vigilia ha terminado</h1>
+        <p class="names">La luz fue devuelta por <span id="ending-names">Maren</span></p>
       </div>
       <div class="buttons"><button id="btn-ending">Seguir explorando</button></div>
     </div>
 
     <div id="loading">
-      <div>Cargando la isla de Nimbra…</div>
+      <div>Cargando la isla de Halmar…</div>
       <div id="loading-track"><div id="loading-bar"></div></div>
       <div id="loading-error" role="alert"></div>
     </div>

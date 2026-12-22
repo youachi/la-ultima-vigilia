@@ -2,7 +2,7 @@
 # En Render: New > Blueprint > elige este repositorio. Los pasos están en aventura3d/README.md.
 services:
   - type: web
-    name: faros-de-nimbra
+    name: la-ultima-vigilia
     runtime: node
     region: frankfurt        # el centro de datos europeo (no se puede cambiar después)
     plan: free               # 0,1 CPU, 512 MB; se duerme tras 15 minutos sin nadie

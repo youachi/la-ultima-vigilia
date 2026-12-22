@@ -75,7 +75,7 @@ export function makeGame({ keepSave = false } = {}) {
     },
     hold(...actions) { input.down = new Set(actions); },
     release() { input.down.clear(); },
-    // coloca a Tavi en un punto, quieta y sin invulnerabilidad
+    // coloca a Maren en un punto, quieta y sin invulnerabilidad
     place(x, z) { game.player.respawn(x, z); },
     lookAt(x, z) {
       const p = game.player.pos;

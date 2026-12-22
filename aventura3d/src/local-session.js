@@ -13,7 +13,7 @@ export class LocalSession {
     this.started = true;
     this.phys = new Physics(phys);
     this.sim = new Simulation({ phys: this.phys, save });
-    this.me = this.sim.addPlayer({ name: 'Tavi', look: 0, pos: save?.pos, hp: save?.hp });
+    this.me = this.sim.addPlayer({ name: 'Maren', look: 0, pos: save?.pos, hp: save?.hp });
     this.offset = NO_OFFSET;
   }
 

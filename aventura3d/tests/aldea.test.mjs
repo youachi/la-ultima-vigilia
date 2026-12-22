@@ -64,7 +64,7 @@ test('la partida se guarda y se recupera igual', () => {
   assert.deepEqual([...b.game.collected], [...a.game.collected]);
 });
 
-test('una partida guardada con el mapa antiguo no deja a Tavi atrapada', () => {
+test('una partida guardada con el mapa antiguo no deja a Maren atrapada', () => {
   // posiciones válidas en la isla pequeña que ahora pueden caer en agua, pared o una casa
   const old = [[0, -150], [150, -50], [-70, -30], [180, 0], [12, 19], [-12, 20], [0, 30], [60, 90], [40, -460]];
   for (const [x, z] of old) {

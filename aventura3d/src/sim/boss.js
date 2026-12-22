@@ -1,4 +1,4 @@
-// El Tragaluz: la criatura que robó la luz de los faros. Lleva el corazón de luz dentro de su
+// El Extinto: la criatura que robó la luz de los faros. Lleva el ascua del faro dentro de su
 // caparazón y solo se le puede herir cuando está mareado y lo deja al descubierto.
 // Tiene 3 fases, y cada una pide un objeto distinto:
 //

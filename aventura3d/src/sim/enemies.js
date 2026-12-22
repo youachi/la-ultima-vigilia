@@ -2,7 +2,7 @@
 //  - slime   Babosa de niebla: deambula a saltitos. Tocarla quita medio corazón.
 //  - crab    Cangrejo pinzarroja: persigue, levanta las pinzas (aviso) y pellizca.
 //  - spitter Escupebruma: planta quieta que lanza bolas de niebla. Se puede atacar de lejos.
-//  - boss    El Tragaluz: jefe de la cripta (ver boss.js).
+//  - boss    El Extinto: jefe de la cripta (ver boss.js).
 //
 // update(dt, sim) decide qué hacen. Los daños se piden a la simulación con sim.hurtPlayer().
 

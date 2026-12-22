@@ -173,7 +173,7 @@ export function challengeInteraction(p, s) {
       return { kind: 'sealed', id: c.id, label: 'El cofre está sellado' };
     }
     if (solved(s, c)) continue;
-    if (c === CIRCLE && s.challenges?.phase === 'calla' && near(p, c.altar, 2.6)) return { kind: 'altar', id: c.id, label: 'Escuchar a las piedras' };
+    if (c === CIRCLE && s.challenges?.phase === 'calla' && near(p, c.altar, 2.6)) return { kind: 'altar', id: c.id, label: 'Escuchar el canto' };
     if (c === LAKE) {
       const i = c.lamps.findIndex((l, k) => !s.flags.has(lampFlag(k)) && near(p, { ...l, abs: c.pads[l.pad].abs }, 1.9, 1));
       if (i >= 0) return { kind: 'lamp', id: i, label: 'Encender el farol' };
@@ -225,7 +225,7 @@ function statusText(c, s) {
     return lit.length ? `${lit.length} de 4 · ${Math.ceil(Math.min(...lit))} s` : c.hint;
   }
   if (c === CIRCLE) {
-    const round = `Canción ${st.round + 1} de ${c.rounds.length}`;
+    const round = `Canto ${st.round + 1} de ${c.rounds.length}`;
     if (st.phase === 'escucha' || st.phase === 'pausa') return `${round}: escucha`;
     if (st.phase === 'repite') return `${round}: repítela con la espada (${st.at} de ${c.rounds[st.round]})`;
     return c.hint;

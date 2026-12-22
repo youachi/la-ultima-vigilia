@@ -184,8 +184,8 @@ class SpitterView extends EnemyView {
   }
 }
 
-// ---------------- El Tragaluz ----------------
-// Un ser acorazado de piedra y musgo con el corazón de luz robado brillando en su interior.
+// ---------------- El Extinto ----------------
+// Un ser acorazado de piedra y musgo con el ascua robada brillando en su interior.
 class BossView extends EnemyView {
   constructor(scene) {
     super(scene);
@@ -195,7 +195,7 @@ class BossView extends EnemyView {
     this.heartMat = mat({ color: '#ffd98a', emissive: '#ffb347', emissiveIntensity: 2.5, roughness: 0.3 });
     this.body = new THREE.Group();
     this.root.add(this.body);
-    // vientre y corazón de luz
+    // vientre y ascua
     this.body.add(mesh(lumpy(new THREE.SphereGeometry(1, 28, 18), 0.05, 4).scale(1, 0.85, 1), skin, 0, 1.15, 0));
     this.heart = mesh(new THREE.IcosahedronGeometry(0.42, 1), this.heartMat, 0, 1.25, -0.72);
     this.heart.castShadow = false;

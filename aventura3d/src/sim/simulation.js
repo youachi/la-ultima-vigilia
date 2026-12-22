@@ -420,7 +420,7 @@ export class Simulation {
       s.life -= dt;
       if (s.kind === 'bomb') {
         this.rollBomb(s, dt);
-        // el Tragaluz acorazado revienta la bomba que pisa: déjasela en su camino
+        // el Extinto acorazado revienta la bomba que pisa: déjasela en su camino
         const boss = this.enemies.find((e) => e.type === 'boss' && e.phase === 3 && (e.mode === 'chase' || e.mode === 'aim' || e.mode === 'charge'));
         if (boss && Math.hypot(boss.pos.x - s.pos.x, boss.pos.z - s.pos.z) < boss.radius + 0.4) s.life = 0;
         if (s.life <= 0) this.explode(s);
@@ -572,7 +572,7 @@ export class Simulation {
       const c = D.chests.find((q) => q.need === flag);
       this.emit({ t: 'open', id: room, x: c.x, y: D.floor + 1, z: c.z });
     }
-    // el corazón de luz espera donde cayó el jefe hasta que alguien lo coja
+    // el ascua del faro espera donde cayó el jefe hasta que alguien lo coja
     if (this.has(D.boss.flag) && !this.has('luz') && !this.pickups.some((i) => i.kind === 'light')) {
       this.addPickup('light', D.boss.x, D.floor, D.boss.z);
     }

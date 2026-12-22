@@ -70,7 +70,7 @@ export function buildWorld(scene, renderer, assets) {
       if (on) atmosphere.uniforms.uFogParams.value.set(0.009, 0.0001, 0, 6500);
       else atmosphere.uniforms.uFogParams.value.copy(openAir);
     },
-    // La luz del sol (o de la luna) y su zona de sombras siguen a Tavi
+    // La luz del sol (o de la luna) y su zona de sombras siguen a Maren
     follow(target, camera) {
       camera.getWorldDirection(ahead);
       sky.follow(target, ahead);

@@ -9,6 +9,8 @@ import { interactionFor } from '../src/sim/interactions.js';
 import { terrainHeight, slopeAt } from '../src/sim/terrain.js';
 import { generateTrees, generateRocks } from '../src/sim/world-gen.js';
 import { CHALLENGES, challenge, solvedFlag, chestFlag, baseY } from '../src/sim/challenges-data.js';
+import { WORLD } from '../src/sim/world-data.js';
+import { SIDE_QUESTS, sideState } from '../src/sim/quests-data.js';
 import { DUNGEON, dungeonWalls } from '../src/sim/dungeon-data.js';
 import { BTN, NO_CMD } from '../src/sim/player.js';
 import { PLAYER as P, GRAVITY, STEP_UP, ECHO } from '../src/sim/config.js';
@@ -231,6 +233,19 @@ test('ninguna pieza está enterrada, tapada por un árbol o fuera de alcance', (
     for (const p of c.pads ?? []) if (terrainHeight(p.x, p.z) > -0.3) bad.push(`nenúfar en tierra: ${p.x}, ${p.z}`);
   }
   assert.deepEqual(bad, []);
+});
+
+test('al cambiar los nombres de los lugares, una partida antigua conserva lo visitado', () => {
+  const old = ['Templo de los Vientos', 'Torre del Sur', 'Círculo de Piedras', 'Lago del Ciervo', 'Guarida del Tragaluz', 'Colina del Faro'];
+  const save = cleanSave({ version: 2, pos: { x: 0, z: 34 }, flags: old.map((n) => `visto:${n}`), talked: ['ilen'], region: 'Aldea de Nimbra' });
+  assert.equal(save.region, 'Aldea de Halmar');
+  // todo lo guardado existe de verdad con el nombre de ahora
+  const now = new Set([...WORLD.regions, ...DUNGEON.rooms].map((r) => `visto:${r.name}`));
+  assert.deepEqual(save.flags.filter((f) => !now.has(f)), []);
+  const s = new LocalSession(phys, save);
+  assert.equal(sideState(SIDE_QUESTS.find((q) => q.id === 'mapa'), s), 'listo');
+  for (const q of CHALLENGES) assert.ok(now.has(`visto:${q.place}`), `${q.place} no está en el mapa`);
+  for (const q of SIDE_QUESTS) for (const d of q.done) if (d.visited) assert.ok(now.has(`visto:${d.visited}`), `${d.visited} no existe`);
 });
 
 test('una partida antigua sigue valiendo y los retos aparecen sin superar', () => {

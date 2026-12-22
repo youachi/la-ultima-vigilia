@@ -163,7 +163,7 @@ export class Physics {
 }
 
 // Mueve un cuerpo (dx, dz) en horizontal y aplica gravedad, suelo y agua.
-// Opciones: canSwim (Tavi sí; los enemigos no) y avoidWater (los enemigos no se meten).
+// Opciones: canSwim (Maren sí; los enemigos no) y avoidWater (los enemigos no se meten).
 // Devuelve la velocidad vertical al aterrizar (negativa) o 0 si no ha aterrizado.
 export function moveBody(phys, b, dx, dz, dt, { canSwim = false, avoidWater = false } = {}) {
   const p = b.pos;

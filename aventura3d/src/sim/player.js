@@ -29,7 +29,7 @@ export const shortestAngle = (from, to) => {
 };
 
 export class PlayerState {
-  constructor(phys, id = 1, { name = 'Tavi', look = 0 } = {}) {
+  constructor(phys, id = 1, { name = 'Maren', look = 0 } = {}) {
     this.phys = phys;
     this.id = id;
     this.name = name;

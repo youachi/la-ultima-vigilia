@@ -1,4 +1,4 @@
-// El mapa que dibuja Tavi (tecla M): la isla en papel, los sitios que ya habéis visitado, el
+// El mapa que dibuja Maren (tecla M): la isla en papel, los sitios que ya habéis visitado, el
 // objetivo y los compañeros. En la cripta enseña el plano de las salas descubiertas.
 
 import { WORLD } from './sim/world-data.js';
@@ -131,6 +131,30 @@ function drawTreasures(ctx, at, s) {
   });
 }
 
+// Los nombres de los sitios. Si dos se pisan, el segundo se aparta hacia arriba o hacia abajo; los
+// sitios pequeños eligen primero. Los que tienen una prueba llevan su cofre al lado del nombre.
+const SHIFTS = [0, 22, -22, 44, -44, 66, -66, 88, -88];
+function drawNames(ctx, at, s) {
+  const taken = [];
+  const free = (b) => taken.every((o) => b.x1 < o.x0 || b.x0 > o.x1 || b.y1 < o.y0 || b.y0 > o.y1);
+  for (const r of [...WORLD.regions].sort((a, b) => a.r - b.r)) {
+    const [x, y] = at(r.x, r.z);
+    if (!s.flags.has(`visto:${r.name}`) && r.name !== 'Aldea de Halmar') {
+      if (r.r < 100) label(ctx, '?', x, y + 8, 26, '#8a6a48');
+      continue;
+    }
+    const size = r.r > 100 ? 23 : 19;
+    ctx.font = `italic ${size}px Georgia, serif`;
+    const c = CHALLENGES.find((q) => q.place === r.name);
+    const half = ctx.measureText(r.name).width / 2 + 3;
+    const box = (dy) => ({ x0: x - half - (c ? 30 : 0), x1: x + half, y0: y - 12 + dy - size * 0.8, y1: y - 12 + dy + size * 0.2 });
+    const dy = SHIFTS.find((d) => free(box(d))) ?? 0;
+    taken.push(box(dy));
+    label(ctx, r.name, x, y - 12 + dy, size);
+    if (c) chestMark(ctx, x - half - 15, y - 18 + dy, s.flags.has(chestFlag(c)));
+  }
+}
+
 function drawIsland(ctx, size, s, goal) {
   paper ??= drawPaper();
   ctx.imageSmoothingEnabled = true;
@@ -145,17 +169,8 @@ function drawIsland(ctx, size, s, goal) {
     ctx.stroke();
   }
   ctx.setLineDash([]);
-  for (const r of WORLD.regions) {
-    const [x, y] = at(r.x, r.z);
-    if (s.flags.has(`visto:${r.name}`) || r.name === 'Aldea de Nimbra') label(ctx, r.name, x, y - 12, r.r > 100 ? 25 : 21);
-    else if (r.r < 100) label(ctx, '?', x, y + 8, 26, '#8a6a48');
-  }
-  for (const c of CHALLENGES) {
-    if (!s.flags.has(`visto:${c.place}`)) continue;
-    const [x, y] = at(c.area.x, c.area.z);
-    chestMark(ctx, x, y - 46, s.flags.has(chestFlag(c))); // encima del nombre: abajo están las monedas
-  }
   if (s.flags.has('catalejo')) drawTreasures(ctx, at, s);
+  drawNames(ctx, at, s);
   ctx.fillStyle = INK;
   for (const n of NPCS) { const [x, y] = at(n.x, n.z); ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
   if (goal && !inDungeon(goal.x)) star(ctx, ...at(goal.x, goal.z));
@@ -213,17 +228,17 @@ function writeQuests(s) {
     list.append(el);
   };
   const step = mainStep(s);
-  add('Los faros apagados', step ? step.text : 'Terminada: el faro vuelve a brillar.', step ? 'main' : 'done');
+  add('Los faros apagados', step ? step.text : 'Terminada: el faro vuelve a arder.', step ? 'main' : 'done');
   for (const q of SIDE_QUESTS) {
     const st = sideState(q, s);
     if (st === 'oculto') continue;
     const giver = NPCS.find((n) => n.id === q.giver).name;
     if (st === 'hecho') add(q.name, `Hecho. ${q.rewardText}`, 'done');
-    else if (st === 'listo') add(q.name, `¡Listo! Vuelve a hablar con ${giver}.`, 'ready');
+    else if (st === 'listo') add(q.name, `Cumplido. Vuelve a hablar con ${giver}.`, 'ready');
     else add(q.name, `${q.text}. ${sideProgress(q, s)}`);
   }
-  const mine = CHALLENGES.filter((c) => s.flags.has(chestFlag(c))).map((c) => `${c.prize.icon} ${c.prize.name}`);
-  if (mine.length) add('Tesoros', mine.join(' · '));
+  const mine = CHALLENGES.filter((c) => s.flags.has(chestFlag(c))).map((c) => c.prize.name);
+  if (mine.length) add('Reliquias', mine.join(' · '));
 }
 
 export function drawMap(game) {

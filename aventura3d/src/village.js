@@ -1,4 +1,4 @@
-// Dibuja la Aldea de Nimbra (casas, pozo, farolas, cartel, cajas...) a partir de los datos de
+// Dibuja la Aldea de Halmar (casas, pozo, farolas, cartel, cajas...) a partir de los datos de
 // world-data.js, con texturas fotográficas: yeso, piedra, madera y tejas.
 // (Los caminos los pinta el material del terreno: ver terrain-material.js.)
 

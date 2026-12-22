@@ -160,3 +160,10 @@ El Templo, la Torre, el Círculo y el Lago tienen reto, enemigo y tesoro propios
 - Una vez, de unas 40 cargas, los árboles de hoja ancha salieron sin copa. No se pudo repetir. Arreglo
   por la causa más probable: las texturas dibujadas van en memoria normal. Lo vigila `texturas.mjs`.
 - Falta: `aguante.mjs` (10 minutos) no se ha repetido con los retos.
+
+## Cambio de nombres (22-12-2026)
+
+El juego se llama ahora «La última vigilia» (antes «Tavi y los Faros de Nimbra») y el tono es más serio.
+Lo escrito arriba conserva los nombres antiguos. Los identificadores internos no han cambiado, y una
+partida guardada con los nombres viejos se traduce al cargarla (`RENAMED` en `save-data.js`, con
+prueba). `npm test`: 86 de 86.

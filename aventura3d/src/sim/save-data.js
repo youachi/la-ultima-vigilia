@@ -11,6 +11,30 @@ import './enemies-island.js';
 
 export const SAVE_VERSION = 2;
 
+// Los lugares se guardan por su nombre. Si cambias uno en world-data.js, apunta aquí el antiguo: así
+// quien ya lo visitó no pierde ese progreso.
+const RENAMED = {
+  'Templo de los Vientos': 'Santuario de las Campanas',
+  'Meseta de los Vientos': 'Meseta Yerma',
+  'Torre del Sur': 'Torre de los Caídos',
+  'Círculo de Piedras': 'Círculo de los Juramentos',
+  'Lago Espejo': 'Lago Hondo',
+  'Laguna Azul': 'Laguna Fría',
+  'Lago del Ciervo': 'Lago de los Ahogados',
+  'Pradera de Nimbra': 'Campos de Halmar',
+  'Pico Brumoso': 'Pico Velado',
+  'Riscos del Este': 'Riscos Quebrados',
+  'Bosque Antiguo': 'Bosque Viejo',
+  'Cordillera Albina': 'Cordillera Blanca',
+  'Colinas Doradas': 'Colinas Pardas',
+  'Guarida del Tragaluz': 'Cámara del Extinto',
+  'Aldea de Nimbra': 'Aldea de Halmar',
+  'Llanuras de Nimbra': 'Llanuras de Halmar',
+  'Costa de Nimbra': 'Costa de Halmar',
+  'Río Sereno': 'Río Arlan',
+};
+const renamed = (place) => RENAMED[place] ?? place;
+
 // Número entero entre min y max; si no es un número, el valor por defecto
 const int = (v, min, max, def) => (Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : def);
 // Lista de textos cortos sin repetir
@@ -26,7 +50,7 @@ export function cleanSave(data) {
   if (data.kills && typeof data.kills === 'object') {
     for (const type of ENEMY_TYPES()) kills[type] = int(data.kills[type], 0, 9999, 0);
   }
-  const flags = strings(data.flags);
+  const flags = [...new Set(strings(data.flags).map((f) => (f.startsWith('visto:') ? `visto:${renamed(f.slice(6))}` : f)))];
   const hearts = flags.filter((f) => f.startsWith('corazon:')).length;
   return {
     version: SAVE_VERSION,
@@ -38,7 +62,7 @@ export function cleanSave(data) {
     flags,
     kills,
     hours: Number.isFinite(data.hours) ? ((data.hours % 24) + 24) % 24 : 9.5,
-    region: typeof data.region === 'string' ? data.region.slice(0, 40) : '',
+    region: typeof data.region === 'string' ? renamed(data.region.slice(0, 40)) : '',
     // partida de grupo: a cuál pertenece (la pone el servidor)
     ...(/^[a-z0-9]{8,32}$/.test(data.group) && { group: data.group }),
     savedAt: Number.isFinite(data.savedAt) ? data.savedAt : Date.now(),

@@ -175,7 +175,7 @@ export function regionAt(x, z) {
   for (const r of WORLD.regions) {
     if (Math.hypot(x - r.x, z - r.z) < r.r) return r.name;
   }
-  if (riverDistance(x, z) < 20) return 'Río Sereno';
-  if (Math.hypot(x, z) > WORLD.terrain.islandRadius * 0.82) return 'Costa de Nimbra';
+  if (riverDistance(x, z) < 20) return 'Río Arlan';
+  if (Math.hypot(x, z) > WORLD.terrain.islandRadius * 0.82) return 'Costa de Halmar';
   return WORLD.defaultRegion;
 }

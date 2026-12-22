@@ -1,16 +1,17 @@
-// Habitantes de la Aldea de Nimbra: aspecto, dónde están y qué dicen.
-// Para añadir un personaje, copia uno y cambia sus datos.
+// Habitantes de la Aldea de Halmar: aspecto, dónde están y qué dicen.
+// Para añadir un personaje, copia uno y cambia sus datos. El "id" va en las partidas guardadas: no lo
+// cambies, aunque cambies el nombre.
 //
 //  look:   aspecto (ver character.js: colores, peinado, barba, sombrero, vestido...)
 //  wander: radio en metros por el que pasea (0 = se queda quieto)
 //  talk:   lo que dice la PRIMERA vez que hablas con él (una frase por cuadro)
 //  again:  lo que dice las siguientes veces
-//  light:  lo que dice cuando ya tenéis el corazón de luz     end: tras encender el faro
+//  light:  lo que dice cuando ya tenéis el ascua     end: tras encender el faro
 
 export const NPCS = [
   {
     id: 'ilen',
-    name: 'Maese Ilen',
+    name: 'Aldren',
     role: 'cartógrafo',
     x: 8, z: 41,
     look: {
@@ -19,22 +20,26 @@ export const NPCS = [
     },
     wander: 0,
     talk: [
-      '¡Tavi! Por fin te levantas. Anoche volvió a pasar: la niebla cubrió el mar y ningún faro se encendió.',
-      'Sin faros, los barcos no encuentran el puerto. Y sin barcos, la aldea se queda sin harina y sin noticias.',
-      'Quiero que hagas lo que mejor sabe hacer una cartógrafa: ir, mirar y apuntarlo todo.',
-      'Empieza por las Ruinas del Vigía. Sigue el camino hacia el norte; entre los muros hay una escalera que baja a una cripta.',
-      'Y si tus pasos te llevan lejos, visita el Templo de los Vientos, la Torre del Sur, el Círculo de Piedras y el Lago del Ciervo. ¡Me faltan en el mapa!',
-      'Y llévate la espada vieja de tu abuelo. Ahí fuera hay más cangrejos que mapas.',
+      'Llegas a tiempo, Maren. Anoche la niebla volvió a cubrir el mar, y no se encendió ningún faro.',
+      'Hace once días que no entra un barco. Queda harina para dos semanas. Después, no sé qué les diré a los de la aldea.',
+      'Necesito que hagas aquello para lo que te formé: ir, observar y volver con la verdad, aunque no guste.',
+      'Empieza por las Ruinas del Vigía. Sigue el camino hacia el norte. Entre los muros hay una escalera que baja a una cripta.',
+      'Mis cartas de la isla están incompletas. Si llegas al Santuario de las Campanas, a la Torre de los Caídos, al Círculo de los Juramentos o al Lago de los Ahogados, toma nota de lo que veas.',
+      'Llévate la espada de tu abuelo. De los que salieron sin arma no ha vuelto ninguno.',
     ],
     again: [
-      'Las Ruinas del Vigía están al norte, siguiendo el camino. Apúntalo todo, Tavi.',
+      'Las ruinas están al norte, siguiendo el camino. Vuelve con vida, Maren. Las notas son lo de menos.',
     ],
-    light: ['¿Eso que brilla es...? ¡Corre al faro, al sureste! ¡No te pares ni a dibujarlo!'],
-    end: ['He dibujado un sol pequeñito en el mapa, justo encima del faro. Lleva tu nombre.'],
+    light: [
+      'Esa luz... Entonces era cierto. Llévala al faro, al sureste. No te detengas por nada.',
+    ],
+    end: [
+      'He trazado el faro en la carta con tinta negra, como los que siguen en pie. Hacía años que no usaba esa tinta.',
+    ],
   },
   {
     id: 'mirta',
-    name: 'Abuela Mirta',
+    name: 'Edda',
     role: 'la más anciana',
     x: -7.5, z: 21,
     look: {
@@ -43,21 +48,25 @@ export const NPCS = [
     },
     wander: 0,
     talk: [
-      'Hace sesenta años la niebla también llegó. Mi padre era farero, ¿sabes?',
-      'Decía que los faros no se apagan solos: que algo les roba la luz.',
-      'Si alguna vez subes a la Colina del Faro, toca la linterna. Si está fría, es que alguien se ha llevado su corazón.',
-      'Y otra cosa: el viejo Vigía escondió cuatro tesoros por la isla, cada uno detrás de un reto. En el Templo, en la Torre, en el Círculo y en el Lago.',
+      'La niebla ya vino una vez, hace sesenta años. Mi padre era el farero.',
+      'Subió a hacer la última vigilia y no bajó. Decía que un faro no se apaga solo: que algo se lleva su luz.',
+      'Si subes a la Colina del Faro, pon la mano en la linterna. Si está fría, le han arrancado el ascua.',
+      'Hay algo más. El Vigía dejó cuatro reliquias en la isla, cada una tras una prueba: en el Santuario, en la Torre, en el Círculo y en el Lago. Quien las buscó no volvió para contarlo.',
     ],
     again: [
-      'Los faros no se apagan solos, Tavi. Acuérdate de lo que te dije.',
-      'Y no te olvides de los tesoros del Vigía: el Templo de los Vientos, la Torre del Sur, el Círculo de Piedras y el Lago del Ciervo.',
+      'Un faro no se apaga solo, Maren. Recuérdalo cuando estés ahí abajo.',
+      'Las reliquias del Vigía siguen donde las dejó: el Santuario de las Campanas, la Torre de los Caídos, el Círculo de los Juramentos y el Lago de los Ahogados.',
     ],
-    light: ['Está caliente... Es el corazón del faro. Mi padre lloraría de verlo. Llévalo a la colina, anda.'],
-    end: ['Anoche vi la luz desde la cama, como cuando era niña. Gracias, Tavi.'],
+    light: [
+      'Está caliente. Es el ascua del faro... Mi padre murió por no tenerla. Súbela a la colina, por él.',
+    ],
+    end: [
+      'Anoche vi la luz desde mi cama, igual que cuando era niña. Ya puedo descansar. Y él también.',
+    ],
   },
   {
     id: 'odon',
-    name: 'Odón',
+    name: 'Bram',
     role: 'herrero',
     x: 7, z: 19.5,
     look: {
@@ -66,19 +75,21 @@ export const NPCS = [
     },
     wander: 0,
     talk: [
-      '¿Esa espada? La forjé yo para tu abuelo. No corta mucho, pero no se rompe.',
-      'Un consejo: el cangrejo pinzarroja levanta las pinzas antes de pellizcar. En ese momento apártate... y luego atacas tú.',
-      'Y no pelees agotada. Si se te acaba el aliento de tanto correr, te alcanzarán.',
-      'Hagamos un trato: acaba con cinco pinzarrojas y te templo esa espada como es debido.',
+      'Esa espada la forjé yo, para tu abuelo. Está mellada, pero no se partirá.',
+      'Escucha. El cangrejo acorazado alza las pinzas antes de cerrar. Apártate en ese momento y golpea después. Mi hermano no se apartó.',
+      'No pelees sin aliento. Correr cansa, y al que se cansa lo alcanzan.',
+      'Acaba con cinco de esos animales y te templaré la hoja como es debido. No quiero dinero.',
     ],
     again: [
-      'Pinzas arriba: apártate. Pinzas abajo: ¡a por él!',
+      'Pinzas en alto, apártate. Pinzas en el suelo, golpea.',
     ],
-    end: ['¿Has visto cuántos barcos? No voy a dar abasto con las anclas.'],
+    end: [
+      'Vuelven los barcos. Me han encargado doce anclas. Nunca me había alegrado tanto de no dormir.',
+    ],
   },
   {
     id: 'nilo',
-    name: 'Nilo',
+    name: 'Osric',
     role: 'pescador',
     x: -8.5, z: 42,
     look: {
@@ -87,19 +98,21 @@ export const NPCS = [
     },
     wander: 2,
     talk: [
-      '¿Vas al Lago Espejo? Nada si quieres, pero vigila tu aliento.',
-      'Cuando la rueda de aliento se pone roja, el agua no perdona. He visto a más de uno volver a la orilla tosiendo.',
-      'Ah, y las babosas de niebla salen del agua cuando refresca. Son blanditas, pero pegan.',
+      'Si vas al Lago Hondo, mide tus fuerzas. El agua está helada y la orilla engaña.',
+      'Cuando el aliento se te acabe, el lago no te dará otra oportunidad. He sacado del agua a tres vecinos este invierno.',
+      'Y cuidado al caer la tarde. Los limos salen con la niebla. Parecen lentos, hasta que los tienes encima.',
     ],
     again: [
-      'El agua no perdona, Tavi. Ni siquiera a los pescadores.',
+      'El agua no perdona, Maren. Tampoco a los que vivimos de ella.',
     ],
-    end: ['Con el faro encendido vuelvo a pescar de noche. ¡Esta semana invito a sopa!'],
+    end: [
+      'Anoche salí a faenar guiándome por el faro. Volvimos todos. Hacía mucho que no podía decir eso.',
+    ],
   },
   {
     id: 'brisa',
-    name: 'Brisa',
-    role: 'niña curiosa',
+    name: 'Lena',
+    role: 'hija del farero',
     x: 3, z: 28,
     look: {
       body: 'female', skin: '#ffdbac', hair: '#b5894f', hairStyle: 'pigtails', top: '#2f7a86', dress: '#2f7a86', sleeves: 'long', apron: '#efe4cc',
@@ -108,13 +121,15 @@ export const NPCS = [
     wander: 5,
     speed: 2.6,
     talk: [
-      '¡Tavi, Tavi! ¿Es verdad que vas a ir a las ruinas?',
-      '¡Yo escondí una moneda encima de una columna de allí! Si llegas, es tuya.',
-      'Pista: hay que saltar. ¡Y no se lo digas a nadie!',
+      '¿Vas a las ruinas? Mi padre fue hacia allí cuando se apagó el faro.',
+      'Me dijo que dejaría una moneda en lo alto de una columna, para que supiera que había llegado.',
+      'Yo no alcanzo. Si está allí, ¿me lo dirás?',
     ],
     again: [
-      '¿Ya encontraste mi moneda? ¡Está encima de la columna más bajita!',
+      '¿Has mirado en las columnas? Es la más baja de todas.',
     ],
-    end: ['¡De mayor quiero ser cartógrafa! ¡O faro!'],
+    end: [
+      'El faro está encendido. Si mi padre está ahí fuera, ahora podrá encontrar el camino.',
+    ],
   },
 ];

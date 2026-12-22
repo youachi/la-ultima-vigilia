@@ -126,7 +126,7 @@ export function setupMenus({ game, online, input, quality }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(online.link);
-      ui.toast('Enlace copiado: pégaselo a tus amigos');
+      ui.toast('Enlace copiado: envíalo a quien quieras invitar');
     } catch {
       // sin permiso para copiar: se enseña para copiarlo a mano
       $('lobby-link').hidden = false;
@@ -219,7 +219,7 @@ export function setupMenus({ game, online, input, quality }) {
     }
     if (name === 'pause') {
       const net = game.session.online;
-      $('pause-note').textContent = net ? `Partida ${online.code}. El mundo sigue en marcha.` : 'El mundo te espera.';
+      $('pause-note').textContent = net ? `Partida ${online.code}. El mundo sigue en marcha.` : 'La niebla no avanza mientras tanto.';
       $('btn-pause-copy').hidden = !net;
       $('btn-leave').textContent = net ? 'Salir de la partida' : 'Guardar y salir al título';
     }
