@@ -135,6 +135,7 @@ async function warmUp() {
   const scenery = (inside) => {
     game.inside = inside;
     world.setInside(inside);
+    world.challenges.showAll();
     for (const v of game.view.enemies.values()) v.root.visible = true;
     game.view.sync(game.view.shots, inside ? ['arrow', 'mist', 'bomb'].map((kind, i) => ({ id: -1 - i, kind })) : [], (s) => game.view.makeShot(s));
     world.update(0, 0, game.player.pos, camera);

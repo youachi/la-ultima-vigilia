@@ -38,6 +38,8 @@ kbd { background: #333c57; border-radius: 4px; padding: 1px 6px; font-family: sy
 .coin-icon { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3c4, var(--gold) 45%, #c98a2b); box-shadow: 0 0 0 2px #5c3a21; }
 #quest { max-width: 290px; text-align: right; font-size: 16px; line-height: 1.35; background: linear-gradient(270deg, rgba(26, 28, 44, 0.6), rgba(26, 28, 44, 0)); padding: 8px 12px 9px 40px; border-right: 3px solid var(--gold); }
 #quest b { display: block; font-size: 12px; font-weight: normal; letter-spacing: 1px; color: var(--gold); }
+#challenge { max-width: 290px; text-align: right; font-size: 15px; line-height: 1.35; background: linear-gradient(270deg, rgba(26, 28, 44, 0.6), rgba(26, 28, 44, 0)); padding: 8px 12px 9px 40px; border-right: 3px solid #8fe3ff; }
+#challenge b { display: block; font-size: 12px; font-weight: normal; letter-spacing: 1px; color: #8fe3ff; }
 #quest.show { animation: glow 1.5s; }
 @keyframes glow { 0%, 60% { background-color: rgba(255, 205, 117, 0.45); } 100% { background-color: transparent; } }
 #ping { font: 12px system-ui, sans-serif; color: var(--soft); }

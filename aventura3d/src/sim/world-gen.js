@@ -6,6 +6,7 @@ import { WORLD } from './world-data.js';
 import { NPCS } from './npcs-data.js';
 import { DUNGEON } from './dungeon-data.js';
 import { dungeonSolids } from './dungeon.js';
+import { challengeSolids } from './challenges-data.js';
 import { terrainHeight, slopeAt, fbm, roadDistance, riverDistance } from './terrain.js';
 
 // Generador pseudoaleatorio con semilla (mulberry32)
@@ -177,6 +178,6 @@ export function buildSolids(trees, rocks) {
       });
     }
   }
-  solids.push(...dungeonSolids());
+  solids.push(...challengeSolids(), ...dungeonSolids());
   return solids;
 }

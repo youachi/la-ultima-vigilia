@@ -5,6 +5,7 @@
 
 import { WORLD } from './world-data.js';
 import { DUNGEON as D, inDungeon } from './dungeon-data.js';
+import { challengeInteraction } from './challenges.js';
 
 export const TALK_DISTANCE = 2.4;
 export const REVIVE_DISTANCE = 2;
@@ -33,7 +34,7 @@ export function interactionFor(p, s) {
     if (s.flags.has('luz') && !s.flags.has('faro') && near(p, WORLD.lighthouse, WORLD.lighthouse.r + 2.2)) {
       return { kind: 'light', label: 'Devolver la luz al faro' };
     }
-    return null;
+    return challengeInteraction(p, s);
   }
 
   if (near(p, D.exit, 1.9)) return { kind: 'exit', label: 'Subir a las ruinas' };

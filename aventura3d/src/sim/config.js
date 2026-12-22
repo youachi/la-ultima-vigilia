@@ -16,8 +16,11 @@ export const PLAYER = {
   walkSpeed: 4.5,
   runSpeed: 7.5,         // corriendo con Shift (gasta resistencia)
   swimSpeed: 2.6,
+  fastSwimSpeed: 4.6,    // con la Escama de carpa (y cansa la mitad)
   tiredSpeed: 2.2,       // velocidad cuando te quedas sin resistencia
   jumpSpeed: 7,          // salto ≈ 1,1 m
+  airJumpSpeed: 7,       // segundo salto, con la Pluma del viento
+  waterJumpCost: 12,     // resistencia que gasta saltar fuera del agua
   maxHp: 6,              // en medios corazones (6 = 3 corazones)
   staminaMax: 100,
   sprintCost: 24,        // resistencia por segundo corriendo
@@ -42,4 +45,5 @@ export const PLAYER = {
 };
 
 export const ARROW = { speed: 34, gravity: 7, damage: 2, life: 2.5 };
+export const ECHO = { radius: 4.5, height: 2.2, damage: 1 }; // onda del Anillo del eco (daño: veces la espada)
 export const BOMB = { fuse: 1.8, radius: 3.4, damage: 4 };

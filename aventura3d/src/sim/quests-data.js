@@ -8,6 +8,7 @@
 //   { kills: [tipo, cuántos] }
 
 import { DUNGEON } from './dungeon-data.js';
+import { CHALLENGES, chestFlag } from './challenges-data.js';
 
 const RUINS = { x: DUNGEON.entrance.x, z: DUNGEON.entrance.z };
 const room = (id) => {
@@ -60,6 +61,13 @@ export const SIDE_QUESTS = [
     done: [{ kills: ['crab', 5] }],
     lines: ['Cinco pinzarrojas. Con esas pinzas se templa el mejor acero.', 'Déjame esa espada un momento... Ya está. Ahora sí que corta.'],
     reward: 'espada-templada', rewardText: '¡Espada templada! Tus golpes hacen el doble de daño.',
+  },
+  {
+    id: 'tesoros', name: 'Los tesoros del Vigía', giver: 'mirta',
+    text: 'Supera el reto del Templo, el de la Torre, el del Círculo y el del Lago, y abre sus cofres', at: { x: 120, z: 256 },
+    done: CHALLENGES.map((c) => ({ flag: chestFlag(c) })),
+    lines: ['La pluma, el catalejo, el anillo y la escama... Los cuatro. Mi padre decía que no los encontraría nadie.', 'Ten, esto era suyo. Donde esté, seguro que está presumiendo de ti.'],
+    reward: 'corazon:mirta', rewardText: '¡Un corazón más de vida!',
   },
 ];
 

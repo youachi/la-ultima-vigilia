@@ -24,6 +24,7 @@ export class LocalSession {
   get shots() { return this.sim.shots; }
   get pickups() { return this.sim.pickups; }
   get dungeon() { return this.sim.dungeon; }
+  get challenges() { return this.sim.challenges; }
   get flags() { return this.sim.flags; }
   get talked() { return this.sim.talked; }
   get collected() { return this.sim.collected; }

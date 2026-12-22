@@ -90,6 +90,10 @@ export const sfx = {
   jump: (v = 1) => tone({ freq: 220, to: 420, dur: 0.1, type: 'triangle', vol: 0.08 * v }),
   roll: (v = 1) => noise({ dur: 0.3, vol: 0.22 * v, freq: 500, to: 1400 }),
   step: (v = 1) => noise({ dur: 0.07, vol: 0.09 * v, freq: vary(700), to: 250, type: 'lowpass' }),
+  flap: (v = 1) => {
+    noise({ dur: 0.2, vol: 0.2 * v, freq: 900, to: 2600 });
+    tone({ freq: 420, to: 760, dur: 0.14, type: 'triangle', vol: 0.09 * v });
+  },
   splash: (v = 1) => noise({ dur: 0.4, vol: 0.3 * v, freq: 900, to: 300, type: 'lowpass' }),
   tired: (v = 1) => notes([330, 262], 0.12, { dur: 0.15, type: 'triangle', vol: 0.12 * v }),
   bow: (v = 1) => {
@@ -136,6 +140,27 @@ export const sfx = {
     noise({ dur: 1.3, vol: 0.35 * v, freq: 500, to: 160, type: 'lowpass' });
   },
   charge: (v = 1) => noise({ dur: 0.8, vol: 0.4 * v, freq: 250, to: 900, type: 'lowpass' }),
+
+  // ---- retos de la isla ----
+  // campana: varios tonos que no son múltiplos exactos, y por eso suena a metal
+  bell: (i = 0, v = 1) => {
+    const f = [392, 440, 523, 587][i % 4];
+    [[1, 1.8, 0.16], [2.01, 1.3, 0.1], [2.76, 0.9, 0.07], [5.4, 0.4, 0.04]].forEach(([k, dur, vol]) => tone({ freq: f * k, dur, type: 'sine', vol: vol * v }));
+    noise({ dur: 0.05, vol: 0.12 * v, freq: 3200 });
+  },
+  // cada piedra, su nota (escala de cinco notas: nunca suena mal)
+  stone: (i = 0, v = 1) => {
+    const f = [196, 220, 262, 294, 349, 392, 440, 523][i % 8];
+    tone({ freq: f, dur: 0.75, type: 'triangle', vol: 0.24 * v, attack: 0.01 });
+    tone({ freq: f * 2, dur: 0.5, type: 'sine', vol: 0.1 * v, attack: 0.01 });
+  },
+  wrong: (v = 1) => notes([207, 196, 139], 0.13, { dur: 0.22, type: 'sawtooth', vol: 0.12 * v }),
+  solved: (v = 1) => notes([392, 523, 659, 784, 1046, 1318], 0.09, { dur: 0.4, type: 'triangle', vol: 0.17 * v, attack: 0.01 }),
+  echo: (v = 1) => {
+    tone({ freq: 660, to: 330, dur: 0.5, type: 'sine', vol: 0.2 * v });
+    tone({ freq: 990, to: 495, dur: 0.4, type: 'sine', vol: 0.1 * v, delay: 0.05 });
+  },
+  bubbles: (v = 1) => [0, 0.1, 0.19, 0.3].forEach((d, i) => tone({ freq: 260 + i * 70, to: 520 + i * 90, dur: 0.07, type: 'sine', vol: 0.12 * v, delay: d })),
 
   // ---- cosas ----
   coin: (v = 1) => {

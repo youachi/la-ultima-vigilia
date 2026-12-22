@@ -36,6 +36,8 @@ export class Boss extends Enemy {
     this.pos.y = DUNGEON.floor;
   }
 
+  get armored() { return this.mode !== 'sleep'; }
+
   inRoom(p) {
     const r = this.room;
     return p.pos.x > r.x0 && p.pos.x < r.x1 && p.pos.z > r.z0 && p.pos.z < r.z1;

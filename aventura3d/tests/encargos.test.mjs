@@ -1,4 +1,4 @@
-// Los tres encargos de la aldea y el progreso que se guarda.
+// Los encargos de la aldea y el progreso que se guarda.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startedGame } from './helpers/harness.mjs';
@@ -35,6 +35,7 @@ for (const q of SIDE_QUESTS) {
         assert.ok(sim.collected.has(c.item));
       }
       if (c.visited) sim.setFlag(`visto:${c.visited}`);
+      if (c.flag) sim.setFlag(c.flag); // los retos se juegan de verdad en retos.test.mjs
       if (c.kills) {
         const [type, n] = c.kills;
         for (let i = 0; i < n; i++) {

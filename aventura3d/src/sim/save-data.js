@@ -5,6 +5,9 @@
 import { WORLD } from './world-data.js';
 import { PLAYER as P } from './config.js';
 import { inDungeon, DUNGEON } from './dungeon-data.js';
+import { ENEMY_TYPES } from './enemies.js';
+import './boss.js';
+import './enemies-island.js';
 
 export const SAVE_VERSION = 2;
 
@@ -21,7 +24,7 @@ export function cleanSave(data) {
     && (inDungeon(x) ? x < DUNGEON.minX + 700 && Math.abs(z) < 200 : Math.hypot(x, z) < 700);
   const kills = {};
   if (data.kills && typeof data.kills === 'object') {
-    for (const type of ['slime', 'crab', 'spitter', 'boss']) kills[type] = int(data.kills[type], 0, 9999, 0);
+    for (const type of ENEMY_TYPES()) kills[type] = int(data.kills[type], 0, 9999, 0);
   }
   const flags = strings(data.flags);
   const hearts = flags.filter((f) => f.startsWith('corazon:')).length;

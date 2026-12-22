@@ -20,6 +20,8 @@ import { terrainHeight } from './sim/terrain.js';
 import { DUNGEON as D, inDungeon } from './sim/dungeon-data.js';
 import { BTN, ITEMS, NO_CMD, shortestAngle } from './sim/player.js';
 import { interactionFor } from './sim/interactions.js';
+import { challenge } from './sim/challenges-data.js';
+import { challengeStatus } from './sim/challenges.js';
 import { mainStep } from './sim/quests-data.js';
 import { LocalSession } from './local-session.js';
 import { SessionView } from './views/session-view.js';
@@ -436,6 +438,7 @@ export class Game {
     const who = () => this.session.players.get(e.p)?.name ?? 'Alguien';
     switch (e.t) {
       case 'sword': case 'jump': case 'roll': case 'bow': case 'bomb': sfx[e.t](v); break;
+      case 'flap': sfx.flap(v); effects.ring(e.x, e.y - 0.1, e.z, 1.1, '#e8f8ff', 0.3, 0.6); break;
       case 'splash': sfx.splash(v); effects.splash(e.x, 0, e.z); break;
       case 'tired': if (e.p === me.id) sfx.tired(); break;
       case 'empty':
@@ -469,6 +472,26 @@ export class Game {
         ui.showCard(mine ? 'Has encontrado' : `${who()} ha encontrado`, c.text);
         break;
       }
+      // ---- retos de la isla ----
+      case 'bell': sfx.bell(e.i, Math.max(v, 0.35)); effects.ring(e.x, e.y, e.z, 2.4, '#ffd98a', 0.6, 0.7); effects.sparkle(e.x, e.y, e.z, '#ffd98a', 10); break;
+      case 'stone': if (e.ok) { sfx.stone(e.i, Math.max(v, 0.5)); effects.sparkle(e.x, e.y, e.z, '#cfeaff', 7); } break;
+      case 'verse': sfx.quest(); effects.ring(e.x, e.y - 0.9, e.z, 8, '#cfeaff', 0.8, 0.6); break;
+      case 'wrong': sfx.wrong(Math.max(v, 0.5)); break;
+      case 'solved':
+        sfx.solved(Math.max(v, 0.6));
+        effects.sparkle(e.x, e.y, e.z, '#8fe3ff', 36);
+        effects.ring(e.x, e.y - 0.6, e.z, 4, '#8fe3ff', 0.9);
+        ui.showBanner(`Reto superado`);
+        break;
+      case 'sealed': if (e.p === me.id) { sfx.locked(); ui.toast(`${challenge(e.id).hint}.`, 5000); } break;
+      case 'prize':
+        sfx.chest();
+        effects.sparkle(e.x, e.y, e.z, '#ffcd75', 30);
+        ui.showCard(mine ? 'Has encontrado' : `${who()} ha encontrado`, challenge(e.id).prize.text);
+        break;
+      case 'echo': sfx.echo(v); effects.ring(e.x, e.y + 0.3, e.z, e.r, '#bfe8ff', 0.45, 0.9); break;
+      case 'roll-stone': sfx.charge(v); effects.dust(e.x, e.y, e.z, 10); break;
+      case 'bubbles': sfx.bubbles(v); effects.ring(e.x, 0, e.z, 1.3, '#e8f8ff', 0.7, 0.8); effects.sparkle(e.x, 0.1, e.z, '#dff4ff', 6); break;
       case 'locked': if (e.p === me.id) { sfx.locked(); ui.toast('Está cerrada. La llave tiene que estar por aquí.'); } break;
       case 'open': sfx.open(Math.max(v, 0.4)); effects.dust(e.x, e.y, e.z, 12); break;
       case 'lever': sfx.lever(v); this.world.dungeon?.pull(); break;
@@ -565,6 +588,7 @@ export class Game {
       world.setInside(inside);
     }
     world.dungeon?.update(dt, this.time, session, p.pos);
+    if (!inside) world.challenges?.update(dt, this.time, session, p.pos);
     world.setHours(session.hours);
     world.setLighthouse(session.flags.has('faro'));
 
@@ -602,6 +626,7 @@ export class Game {
     if (this.lowT <= 0) {
       this.lowT = 0.25;
       this.goal = this.goalPoint(mainStep(session));
+      ui.setChallenge(this.inside ? null : challengeStatus(p.pos, session));
     }
     ui.setMarker(this.state === 'play' && settings.marker ? this.goal : null, this.camera, p.pos);
   }

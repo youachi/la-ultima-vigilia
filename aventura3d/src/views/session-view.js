@@ -10,7 +10,7 @@ import { NpcView } from './npc-view.js';
 import { createEnemyView } from './enemy-view.js';
 import { PickupView, ShotView } from './thing-views.js';
 
-const HIDE_DISTANCE = 150; // más lejos, los enemigos ni se dibujan
+const HIDE_DISTANCE = 110; // más lejos, los enemigos ni se dibujan (medirían unos pocos píxeles)
 const SLEEP_DISTANCE = 70; // más lejos, no se animan
 
 export class SessionView {

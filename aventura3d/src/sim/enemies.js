@@ -32,6 +32,7 @@ export class Enemy {
 
   get pos() { return this.body.pos; }
   get radius() { return this.body.radius; }
+  get armored() { return false; } // ¿suena a duro cuando el golpe no le hace nada?
 
   setMode(mode) {
     this.mode = mode;
@@ -219,6 +220,7 @@ class Spitter extends Enemy {
 
 const TYPES = { slime: Slime, crab: Crab, spitter: Spitter };
 export const registerEnemy = (type, Class) => { TYPES[type] = Class; };
+export const ENEMY_TYPES = () => Object.keys(TYPES);
 
 export function createEnemy(type, phys, x, z, scale = 1) {
   const Type = TYPES[type];

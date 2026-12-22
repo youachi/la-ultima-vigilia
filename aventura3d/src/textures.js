@@ -13,7 +13,10 @@ function rng(seed) {
 function makeCanvas(size, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  draw(canvas.getContext('2d'), size);
+  // willReadFrequently: el lienzo vive en la memoria normal, no en la tarjeta gráfica. Una vez las
+  // hojas faltaron toda la partida (árboles sin copa); lo más probable es que ese lienzo se perdiera
+  // en la gráfica, aunque no se ha podido repetir. Lo vigila tests/navegador/texturas.mjs
+  draw(canvas.getContext('2d', { willReadFrequently: true }), size);
   return canvas;
 }
 

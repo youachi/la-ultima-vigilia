@@ -104,6 +104,13 @@ export function showBanner(name) {
 
 export const flashDamage = () => flash('damage-flash', 500);
 export const fade = () => flash('fade', 700);            // fundido a negro al usar una escalera
+// El reto del sitio donde estás (debajo del objetivo). "c" viene de sim/challenges.js
+export function setChallenge(c) {
+  show('challenge', !!c);
+  if (!c) return;
+  text('challenge-name', c.name);
+  text('challenge-text', c.text);
+}
 export const questChanged = () => flash('quest', 1500);  // destello en el objetivo
 export const setNetStatus = (message) => { $('net-status').hidden = !message; $('net-status').textContent = message; };
 export const setGameOverCoins = (n) => { $('go-coins').textContent = n; };

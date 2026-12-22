@@ -58,6 +58,7 @@ export class PlayerState {
     this.rollT = -1;           // tiempo de voltereta (-1 = no)
     this.rollX = 0;
     this.rollZ = 0;
+    this.airJumped = false;    // ya ha dado el segundo salto (Pluma del viento)
     this.useT = 0;             // pausa tras usar un objeto
     this.invuln = 0;
     this.kbX = 0;
@@ -188,13 +189,14 @@ export function stepPlayer(p, cmd, dt, emit, hasItem) {
   // ---- Velocidad y resistencia ----
   const wantsRun = (btn & BTN.sprint) !== 0 && moving && !p.tired && b.onGround;
   let speed = P.walkSpeed;
-  if (b.swimming) speed = P.swimSpeed;
+  if (b.swimming) speed = hasItem('escama') ? P.fastSwimSpeed : P.swimSpeed;
   else if (p.tired) speed = P.tiredSpeed;
   else if (wantsRun) speed = P.runSpeed;
   if (p.attacking) speed *= 0.25;
   else if (p.useT > 0) speed *= 0.4;
 
-  if (b.swimming && moving) p.useStamina(P.swimCost * dt, emit);
+  const wetCost = hasItem('escama') ? 0.5 : 1;
+  if (b.swimming && moving) p.useStamina(P.swimCost * wetCost * dt, emit);
   else if (wantsRun && !p.rolling) p.useStamina(P.sprintCost * dt, emit);
   else if (!b.swimming) {
     if (p.regenWait > 0) p.regenWait -= dt;
@@ -203,10 +205,20 @@ export function stepPlayer(p, cmd, dt, emit, hasItem) {
   }
 
   // ---- Salto ----
-  if ((btn & BTN.jump) && b.onGround && !p.attacking && !p.rolling) {
-    b.vy = P.jumpSpeed;
-    b.onGround = false;
-    emit('jump');
+  if (b.onGround || b.swimming) p.airJumped = false;
+  if ((btn & BTN.jump) && !p.attacking && !p.rolling) {
+    if (b.onGround || (b.swimming && !p.tired && p.stamina > P.waterJumpCost * wetCost)) {
+      // desde el agua también: sirve para subirse a un nenúfar o a una orilla alta
+      if (b.swimming) p.useStamina(P.waterJumpCost * wetCost, emit);
+      b.vy = P.jumpSpeed;
+      b.onGround = false;
+      b.swimming = false;
+      emit('jump');
+    } else if (!b.onGround && !b.swimming && !p.airJumped && hasItem('pluma')) {
+      p.airJumped = true;
+      b.vy = P.airJumpSpeed;
+      emit('flap');
+    }
   }
 
   // ---- Girar: hacia el objetivo fijado o hacia donde se mueve ----

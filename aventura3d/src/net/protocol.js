@@ -5,7 +5,7 @@
 
 import { BTN } from '../sim/player.js';
 
-export const PROTOCOL = 1;          // si cambia el formato, sube este número
+export const PROTOCOL = 2;          // si cambia el formato, sube este número
 export const MAX_PLAYERS = 4;
 export const SNAPSHOT_EVERY = 3;    // una foto cada 3 pasos = 20 por segundo
 export const SEND_EVERY = 2;        // el cliente envía órdenes 30 veces por segundo
@@ -64,7 +64,7 @@ export function decodePlayer(a) {
 // El estado completo del jugador propio, para corregir la predicción
 const NUM = ['facing', 'stamina', 'regenWait', 'attackT', 'comboT', 'rollT', 'rollX', 'rollZ', 'useT', 'invuln', 'kbX', 'kbZ', 'down', 'revive'];
 const INT = ['hp', 'maxHp', 'combo', 'item', 'arrows', 'bombs'];
-const BOOL = ['tired', 'queued', 'dead'];
+const BOOL = ['tired', 'queued', 'dead', 'airJumped'];
 
 export function encodeSelf(p) {
   const { x, y, z } = p.pos;
@@ -89,8 +89,8 @@ export function applySelf(p, a) {
 
 // ---------------- Lo demás de la partida ----------------
 
-const TYPES = ['slime', 'crab', 'spitter', 'boss'];
-const MODES = ['wander', 'chase', 'windup', 'pinch', 'idle', 'sleep', 'roar', 'slam', 'hover', 'aim', 'charge', 'dazed'];
+const TYPES = ['slime', 'crab', 'spitter', 'boss', 'vilano', 'rodapiedra', 'candelilla', 'carpa'];
+const MODES = ['wander', 'chase', 'windup', 'pinch', 'idle', 'sleep', 'roar', 'slam', 'hover', 'aim', 'charge', 'dazed', 'blink'];
 const KINDS = ['coin', 'heart', 'light'];
 const SHOTS = ['arrow', 'mist', 'bomb'];
 

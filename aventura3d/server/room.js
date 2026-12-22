@@ -9,6 +9,7 @@ import { Physics } from '../src/sim/physics.js';
 import { Simulation } from '../src/sim/simulation.js';
 import { NO_CMD } from '../src/sim/player.js';
 import { inDungeon } from '../src/sim/dungeon-data.js';
+import { CHALLENGES } from '../src/sim/challenges-data.js';
 import {
   MAX_PLAYERS, SNAPSHOT_EVERY, RESUME_SECONDS, decodeCmd, encodePlayer, encodeSelf, encodeEnemy, encodeNpc, encodeShot, encodePickup, cleanName,
 } from '../src/net/protocol.js';
@@ -264,6 +265,8 @@ export class Room {
       msg.b = sim.dungeon.blocks.map((b) => [Math.round(b.x * 100) / 100, Math.round(b.z * 100) / 100]);
       msg.l = sim.dungeon.lit.reduce((n, on, i) => n | (on ? 1 << i : 0), 0);
     } else if (Math.hypot(x, z - 30) < 130) msg.n = sim.npcs.map(encodeNpc);
+    // campanas y piedras: solo a quien esté por allí
+    if (CHALLENGES.some((c) => (c.bells || c.stones) && Math.hypot(x - c.area.x, z - c.area.z) < VIEW)) msg.r = sim.challenges.encode();
     // los objetos casi nunca cambian: se envían al cambiar, y una vez por segundo por si acaso
     const items = JSON.stringify(sim.pickups.filter((i) => i.gone <= 0 && near(i)).map(encodePickup));
     if (items !== m.pickups || sim.tick % 60 === 0) {

@@ -6,6 +6,7 @@ import { NPCS } from './sim/npcs-data.js';
 import { terrainHeight, slopeAt, regionAt } from './sim/terrain.js';
 import { DUNGEON as D, inDungeon } from './sim/dungeon-data.js';
 import { mainStep, SIDE_QUESTS, sideState, sideProgress } from './sim/quests-data.js';
+import { CHALLENGES, chestFlag } from './sim/challenges-data.js';
 import { LOOKS } from './looks.js';
 
 const RES = 360;        // puntos por lado del dibujo del relieve
@@ -95,6 +96,41 @@ function star(ctx, x, y) {
   ctx.restore();
 }
 
+// Cofre de un reto pendiente (o una marca de "hecho")
+function chestMark(ctx, x, y, done) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = done ? '#4f7a3a' : INK;
+  if (done) {
+    ctx.beginPath();
+    ctx.moveTo(-8, 0); ctx.lineTo(-2, 7); ctx.lineTo(9, -8);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#c98a2b';
+    ctx.fillRect(-11, -8, 22, 16);
+    ctx.strokeRect(-11, -8, 22, 16);
+    ctx.beginPath();
+    ctx.moveTo(-11, -1); ctx.lineTo(11, -1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Con el Catalejo del Vigía: monedas y corazones que faltan por recoger
+function drawTreasures(ctx, at, s) {
+  WORLD.items.forEach(([kind, x, z], i) => {
+    if (s.collected.has(`item${i}`)) return;
+    ctx.beginPath();
+    ctx.arc(...at(x, z), 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = kind === 'coin' ? '#f2b632' : '#d8364f';
+    ctx.strokeStyle = '#fff4dc';
+    ctx.lineWidth = 2;
+    ctx.fill();
+    ctx.stroke();
+  });
+}
+
 function drawIsland(ctx, size, s, goal) {
   paper ??= drawPaper();
   ctx.imageSmoothingEnabled = true;
@@ -114,6 +150,12 @@ function drawIsland(ctx, size, s, goal) {
     if (s.flags.has(`visto:${r.name}`) || r.name === 'Aldea de Nimbra') label(ctx, r.name, x, y - 12, r.r > 100 ? 25 : 21);
     else if (r.r < 100) label(ctx, '?', x, y + 8, 26, '#8a6a48');
   }
+  for (const c of CHALLENGES) {
+    if (!s.flags.has(`visto:${c.place}`)) continue;
+    const [x, y] = at(c.area.x, c.area.z);
+    chestMark(ctx, x, y - 46, s.flags.has(chestFlag(c))); // encima del nombre: abajo están las monedas
+  }
+  if (s.flags.has('catalejo')) drawTreasures(ctx, at, s);
   ctx.fillStyle = INK;
   for (const n of NPCS) { const [x, y] = at(n.x, n.z); ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
   if (goal && !inDungeon(goal.x)) star(ctx, ...at(goal.x, goal.z));
@@ -180,6 +222,8 @@ function writeQuests(s) {
     else if (st === 'listo') add(q.name, `¡Listo! Vuelve a hablar con ${giver}.`, 'ready');
     else add(q.name, `${q.text}. ${sideProgress(q, s)}`);
   }
+  const mine = CHALLENGES.filter((c) => s.flags.has(chestFlag(c))).map((c) => `${c.prize.icon} ${c.prize.name}`);
+  if (mine.length) add('Tesoros', mine.join(' · '));
 }
 
 export function drawMap(game) {

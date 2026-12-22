@@ -2,95 +2,8 @@
 // src/sim/enemies.js y src/sim/boss.js; aquí solo se dibuja lo que dicen: posición, modo y golpe.
 
 import * as THREE from 'three';
-
-// ---------------- Herramientas de modelado ----------------
-
-const hash = (x, y, z) => {
-  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
-  return s - Math.floor(s);
-};
-// Abolla una geometría para que no parezca una esfera perfecta
-function lumpy(geo, amount, freq = 3) {
-  const p = geo.attributes.position;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    const n = Math.sin(v.x * freq + 1.3) * Math.cos(v.y * freq * 1.1 + 0.7) * Math.sin(v.z * freq * 0.9 + 2.1);
-    v.multiplyScalar(1 + n * amount);
-    p.setXYZ(i, v.x, v.y, v.z);
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
-// Pinta los vértices con una mezcla de dos colores según la altura y un moteado
-function shade(geo, low, high, speckle = 0.12) {
-  const p = geo.attributes.position;
-  geo.computeBoundingBox();
-  const { min, max } = geo.boundingBox;
-  const a = new THREE.Color(low);
-  const b = new THREE.Color(high);
-  const c = new THREE.Color();
-  const out = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    const t = (p.getY(i) - min.y) / (max.y - min.y || 1);
-    const s = 1 - speckle + 2 * speckle * hash(Math.round(p.getX(i) * 9), Math.round(p.getY(i) * 9), Math.round(p.getZ(i) * 9));
-    c.copy(a).lerp(b, t).multiplyScalar(s);
-    out.set([c.r, c.g, c.b], i * 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(out, 3));
-  return geo;
-}
-const mat = (opts) => new THREE.MeshStandardMaterial({ roughness: 0.7, vertexColors: false, ...opts });
-const mesh = (geo, material, x = 0, y = 0, z = 0) => {
-  const m = new THREE.Mesh(geo, material);
-  m.position.set(x, y, z);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  return m;
-};
-function eye(r, x, y, z, iris = '#ffcd75') {
-  const g = new THREE.Group();
-  g.add(mesh(new THREE.SphereGeometry(r, 14, 10), mat({ color: iris, roughness: 0.15, emissive: iris, emissiveIntensity: 0.25 })));
-  const pupil = mesh(new THREE.SphereGeometry(r * 0.62, 10, 8), mat({ color: '#0d0e16', roughness: 0.1 }), 0, 0, -r * 0.52);
-  pupil.scale.set(0.55, 1, 0.8);
-  g.add(pupil);
-  g.position.set(x, y, z);
-  return g;
-}
-
-class EnemyView {
-  constructor(scene) {
-    this.root = new THREE.Group();
-    this.flashing = []; // materiales que destellan al recibir un golpe
-    this.t = Math.random() * 10;
-    this.flash = 0;
-    scene.add(this.root);
-  }
-
-  update(dt, e) {
-    this.t += dt;
-    this.root.position.set(e.pos.x, e.pos.y, e.pos.z);
-    this.root.rotation.y = e.facing;
-    this.pose(dt, e);
-    this.flash = e.flash > 0 ? e.flash : Math.max(0, this.flash - dt);
-    for (const f of this.flashing) f.m.emissive.copy(f.base).lerp(WHITE, this.flash > 0.12 ? 0.75 : 0);
-  }
-
-  // registra un material para el destello blanco
-  flashy(m) {
-    this.flashing.push({ m, base: m.emissive.clone() });
-    return m;
-  }
-
-  remove() {
-    this.root.removeFromParent();
-    this.root.traverse((o) => {
-      o.geometry?.dispose();
-      o.material?.dispose?.();
-    });
-  }
-}
-const WHITE = new THREE.Color('#ffffff');
+import { EnemyView, lumpy, shade, mat, mesh, eye } from './enemy-parts.js';
+import { ISLAND_VIEWS } from './enemy-view-island.js';
 
 // ---------------- Babosa de niebla: gelatina con un remolino de bruma dentro ----------------
 class SlimeView extends EnemyView {
@@ -357,6 +270,6 @@ class BossView extends EnemyView {
   }
 }
 
-const VIEWS = { slime: SlimeView, crab: CrabView, spitter: SpitterView, boss: BossView };
+const VIEWS = { slime: SlimeView, crab: CrabView, spitter: SpitterView, boss: BossView, ...ISLAND_VIEWS };
 export const ENEMY_TYPES = Object.keys(VIEWS);
 export const createEnemyView = (type, scene) => new VIEWS[type](scene);

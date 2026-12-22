@@ -12,6 +12,7 @@ import { SIM_DT, PLAYER as P } from '../sim/config.js';
 import { NPCS } from '../sim/npcs-data.js';
 import { DungeonState } from '../sim/dungeon.js';
 import { inDungeon } from '../sim/dungeon-data.js';
+import { ChallengeState } from '../sim/challenges.js';
 import { PlayerState, stepPlayer, ITEMS, NO_CMD, shortestAngle } from '../sim/player.js';
 import { pushOutOfNpc } from '../sim/npc.js';
 import {
@@ -26,7 +27,7 @@ const RESEND = 30;      // cuántas órdenes sin confirmar se repiten en cada en
 const MAX_EVENTS = 60;  // con la pestaña oculta no se vacían: se guardan solo los últimos
 const SNAP = 4;         // si el error es mayor que esto (m), se salta directamente
 // lo que hace tu personaje ya suena al predecirlo: no hay que repetirlo cuando lo confirma el servidor
-const PREDICTED = new Set(['sword', 'jump', 'roll', 'splash', 'tired', 'bow', 'bomb', 'empty']);
+const PREDICTED = new Set(['sword', 'jump', 'roll', 'splash', 'tired', 'bow', 'bomb', 'empty', 'flap']);
 
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -36,6 +37,7 @@ export class NetSession {
     this.connection = connection;
     this.phys = new Physics(phys);
     this.dungeon = new DungeonState(this.phys);
+    this.challenges = new ChallengeState(); // copia de lo que dice el servidor
     this.flags = new Set();
     this.talked = new Set();
     this.collected = new Set();
@@ -119,6 +121,7 @@ export class NetSession {
     this.coins = s.c;
     this.hours = s.h;
     if (s.b) s.b.forEach(([x, z], i) => this.dungeon.moveBlock(this.dungeon.blocks[i], x, z));
+    this.challenges.decode(s.r);
     if (s.l !== undefined) this.dungeon.lit = this.dungeon.lit.map((_, i) => !!(s.l & (1 << i)));
 
     // ¿Cuánto se retrasan las fotos respecto a lo esperado? Si van a tirones, más colchón

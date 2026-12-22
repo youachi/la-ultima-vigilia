@@ -46,9 +46,11 @@ export const NPCS = [
       'Hace sesenta años la niebla también llegó. Mi padre era farero, ¿sabes?',
       'Decía que los faros no se apagan solos: que algo les roba la luz.',
       'Si alguna vez subes a la Colina del Faro, toca la linterna. Si está fría, es que alguien se ha llevado su corazón.',
+      'Y otra cosa: el viejo Vigía escondió cuatro tesoros por la isla, cada uno detrás de un reto. En el Templo, en la Torre, en el Círculo y en el Lago.',
     ],
     again: [
       'Los faros no se apagan solos, Tavi. Acuérdate de lo que te dije.',
+      'Y no te olvides de los tesoros del Vigía: el Templo de los Vientos, la Torre del Sur, el Círculo de Piedras y el Lago del Ciervo.',
     ],
     light: ['Está caliente... Es el corazón del faro. Mi padre lloraría de verlo. Llévalo a la colina, anda.'],
     end: ['Anoche vi la luz desde la cama, como cuando era niña. Gracias, Tavi.'],

@@ -20,6 +20,7 @@ import { addTrees, addRocks, windTime, foliageLight, cameraGap } from './vegetat
 import { addHorizon } from './horizon.js';
 import { addVillage } from './village.js';
 import { createDungeonView } from './views/dungeon-view.js';
+import { createChallengeView } from './views/challenge-view.js';
 
 export function buildWorld(scene, renderer, assets) {
   const { sets } = assets;
@@ -39,6 +40,7 @@ export function buildWorld(scene, renderer, assets) {
   addHorizon(outside);
   const village = addVillage(outside, sets);
   const lighthouse = addRuinsAndLighthouse(outside, sets);
+  const challenges = createChallengeView(outside, sets);
   const dungeon = createDungeonView(scene, sets, outside);
 
   const phys = new Physics(buildSolids(trees, rocks));
@@ -55,6 +57,7 @@ export function buildWorld(scene, renderer, assets) {
     grass,
     atmosphere,
     dungeon,
+    challenges,
     setHours(h) { sky.state.hours = h; },
     setLighthouse: lighthouse.setLit,
     setInside(on) {

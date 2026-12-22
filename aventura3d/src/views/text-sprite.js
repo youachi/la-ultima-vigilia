@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 export function textSprite(text, { color = '#ffffff', height = 0.28 } = {}) {
   const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true }); // en memoria normal: ver textures.js
   if (!ctx) return { sprite: new THREE.Object3D(), dispose() { this.sprite.removeFromParent(); } }; // pruebas sin navegador
   const font = 'bold 44px system-ui, sans-serif';
   ctx.font = font;

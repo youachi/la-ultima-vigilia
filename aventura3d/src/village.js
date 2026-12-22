@@ -236,7 +236,7 @@ function signMaterial(text) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 180;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true }); // en memoria normal: ver textures.js
   ctx.fillStyle = '#7a5236';
   ctx.fillRect(0, 0, 512, 180);
   for (let i = 0; i < 40; i++) {

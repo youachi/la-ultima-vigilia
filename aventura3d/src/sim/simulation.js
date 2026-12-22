@@ -11,7 +11,7 @@
 
 import { WORLD } from './world-data.js';
 import { NPCS } from './npcs-data.js';
-import { SIM_DT, PLAYER as P, ARROW, BOMB, DAY_SECONDS } from './config.js';
+import { SIM_DT, PLAYER as P, ARROW, BOMB, ECHO, DAY_SECONDS, WATER_LEVEL } from './config.js';
 import { regionAt } from './terrain.js';
 import { safeSpot } from './physics.js';
 import { DUNGEON as D, inDungeon, roomAt } from './dungeon-data.js';
@@ -19,6 +19,9 @@ import { DungeonState } from './dungeon.js';
 import { PlayerState, stepPlayer, BTN, ITEMS } from './player.js';
 import { createEnemy } from './enemies.js';
 import './boss.js'; // registra al jefe como un enemigo más
+import './enemies-island.js'; // y a los de los retos de la isla
+import { ChallengeState, doChallenge } from './challenges.js';
+import { CHALLENGES } from './challenges-data.js';
 import { NpcState, pushOutOfNpc } from './npc.js';
 import { interactionFor, REVIVE_DISTANCE } from './interactions.js';
 import { dialogFor, MAIN_QUEST, SIDE_QUESTS, met } from './quests-data.js';
@@ -31,7 +34,7 @@ const RESPAWN_CLEAR = 50;     // ...si no hay nadie a esta distancia
 const ACTIVE_DISTANCE = 65;   // los enemigos más lejanos duermen (ahorra cálculo)
 const DOWN_TIME = 30;         // segundos para que te reanimen
 const REVIVE_TIME = 2.5;      // segundos manteniendo E
-const MAX_ENEMIES = 80;
+const MAX_ENEMIES = 90;
 
 export class Simulation {
   constructor({ phys, save = null, solo = true }) {
@@ -51,6 +54,7 @@ export class Simulation {
     if (Number.isFinite(save?.hours)) this.hours = save.hours;
     this.dungeon = new DungeonState(phys);
     this.dungeon.apply(this.flags);
+    this.challenges = new ChallengeState();
     this.npcs = NPCS.map((def) => new NpcState(phys, def));
     this.wipeT = 0;
     this.progress = 0;           // sube con cada cambio de progreso (para saber cuándo guardar)
@@ -227,7 +231,7 @@ export class Simulation {
 
   interact(p) {
     const it = interactionFor(p, this);
-    if (!it) return;
+    if (!it || doChallenge(this, p, it)) return;
     switch (it.kind) {
       case 'talk': {
         const npc = this.npcs.find((n) => n.id === it.id);
@@ -303,23 +307,41 @@ export class Simulation {
   swordHits(p) {
     const f = p.forward;
     const dmg = this.swordDamage * (p.combo === 2 ? 2 : 1); // el tercero encadenado pega doble
+    // ¿llega la espada a algo de radio r que está en (x, z)?
+    const reach = (x, z, r) => {
+      const dx = x - p.pos.x;
+      const dz = z - p.pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > P.attackRange + r) return false;
+      return dist <= 0.6 || Math.acos(Math.max(-1, Math.min(1, (dx * f.x + dz * f.z) / dist))) <= P.attackArc;
+    };
     for (const e of this.enemies) {
       if (e.dead || p.hitThisSwing.has(e)) continue;
-      const dx = e.pos.x - p.pos.x;
-      const dz = e.pos.z - p.pos.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist > P.attackRange + e.radius || e.pos.y > p.pos.y + 1.6 || e.pos.y + e.body.height < p.pos.y - 0.6) continue;
-      const angle = Math.acos(Math.max(-1, Math.min(1, (dx * f.x + dz * f.z) / (dist || 1))));
-      if (dist > 0.6 && angle > P.attackArc) continue;
+      if (e.pos.y > p.pos.y + 1.6 || e.pos.y + e.body.height < p.pos.y - 0.6 || !reach(e.pos.x, e.pos.z, e.radius)) continue;
       p.hitThisSwing.add(e);
       this.hitEnemy(e, dmg, p.pos.x, p.pos.z, 'sword', p);
+    }
+    if (inDungeon(p.pos.x)) return this.echo(p);
+    this.challenges.sword(this, p, reach);
+    return this.echo(p);
+  }
+
+  // Anillo del eco: el tercer golpe seguido suelta una onda (una sola por golpe)
+  echo(p) {
+    if (p.combo !== 2 || !this.has('eco') || p.hitThisSwing.has('eco')) return;
+    p.hitThisSwing.add('eco');
+    this.emit({ t: 'echo', p: p.id, x: p.pos.x, y: p.pos.y, z: p.pos.z, r: ECHO.radius });
+    for (const e of this.enemies) {
+      if (e.dead || p.hitThisSwing.has(e) || Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) > ECHO.radius + e.radius || Math.abs(e.pos.y - p.pos.y) > ECHO.height) continue;
+      p.hitThisSwing.add(e);
+      this.hitEnemy(e, this.swordDamage * ECHO.damage, p.pos.x, p.pos.z, 'sword', p);
     }
   }
 
   hitEnemy(e, dmg, x, z, kind, by) {
     const at = { x: e.pos.x, y: e.pos.y + Math.min(1.2, e.body.height * 0.6), z: e.pos.z };
     if (!e.hurt(dmg, x, z, kind)) {
-      if (e.type === 'boss' && e.mode !== 'sleep' && e.flash <= 0) this.emit({ t: 'clink', ...at });
+      if (e.armored && e.flash <= 0) this.emit({ t: 'clink', ...at });
       return false;
     }
     this.emit({ t: 'hit', p: by?.id, id: e.id, heavy: dmg > 1, ...at });
@@ -338,7 +360,9 @@ export class Simulation {
     }
     const r = Math.random();
     const kind = r < DROP_COIN ? 'coin' : r < DROP_COIN + DROP_HEART ? 'heart' : null;
-    if (kind) this.addPickup(kind, e.pos.x, e.pos.y, e.pos.z, { life: DROP_LIFE });
+    // cae al suelo (los hay que vuelan) o flota en el agua, al alcance de quien nade
+    const y = Math.max(WATER_LEVEL - 0.4, this.phys.groundAt(e.pos.x, e.pos.z, e.pos.y));
+    if (kind) this.addPickup(kind, e.pos.x, y, e.pos.z, { life: DROP_LIFE });
   }
 
   shootArrow(p, cmd) {
@@ -458,7 +482,7 @@ export class Simulation {
           this.emit({ t: 'open', id: 'ojo', x: D.eye.x, y: F + D.eye.y, z: D.eye.z });
           return;
         }
-      }
+      } else if (this.challenges.arrow(this, pos)) { s.life = 0; return; }
     }
     if (this.phys.blocked(pos.x, pos.y, pos.z)) {
       s.life = 0;
@@ -567,8 +591,10 @@ export class Simulation {
     this.pickups = [];
     this.spawns = [
       ...WORLD.enemies.map(([type, x, z]) => ({ type, x, z, room: null })),
+      ...CHALLENGES.flatMap((c) => c.enemies).map(([type, x, z]) => ({ type, x, z, room: null })),
       ...D.enemies.map(([type, x, z, room]) => ({ type, x, z, room })),
     ];
+    this.challenges.reset();
     this.enemies = [];
     for (const s of this.spawns) if (!(s.room && this.has(D.clearRooms[s.room]))) this.spawn(s);
     if (!this.has(D.boss.flag)) this.addEnemy('boss', D.boss.x, D.boss.z);
@@ -626,6 +652,8 @@ export class Simulation {
     if (this.has(D.boss.flag) || !this.enemies.some((e) => e.type === 'boss' && e.mode !== 'sleep')) {
       this.enemies = this.enemies.filter((e) => !e.summoned);
     }
+    // los que vinieron por un fallo en un reto, cuando ya no queda nadie por allí
+    this.enemies = this.enemies.filter((e) => !e.guest || this.playerNear(e.pos.x, e.pos.z, RESPAWN_CLEAR));
   }
 
   stepPickups(dt) {
@@ -663,6 +691,7 @@ export class Simulation {
     this.stepShots(dt);
     this.stepPickups(dt);
     this.stepDungeon(dt);
+    this.challenges.step(dt, this);
     this.stepPlayers(dt);
   }
 
