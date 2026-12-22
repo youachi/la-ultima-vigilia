@@ -105,10 +105,19 @@ export class Robot {
   }
 }
 
+// Si una prueba falla a medias, sus robots siguen encendidos y el proceso no terminaría nunca.
+// Los archivos de pruebas llaman a esto después de cada una.
+const running = new Set();
+export function stopRobots() {
+  for (const r of running) r.stop();
+  running.clear();
+}
+
 // Sala con n robots ya empezada
 export async function party(server, n, options = {}) {
   const robots = [];
   for (let i = 0; i < n; i++) robots.push(new Robot(server, { name: `R${i + 1}`, look: i, ...options }));
+  for (const r of robots) running.add(r);
   await robots[0].create(options.save);
   for (const r of robots.slice(1)) await r.join(robots[0].code);
   robots[0].session.start();

@@ -25,6 +25,11 @@ export function createPostFX(renderer, scene, camera) {
   gtao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.5, thickness: 1.2, scale: 1, samples: 12 });
   gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
   gtao.blendIntensity = 0.9;
+  // Esta sombra se pinta por encima de la niebla: a lo lejos dejaría motas negras en las crestas,
+  // así que se desvanece con la distancia
+  const ao = gtao.gtaoMaterial.fragmentShader;
+  if (!ao.includes('ao = pow(ao, scale);')) console.warn('THREE.GTAOPass ha cambiado: revisa postfx.js');
+  gtao.gtaoMaterial.fragmentShader = ao.replace('ao = pow(ao, scale);', 'ao = mix(pow(ao, scale), 1.0, smoothstep(50.0, 140.0, -viewPos.z));');
   composer.addPass(gtao);
   // El GTAO calcula la oclusión con un dibujo propio de la escena que no respeta la
   // transparencia de hierba y hojas (saldrían rectángulos oscuros). Mientras calcula,

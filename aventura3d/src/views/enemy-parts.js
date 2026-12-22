@@ -48,15 +48,32 @@ export const mesh = (geo, material, x = 0, y = 0, z = 0) => {
   m.receiveShadow = true;
   return m;
 };
-export function eye(r, x, y, z, iris = '#ffcd75') {
+// Ojo: una cuenca negra y hundida con una rendija que arde dentro, inclinada hacia el centro
+export function eye(r, x, y, z, glow = '#ff9a3c') {
   const g = new THREE.Group();
-  g.add(mesh(new THREE.SphereGeometry(r, 14, 10), mat({ color: iris, roughness: 0.15, emissive: iris, emissiveIntensity: 0.25 })));
-  const pupil = mesh(new THREE.SphereGeometry(r * 0.62, 10, 8), mat({ color: '#0d0e16', roughness: 0.1 }), 0, 0, -r * 0.52);
-  pupil.scale.set(0.55, 1, 0.8);
-  g.add(pupil);
+  const socket = mesh(new THREE.SphereGeometry(r, 14, 10), mat({ color: '#08080b', roughness: 0.9 }));
+  socket.scale.set(1.15, 0.85, 0.7);
+  const slit = mesh(new THREE.SphereGeometry(r * 0.6, 12, 8), mat({ color: '#1a0d06', emissive: glow, emissiveIntensity: 2.4 }), 0, -r * 0.05, -r * 0.5);
+  slit.scale.set(1.15, 0.36, 0.6);
+  slit.castShadow = false;
+  g.add(socket, slit);
+  g.rotation.z = Math.sign(x) * 0.42;
   g.position.set(x, y, z);
   return g;
 }
+// Dientes o espinas en corro: conos que apuntan hacia el centro de una boca (en el plano XY)
+export function teeth(n, r, long, material, from = 0, to = Math.PI * 2) {
+  const g = new THREE.Group();
+  for (let i = 0; i < n; i++) {
+    const a = from + ((to - from) * (i + 0.5)) / n;
+    const t = mesh(new THREE.ConeGeometry(long * 0.24, long * (i % 2 ? 0.75 : 1), 5), material, Math.cos(a) * r, Math.sin(a) * r, 0);
+    t.rotation.z = a + Math.PI / 2;
+    t.castShadow = false;
+    g.add(t);
+  }
+  return g;
+}
+export const BONE = '#b7ab92';
 
 export class EnemyView {
   constructor(scene) {

@@ -47,7 +47,6 @@ export function buildWorld(scene, renderer, assets) {
   const ahead = new THREE.Vector3();
   const CAVE_FOG = new THREE.Color('#0b0a12');
   const CAVE_LIGHT = new THREE.Color('#8d97cc');
-  const openAir = atmosphere.uniforms.uFogParams.value.clone();
   let inside = false;
 
   return {
@@ -59,16 +58,17 @@ export function buildWorld(scene, renderer, assets) {
     dungeon,
     challenges,
     setHours(h) { sky.state.hours = h; },
-    setLighthouse: lighthouse.setLit,
+    // con el faro encendido, además, se aparta la niebla (mood.js)
+    setLighthouse(on) {
+      lighthouse.setLit(on);
+      sky.state.lit = on;
+    },
     setInside(on) {
       inside = on;
       outside.visible = !on;
       sky.dome.visible = !on;
       sky.sun.visible = !on;
       dungeon.inside.visible = on;
-      // el aire de la cripta es denso y oscuro; el de fuera, el de siempre
-      if (on) atmosphere.uniforms.uFogParams.value.set(0.009, 0.0001, 0, 6500);
-      else atmosphere.uniforms.uFogParams.value.copy(openAir);
     },
     // La luz del sol (o de la luna) y su zona de sombras siguen a Maren
     follow(target, camera) {
@@ -79,6 +79,10 @@ export function buildWorld(scene, renderer, assets) {
     update(time, dt, player, camera) {
       sky.update(dt);
       atmosphere.update(sky.state);
+      const { mood } = sky.state;
+      // el aire de la cripta es denso y no se aclara con la altura; el de fuera depende del faro
+      if (inside) atmosphere.uniforms.uFogParams.value.set(0.009, 0.0001, 0, 6500);
+      else atmosphere.uniforms.uFogParams.value.set(mood.fog, 0.010, 0, mood.far);
       if (inside) {
         sky.hemi.intensity = 2.6; // penumbra azulada: se ve por dónde andas sin quitar protagonismo al fuego
         sky.hemi.color.copy(CAVE_LIGHT);
@@ -165,7 +169,7 @@ function addRuinsAndLighthouse(scene, sets) {
   const body = new THREE.Mesh(new THREE.CylinderGeometry(L.r * 0.8, L.r, L.h + 0.5, 32), stone(6, 6));
   body.position.y = (L.h + 0.5) / 2;
   tower.add(body);
-  const paint = pbrMaterial(sets.plaster, { repeat: [4, 1], color: '#b8453f', roughness: 0.9 });
+  const paint = pbrMaterial(sets.plaster, { repeat: [4, 1], color: '#7c3631', roughness: 0.9 });
   for (const hf of [0.33, 0.66]) {
     const r = L.r - L.r * 0.2 * hf;
     const stripe = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.03, r + 0.05, 1.5, 32, 1, true), paint);

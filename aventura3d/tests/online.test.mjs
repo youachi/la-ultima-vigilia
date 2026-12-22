@@ -1,8 +1,8 @@
 // Modo en línea: salas, sincronización con mala red, trampas, reanimar, reconectar y salir.
-import { test, after } from 'node:test';
+import { test, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
-import { testServer, party, Robot, sleep } from './helpers/robots.mjs';
+import { testServer, party, stopRobots, Robot, sleep } from './helpers/robots.mjs';
 import { BTN, NO_CMD } from '../src/sim/player.js';
 import { PLAYER as P } from '../src/sim/config.js';
 import { WORLD } from '../src/sim/world-data.js';
@@ -10,6 +10,7 @@ import { PROTOCOL, parseCode, cleanName } from '../src/net/protocol.js';
 
 const server = await testServer();
 after(() => server.close());
+afterEach(stopRobots);
 
 const walk = (yaw, b = 0) => () => ({ mx: -Math.sin(yaw), mz: -Math.cos(yaw), aim: yaw, pitch: 0, b });
 const official = (room, robot) => room.sim.players.get(robot.me.id);

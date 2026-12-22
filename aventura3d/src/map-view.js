@@ -25,15 +25,15 @@ function drawPaper() {
       const x = (i + 0.5) * step - SPAN / 2;
       const z = (j + 0.5) * step - SPAN / 2;
       const h = terrainHeight(x, z);
-      let r = 222, g = 202, b = 160;                       // papel
+      let r = 172, g = 160, b = 134;                       // papel viejo
       if (h < 0) {
         const k = Math.min(1, -h / 6);                     // agua: más oscura cuanto más honda
-        [r, g, b] = [150 - 40 * k, 176 - 34 * k, 178 - 20 * k];
+        [r, g, b] = [98 - 32 * k, 110 - 32 * k, 112 - 26 * k];
       } else {
         const s = slopeAt(x, z);
         const light = 1 + Math.max(-0.45, Math.min(0.35, (s.dx * -0.6 + s.dz * -0.6) * 0.45)); // luz desde el noroeste
-        if (h > 80) [r, g, b] = [238, 234, 226];           // nieve
-        else if (WORLD.forests.some((f) => Math.hypot(x - f.x, z - f.z) < f.r)) [r, g, b] = [184, 188, 132];
+        if (h > 80) [r, g, b] = [206, 204, 198];           // nieve
+        else if (WORLD.forests.some((f) => Math.hypot(x - f.x, z - f.z) < f.r)) [r, g, b] = [124, 126, 98];
         r *= light; g *= light; b *= light;
       }
       const n = ((i * 7919 + j * 104729) % 13) - 6;        // grano del papel
@@ -45,13 +45,13 @@ function drawPaper() {
   return c;
 }
 
-const INK = '#4a3524';
+const INK = '#2a2019';
 
 function label(ctx, text, x, y, size = 15, color = INK) {
   ctx.font = `italic ${size}px Georgia, serif`;
   ctx.textAlign = 'center';
   ctx.lineWidth = 4;
-  ctx.strokeStyle = 'rgba(236, 220, 184, 0.85)';
+  ctx.strokeStyle = 'rgba(188, 176, 150, 0.85)';
   ctx.strokeText(text, x, y);
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
@@ -140,7 +140,7 @@ function drawNames(ctx, at, s) {
   for (const r of [...WORLD.regions].sort((a, b) => a.r - b.r)) {
     const [x, y] = at(r.x, r.z);
     if (!s.flags.has(`visto:${r.name}`) && r.name !== 'Aldea de Halmar') {
-      if (r.r < 100) label(ctx, '?', x, y + 8, 26, '#8a6a48');
+      if (r.r < 100) label(ctx, '?', x, y + 8, 26, '#5c4934');
       continue;
     }
     const size = r.r > 100 ? 23 : 19;
@@ -181,7 +181,7 @@ function drawIsland(ctx, size, s, goal) {
 }
 
 function drawCrypt(ctx, size, s, goal) {
-  ctx.fillStyle = '#d8c49a';
+  ctx.fillStyle = '#9d9078';
   ctx.fillRect(0, 0, size, size);
   const x0 = 1965;
   const z0 = -82;
@@ -190,7 +190,7 @@ function drawCrypt(ctx, size, s, goal) {
   for (const r of D.rooms) {
     const seen = s.flags.has(`visto:${r.name}`);
     const [x, y] = at(r.x0, r.z0);
-    ctx.fillStyle = seen ? '#efe0b8' : 'rgba(120, 92, 60, 0.18)';
+    ctx.fillStyle = seen ? '#c2b596' : 'rgba(60, 48, 36, 0.2)';
     ctx.fillRect(x, y, (r.x1 - r.x0) * k, (r.z1 - r.z0) * k);
     ctx.strokeStyle = seen ? INK : 'rgba(74, 53, 36, 0.3)';
     ctx.lineWidth = 4;
@@ -199,7 +199,7 @@ function drawCrypt(ctx, size, s, goal) {
   }
   for (const d of D.doors) {
     const [x, y] = at(d.x, d.z);
-    ctx.fillStyle = !d.flag || s.flags.has(d.flag) ? '#efe0b8' : d.key ? '#b5652f' : '#5f5c60';
+    ctx.fillStyle = !d.flag || s.flags.has(d.flag) ? '#c2b596' : d.key ? '#b5652f' : '#5f5c60';
     const [w, h] = d.dir === 'ns' ? [3 * k, 8] : [8, 3 * k];
     ctx.fillRect(x - w / 2, y - h / 2, w, h);
   }

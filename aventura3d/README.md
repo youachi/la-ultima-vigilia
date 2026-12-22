@@ -53,6 +53,9 @@ aceleración gráfica encendida.
 
 Las teclas, el volumen, la sensibilidad y la calidad se cambian en **Opciones**.
 
+**Más o menos sombrío:** la niebla, el sol, las nubes y la fuerza de los colores se ajustan en
+[src/mood.js](src/mood.js). Hay un ambiente con el faro apagado y otro con el faro encendido.
+
 ## Cómo se juega
 
 1. Habla con Aldren, en la aldea. La marca amarilla señala siempre el siguiente objetivo.
@@ -119,6 +122,7 @@ quedan en `tests/salida/`):
 | `node tests/navegador/mando.mjs` | menús y juego con un mando simulado, opciones y teclas |
 | `node tests/navegador/seis-lugares.mjs` | seis sitios de la isla, de día y de noche |
 | `node tests/navegador/retos.mjs` | los cuatro retos, sus enemigos y el mapa: fotos y rendimiento |
+| `node tests/navegador/ambiente.mjs` | luz, niebla y enemigos de cerca (con `medir`, también la fluidez); navegador invisible |
 | `node tests/navegador/textos.mjs` | título, diálogos, mapa y final; navegador invisible, no abre ventanas |
 | `node tests/navegador/texturas.mjs` | que hojas y pinos llegan enteros a la tarjeta gráfica |
 | `node tests/navegador/gente.mjs` y `detalle.mjs` | retratos de los habitantes; personajes, enemigos y agua de cerca |

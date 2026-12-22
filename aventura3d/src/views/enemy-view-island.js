@@ -3,24 +3,32 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { EnemyView, lumpy, shade, mat, mesh, eye } from './enemy-parts.js';
+import { EnemyView, lumpy, shade, mat, mesh, eye, teeth, BONE } from './enemy-parts.js';
 
 const ease = (dt, speed) => 1 - Math.exp(-dt * speed);
 const UP = new THREE.Vector3(0, 1, 0);
 
-// ---------------- Vilano: semilla con un paraguas de plumas ----------------
+// ---------------- Vilano: semilla seca con garras y un paraguas de plumas grises ----------------
 class VilanoView extends EnemyView {
   constructor(scene) {
     super(scene);
     const husk = this.flashy(mat({ vertexColors: true, roughness: 0.7 }));
-    const fluff = this.flashy(mat({ color: '#f3efe2', roughness: 1, side: THREE.DoubleSide, emissive: '#3a3830' }));
+    const fluff = this.flashy(mat({ color: '#8f8d86', roughness: 1, side: THREE.DoubleSide, emissive: '#15151a' }));
     this.body = new THREE.Group();
     this.body.position.y = 0.42;
     this.root.add(this.body);
     // semilla: una gota con la punta hacia abajo
     const drop = [[0, -0.42], [0.06, -0.3], [0.17, -0.1], [0.24, 0.08], [0.2, 0.24], [0.08, 0.33], [0, 0.34]].map(([x, y]) => new THREE.Vector2(x, y));
-    this.body.add(mesh(shade(new THREE.LatheGeometry(new THREE.SplineCurve(drop).getPoints(18), 18), '#6b4a2c', '#c79a58', 0.2), husk));
-    this.body.add(eye(0.075, -0.1, 0.1, -0.19, '#ff9a4a'), eye(0.075, 0.1, 0.1, -0.19, '#ff9a4a'));
+    this.body.add(mesh(shade(new THREE.LatheGeometry(new THREE.SplineCurve(drop).getPoints(18), 18), '#1f1814', '#4a3b2e', 0.35), husk));
+    this.body.add(eye(0.065, -0.09, 0.12, -0.19, '#ff7a30'), eye(0.065, 0.09, 0.12, -0.19, '#ff7a30'));
+    // garras que cuelgan alrededor de la punta
+    const claw = mat({ color: '#15110f', roughness: 0.5 });
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + 0.3;
+      const c = mesh(new THREE.ConeGeometry(0.03, 0.34, 5), claw, Math.cos(a) * 0.17, -0.26, Math.sin(a) * 0.17);
+      c.rotation.set(Math.PI + Math.sin(a) * 0.35, 0, Math.cos(a) * 0.35);
+      this.body.add(c);
+    }
     this.body.add(mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.4, 6), husk, 0, 0.5, 0));
     // paraguas: varillas con un penacho en la punta, todo en una sola malla
     const parts = [];
@@ -64,16 +72,16 @@ class RodapiedraView extends EnemyView {
   constructor(scene) {
     super(scene);
     const rock = this.flashy(mat({ vertexColors: true, roughness: 0.95 }));
-    const soft = this.flashy(mat({ color: '#c98f6a', roughness: 0.6 }));
-    const limb = this.flashy(mat({ color: '#6d5a4c', roughness: 0.7 }));
+    const soft = this.flashy(mat({ color: '#4b3a36', roughness: 0.75 }));
+    const limb = this.flashy(mat({ color: '#2e2826', roughness: 0.8 }));
     this.ball = new THREE.Group();
     this.ball.position.y = 0.55;
     this.root.add(this.ball);
     // caparazón: roca con musgo por encima y tres crestas
     const shell = lumpy(new THREE.SphereGeometry(0.62, 30, 22), 0.16, 5);
-    this.ball.add(mesh(shade(shell, '#6f6c68', '#8b9270', 0.2), rock));
+    this.ball.add(mesh(shade(shell, '#56534f', '#6a6b5c', 0.26), rock));
     for (const [x, r] of [[-0.3, 0.52], [0, 0.6], [0.3, 0.52]]) {
-      const ridge = mesh(shade(lumpy(new THREE.TorusGeometry(r, 0.07, 7, 26, Math.PI * 1.25), 0.1, 7), '#55534f', '#7c8262', 0.2), rock, x, 0, 0);
+      const ridge = mesh(shade(lumpy(new THREE.TorusGeometry(r, 0.07, 7, 26, Math.PI * 1.25), 0.1, 7), '#3a3836', '#55564a', 0.26), rock, x, 0, 0);
       ridge.rotation.set(-0.4, Math.PI / 2, 0);
       this.ball.add(ridge);
     }
@@ -82,7 +90,10 @@ class RodapiedraView extends EnemyView {
     this.ball.add(this.inside);
     this.inside.add(mesh(new THREE.SphereGeometry(0.46, 18, 12).scale(1, 0.55, 1), soft, 0, -0.34, -0.05));
     const head = mesh(lumpy(new THREE.SphereGeometry(0.21, 16, 12), 0.08, 7), soft, 0, -0.12, -0.6);
-    this.inside.add(head, eye(0.055, -0.1, -0.05, -0.77, '#8fe0c0'), eye(0.055, 0.1, -0.05, -0.77, '#8fe0c0'));
+    this.inside.add(head, eye(0.05, -0.09, -0.07, -0.78), eye(0.05, 0.09, -0.07, -0.78));
+    const bite = teeth(6, 0.1, 0.1, mat({ color: BONE, roughness: 0.6 }), 0.1, Math.PI - 0.1);
+    bite.position.set(0, -0.26, -0.77);
+    this.inside.add(bite);
     this.legs = [];
     for (const s of [-1, 1]) {
       for (const z of [-0.28, 0.05, 0.36]) {
@@ -118,13 +129,13 @@ class RodapiedraView extends EnemyView {
   }
 }
 
-// ---------------- Candelilla: llamita con farol de caña ----------------
+// ---------------- Candelilla: fuego fatuo encerrado en una jaula de costillas ----------------
 class CandelillaView extends EnemyView {
   constructor(scene) {
     super(scene);
-    this.glow = mat({ color: '#bfffe8', emissive: '#4fe0b0', emissiveIntensity: 3, roughness: 0.4 });
-    this.veil = this.flashy(mat({ color: '#7fe8c8', emissive: '#1f7a62', emissiveIntensity: 1, transparent: true, opacity: 0.55, roughness: 0.2, side: THREE.DoubleSide, depthWrite: false }));
-    const cane = this.flashy(mat({ color: '#4a3a2a', roughness: 0.8 }));
+    this.glow = mat({ color: '#cfe0d2', emissive: '#6fae8c', emissiveIntensity: 3, roughness: 0.4 });
+    this.veil = this.flashy(mat({ color: '#5f8f7c', emissive: '#1c4034', emissiveIntensity: 1, transparent: true, opacity: 0.42, roughness: 0.2, side: THREE.DoubleSide, depthWrite: false }));
+    const cane = this.flashy(mat({ color: '#8d8370', roughness: 0.8 }));
     this.body = new THREE.Group();
     this.body.position.y = 0.45;
     this.root.add(this.body);
@@ -142,10 +153,14 @@ class CandelillaView extends EnemyView {
     this.cage = mesh(mergeGeometries(cage), cane);
     this.body.add(this.cage);
     for (const s of [-1, 1]) {
-      const e = mesh(new THREE.SphereGeometry(0.035, 8, 6), mat({ color: '#0d2a24', roughness: 0.3 }), s * 0.07, 0.03, -0.16);
-      e.scale.set(1, 1.7, 0.6);
+      const e = mesh(new THREE.SphereGeometry(0.045, 8, 6), mat({ color: '#050a08', roughness: 1 }), s * 0.075, 0.05, -0.15);
+      e.scale.set(1, 1.5, 0.6);
+      e.rotation.z = s * 0.5;
       this.body.add(e);
     }
+    const cry = mesh(new THREE.SphereGeometry(0.05, 8, 6), mat({ color: '#050a08', roughness: 1 }), 0, -0.09, -0.16); // boca abierta, como un grito
+    cry.scale.set(0.8, 1.6, 0.5);
+    this.body.add(cry);
   }
 
   pose(dt, e) {
@@ -165,24 +180,24 @@ class CandelillaView extends EnemyView {
   }
 }
 
-// ---------------- Carpa saltarina ----------------
+// ---------------- Carpa: pez pálido de lo hondo, con la boca llena de dientes ----------------
 class CarpaView extends EnemyView {
   constructor(scene) {
     super(scene);
     const skin = this.flashy(mat({ vertexColors: true, roughness: 0.28, metalness: 0.15 }));
-    const fin = this.flashy(mat({ color: '#f08a4a', roughness: 0.4, side: THREE.DoubleSide, transparent: true, opacity: 0.88 }));
+    const fin = this.flashy(mat({ color: '#4a4640', roughness: 0.5, side: THREE.DoubleSide, transparent: true, opacity: 0.88 }));
     this.body = new THREE.Group();
     this.body.position.y = 0.3;
     this.root.add(this.body);
     // cuerpo alargado: nariz hacia -Z
     const side = [[0, -0.62], [0.12, -0.56], [0.23, -0.36], [0.27, -0.1], [0.22, 0.2], [0.12, 0.45], [0.05, 0.62], [0, 0.64]].map(([x, y]) => new THREE.Vector2(x, y));
     const geo = new THREE.LatheGeometry(new THREE.SplineCurve(side).getPoints(26), 20).rotateX(Math.PI / 2).scale(0.72, 1.08, 1);
-    shade(geo, '#f6e6cf', '#d9542f', 0.18);
-    // manchas blancas en el lomo, cada pez las suyas
+    shade(geo, '#a39d8f', '#2f3236', 0.25);
+    // manchas de herrumbre en el lomo, cada pez las suyas
     const c = geo.attributes.color;
     const p = geo.attributes.position;
     const seed = Math.random() * 9;
-    for (let i = 0; i < c.count; i++) if (Math.sin(p.getZ(i) * 9 + seed) * Math.cos(p.getX(i) * 11 + seed) > 0.35) c.setXYZ(i, 0.92, 0.88, 0.8);
+    for (let i = 0; i < c.count; i++) if (Math.sin(p.getZ(i) * 9 + seed) * Math.cos(p.getX(i) * 11 + seed) > 0.35) c.setXYZ(i, 0.2, 0.13, 0.11);
     this.body.add(mesh(geo, skin));
     const shape = (pts) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); return new THREE.ShapeGeometry(s); };
     // (las aletas se dibujan de perfil: x = hacia la cola)
@@ -197,8 +212,13 @@ class CarpaView extends EnemyView {
       this.body.add(f);
       return { f, s };
     });
+    const maw = mesh(new THREE.SphereGeometry(0.13, 12, 8), mat({ color: '#0a0607', roughness: 1 }), 0, -0.02, -0.55);
+    maw.scale.set(0.85, 1, 0.6);
+    const fangs = teeth(10, 0.115, 0.11, mat({ color: BONE, roughness: 0.5 }));
+    fangs.position.set(0, -0.02, -0.62);
+    this.body.add(maw, fangs);
     for (const s of [-1, 1]) {
-      const e = eye(0.05, s * 0.13, 0.09, -0.43, '#ffe08a');
+      const e = eye(0.05, s * 0.13, 0.09, -0.43, '#dfe6d0');
       e.rotation.y = -s * 1.1;
       this.body.add(e);
       const barb = mesh(new THREE.CapsuleGeometry(0.012, 0.16, 2, 5), fin, s * 0.08, -0.1, -0.6);

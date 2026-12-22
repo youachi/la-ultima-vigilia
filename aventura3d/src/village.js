@@ -220,7 +220,7 @@ function buildHouse(scene, h, sets, M) {
         // jardinera con flores bajo la ventana
         face.add(box(0.8, 0.16, 0.2, M.wood, wx, 1.0, 0.2));
         for (let k = 0; k < 4; k++) {
-          const flower = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: ['#e0435a', '#ffcd75', '#f4f4f4', '#c06090'][(k + i) % 4], roughness: 0.8 }));
+          const flower = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: ['#6b2f35', '#7d6a47', '#8f8c84', '#4d3a42'][(k + i) % 4], roughness: 0.8 }));
           flower.position.set(wx - 0.3 + k * 0.2, 1.13, 0.2);
           face.add(flower);
         }

@@ -5,6 +5,7 @@ import { SIM_DT } from './sim/config.js';
 import { loadAssets } from './assets.js';
 import { buildWorld } from './world.js';
 import { setShadowQuality } from './sky.js';
+import { installGrade } from './mood.js';
 import { createPostFX, QUALITIES } from './postfx.js';
 import { createAutoQuality } from './auto-quality.js';
 import { Input } from './input.js';
@@ -32,9 +33,9 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap; // bordes suavizados
-// "Tone mapping" neutro: convierte la luz HDR (que puede ser muy intensa) en colores de
-// pantalla de forma natural, como una cámara de fotos, sin apagar los colores
-renderer.toneMapping = THREE.NeutralToneMapping;
+// Convierte la luz (que puede ser muy intensa) en colores de pantalla, como una cámara de fotos,
+// y apaga los colores fríos (ver mood.js)
+installGrade(renderer);
 renderer.toneMappingExposure = 0.95;
 document.getElementById('game').appendChild(renderer.domElement);
 

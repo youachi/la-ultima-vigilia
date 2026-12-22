@@ -30,6 +30,6 @@ await page.evaluate(() => { const g = window.__game; const { sim } = g.session;
   for (const f of ['arco', 'cofre:reto-torre', 'cofre:reto-lago', 'catalejo', 'escama']) sim.setFlag(f); for (const t of ['ilen', 'mirta', 'odon', 'brisa']) sim.talked.add(t); g.player.respawn(400, -44); });
 await wait(5500); await shot('santuario');
 await page.keyboard.press('KeyM'); await wait(700); await shot('mapa'); await page.keyboard.press('KeyM'); await wait(200);
-await page.evaluate(() => window.__game.startEnding()); await wait(10500); await shot('final');
+await page.evaluate(() => { const g = window.__game; g.session.sim.setFlag('faro'); g.startEnding(); }); await wait(10500); await shot('final');
 console.log('errores', JSON.stringify([...new Set(errors)]));
 await browser.close(); await web.close(); process.exit(0);

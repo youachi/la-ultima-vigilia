@@ -163,10 +163,10 @@ export const WORLD = {
   // Casas (se puede chocar con ellas pero no entrar). door: lado de la puerta
   // ('n' = norte/-Z, 's' = sur/+Z, 'e' = este/+X, 'w' = oeste/-X).
   houses: [
-    { name: 'Casa de Edda', x: -12, z: 20, w: 6, d: 5, h: 2.8, door: 'e', wall: '#e8dcc4', roof: '#b13e53' },
-    { name: 'Herrería de Bram', x: 12, z: 19, w: 7, d: 5, h: 3, door: 'w', wall: '#c9b79c', roof: '#566c86', chimney: true },
-    { name: 'Casa de Osric', x: -13, z: 42, w: 6, d: 5, h: 2.8, door: 'e', wall: '#dfe7ee', roof: '#3b5dc9' },
-    { name: 'Taller del cartógrafo', x: 13, z: 42, w: 6.5, d: 6, h: 3.2, door: 'w', wall: '#e8dcc4', roof: '#257179' },
+    { name: 'Casa de Edda', x: -12, z: 20, w: 6, d: 5, h: 2.8, door: 'e', wall: '#b3aa98', roof: '#5a3b36' },
+    { name: 'Herrería de Bram', x: 12, z: 19, w: 7, d: 5, h: 3, door: 'w', wall: '#94897a', roof: '#3d4248', chimney: true },
+    { name: 'Casa de Osric', x: -13, z: 42, w: 6, d: 5, h: 2.8, door: 'e', wall: '#a3a7a8', roof: '#424a55' },
+    { name: 'Taller del cartógrafo', x: 13, z: 42, w: 6.5, d: 6, h: 3.2, door: 'w', wall: '#aaa18e', roof: '#3b4845' },
   ],
   // Objetos de la aldea: pozo, farolas, cartel, cajas, barriles y yunque
   props: [

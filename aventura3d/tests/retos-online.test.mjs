@@ -1,7 +1,7 @@
 // Los retos en línea: dos jugadores con mala red los superan y ven lo mismo.
-import { test, after } from 'node:test';
+import { test, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { testServer, party, sleep } from './helpers/robots.mjs';
+import { testServer, party, stopRobots, sleep } from './helpers/robots.mjs';
 import { RetosBot } from './helpers/retos-bot.mjs';
 import { challenge, chestFlag, CHALLENGES } from '../src/sim/challenges-data.js';
 import { BTN, NO_CMD } from '../src/sim/player.js';
@@ -9,6 +9,7 @@ import { PROTOCOL } from '../src/net/protocol.js';
 
 const server = await testServer();
 after(() => server.close());
+afterEach(stopRobots);
 const START = { templo: [400, -40], torre: [118, 250], circulo: [-250, 198], lago: [230, 159] };
 
 // Las cuatro salas a la vez: cada una tarda lo que una partida de verdad
