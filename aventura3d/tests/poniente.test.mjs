@@ -266,3 +266,34 @@ test('en línea: lo que uno mueve en el pozo lo ve el otro, y la Celadora tambi�
     await server.close();
   }
 });
+
+test('la onda de la Celadora golpea cuando llega: de cerca antes que de lejos, y saltando no', () => {
+  const g = inWell();
+  const { sim } = g;
+  const p = g.game.player;
+  const boss = sim.enemies.find((e) => e.type === 'sira');
+  // golpea con el jugador a esa distancia; devuelve cuánto tarda en doler (o null)
+  const wave = (dist, air = false) => {
+    p.hp = p.maxHp;
+    p.invuln = 0;
+    boss.setMode('hover');
+    Object.assign(boss.pos, { x: 2000, z: 104 });
+    g.place(2000 + dist, 104);
+    boss.again = false;
+    boss.phase = 1;
+    boss.setMode('windup');
+    boss.modeT = 0.96;
+    for (let i = 0; i < 40; i++) {
+      if (air) p.pos.y = D.floor + 1;
+      g.run(1 / 60);
+      if (p.hp < p.maxHp) return i / 60;
+    }
+    return null;
+  };
+  g.place(2000, 117);
+  g.run(2.5, () => { p.hp = p.maxHp; });
+  const [near, far] = [wave(2), wave(5)];
+  assert.ok(near < 0.25 && far > 0.3 && far < 0.45, `${near} ${far}`);
+  assert.equal(wave(7), null);
+  assert.equal(wave(3, true), null);
+});

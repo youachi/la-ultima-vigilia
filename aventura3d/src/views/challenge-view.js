@@ -2,6 +2,7 @@
 // faroles y cofres. Se construye a partir de sim/challenges-data.js.
 
 import * as THREE from 'three';
+import { skipWhenHidden } from './asleep.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CHALLENGES, challenge, baseY, solvedFlag, chestFlag, lampFlag } from '../sim/challenges-data.js';
 import { terrainHeight } from '../sim/terrain.js';
@@ -27,7 +28,7 @@ export function createChallengeView(scene, sets) {
   const root = new THREE.Group();
   scene.add(root);
   const groups = CHALLENGES.map((c) => {
-    const g = new THREE.Group();
+    const g = skipWhenHidden(new THREE.Group());
     root.add(g);
     return { c, g };
   });

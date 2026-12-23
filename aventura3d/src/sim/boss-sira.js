@@ -12,6 +12,9 @@ import { PONIENTE } from './poniente-data.js';
 
 const F = DUNGEON.floor;
 const WAVE = 5.5;         // alcance de la onda
+const WAVE_TIME = 0.4;    // lo que tarda en abrirse: golpea a cada uno cuando le llega, como el anillo que se ve
+const WARN = 0.95;        // segundos que avisa antes de la onda
+const WARN_AGAIN = 0.75;  // y antes de la segunda seguida (con retraso de red, menos sería injusto)
 const REVEALED = 3.6;     // segundos que queda indefensa
 
 export class Sira extends Enemy {
@@ -97,14 +100,20 @@ export class Sira extends Enemy {
         else if (this.phase > 1 && this.shotT <= 0 && dist > 4.5) { this.shotT = 4; this.setMode('aim'); } else if (this.phase > 1 && this.modeT > 7) this.setMode('blink');
         break;
       case 'windup': // el agua sube con ella: ¡salta!
-        if (this.modeT > (this.again ? 0.6 : 0.95)) {
+        if (this.modeT > (this.again ? WARN_AGAIN : WARN)) {
           this.setMode('slam');
           sim.emit({ t: 'slam', x: this.pos.x, y: F, z: this.pos.z, r: WAVE });
-          for (const p of inside) if (this.distanceTo(p.pos) < WAVE && p.pos.y < F + 0.45) sim.hurtPlayer(p, this.damage, this.pos.x, this.pos.z);
+          this.passed = new Set(); // a quién ha alcanzado ya
         }
         break;
       case 'slam':
-        if (this.modeT < 0.35) break;
+        for (const p of inside) {
+          const d = this.distanceTo(p.pos);
+          if (this.passed.has(p.id) || d > WAVE || d > (this.modeT / WAVE_TIME) * WAVE) continue;
+          this.passed.add(p.id);
+          if (p.pos.y < F + 0.45) sim.hurtPlayer(p, this.damage, this.pos.x, this.pos.z);
+        }
+        if (this.modeT < WAVE_TIME + 0.05) break;
         this.again = this.phase === 3 && !this.again;
         this.setMode(this.again ? 'windup' : this.phase > 1 ? 'blink' : 'hover');
         break;

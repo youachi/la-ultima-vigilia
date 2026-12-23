@@ -54,16 +54,26 @@ aceleración gráfica encendida.
 Las teclas, el volumen, la sensibilidad y la calidad se cambian en **Opciones**.
 
 **Más o menos sombrío:** la niebla, el sol, las nubes y la fuerza de los colores se ajustan en
-[src/mood.js](src/mood.js). Hay un ambiente con el faro apagado y otro con el faro encendido.
+[src/mood.js](src/mood.js). Hay un ambiente con los faros apagados y otro con los dos encendidos; con uno solo se queda a medias.
 
 ## Cómo se juega
 
-1. Habla con Aldren, en la aldea. La marca amarilla señala siempre el siguiente objetivo.
+1. Habla con Aldren, en la aldea. El objetivo da una pista, no la solución; si pasas cuatro minutos sin
+   avanzar, sale debajo una explicación clara. La marca amarilla señala la zona.
 2. Baja a la **Cripta del Vigía**: llaves, bloques que se empujan, antorchas que se encienden con
    flechas, un muro agrietado... Si un bloque se queda mal, la palanca de la pared lo devuelve.
 3. Vence al **Extinto**. Tiene tres fases: esquiva su golpe y ataca cuando se maree; derríbalo con
    el arco; y déjale bombas en su camino.
-4. Lleva el ascua al faro.
+4. Lleva el ascua al faro de la colina. Edda te contará por qué no basta con uno.
+5. Cruza la isla hasta el **Faro de Poniente** y baja a su pozo: válvulas que se cierran en un orden,
+   espejos que llevan la luz y una guardiana, la **Celadora**, a la que solo se hiere con la lente.
+6. Enciende el segundo faro.
+
+Un jugador automático que va directo tarda unos 11 minutos en toda la historia (unos 8 entre dos). Una
+persona, que explora, lee y piensa los puzles, tardará bastante más.
+
+Por el camino hay **44 lugares** (campamentos, cuevas, naufragios, tumbas, granjas y atalayas) con cofres
+y notas, y una **criatura fuerte** en cada una de cinco zonas: Osric las conoce por su nombre.
 
 Fuera de la historia hay **cuatro retos**, cada uno con enemigos propios y un cofre con un tesoro:
 
@@ -74,12 +84,12 @@ Fuera de la historia hay **cuatro retos**, cada uno con enemigos propios y un co
 | Círculo de los Juramentos | repetir el canto de las piedras | candelilla: dispara y desaparece | Anillo del juramento: el tercer golpe suelta una onda |
 | Lago de los Ahogados | encender tres faroles saltando por los nenúfares | carpa: salta del agua | Escama negra: nadar más deprisa y cansarse la mitad |
 
-Hay además cuatro encargos en la aldea con recompensa; el de Edda pide las cuatro reliquias. Las flechas y las bombas se recuperan solas.
+Hay además encargos en la aldea con recompensa; el de Edda pide las cuatro reliquias. Las flechas y las bombas se recuperan solas.
 
 **Las monedas** se gastan en el banco de la fragua, junto a Bram: más resistencia, más flechas, más
 pólvora y un corazón. Precios y efectos en [src/sim/shop-data.js](src/sim/shop-data.js).
 
-**Las notas de la cripta** (seis) cuentan quién es El Extinto y qué fue del padre de Lena. No son
+**Las notas de las criptas** cuentan quién es El Extinto, qué fue del padre de Lena y quién era Sira. No son
 obligatorias, pero cambian lo que dicen Lena y Edda. Textos en [src/sim/notes-data.js](src/sim/notes-data.js).
 
 **La música** se ajusta en `MOODS`, al principio de [src/music.js](src/music.js), y los efectos en
@@ -135,6 +145,7 @@ quedan en `tests/salida/`):
 | `node tests/navegador/ambiente.mjs` | luz, niebla y enemigos de cerca (con `medir`, también la fluidez); navegador invisible |
 | `node tests/navegador/textos.mjs` | título, diálogos, mapa y final; navegador invisible, no abre ventanas |
 | `node tests/navegador/fragua-y-notas.mjs` | la tienda, las notas de la cripta y el final; navegador invisible |
+| `node tests/navegador/lugares.mjs`, `enemigos.mjs`, `poniente.mjs` | fotos de los lugares, los enemigos y el segundo faro; navegador invisible |
 | `node tests/navegador/texturas.mjs` | que hojas y pinos llegan enteros a la tarjeta gráfica |
 | `node tests/navegador/gente.mjs` y `detalle.mjs` | retratos de los habitantes; personajes, enemigos y agua de cerca |
 | `node tests/navegador/primera-visita.mjs` | cuánto descarga y cuánto tarda en abrirse |
@@ -157,6 +168,8 @@ aventura3d/
 │   │   ├── config.js         números de jugabilidad: velocidades, daño, arco, bombas...
 │   │   ├── world-data.js     LA ISLA COMO DATOS: relieve, zonas, caminos, enemigos, objetos
 │   │   ├── dungeon-data.js   LA CRIPTA COMO DATOS: salas, puertas, cofres, bloques
+│   │   ├── poniente-data.js  EL POZO DE PONIENTE COMO DATOS (reglas de sus puzles en poniente.js)
+│   │   ├── elites-data.js    LAS CRIATURAS FUERTES COMO DATOS: nombre, sitio y premio
 │   │   ├── npcs-data.js      LOS HABITANTES COMO DATOS: aspecto, posición y frases
 │   │   ├── quests-data.js    LAS MISIONES COMO DATOS: historia y encargos
 │   │   ├── shop-data.js      LO QUE VENDE BRAM: precios y mejoras
@@ -164,12 +177,13 @@ aventura3d/
 │   │   ├── challenges-data.js LOS RETOS COMO DATOS: piezas, enemigos, tiempos y tesoros
 │   │   ├── challenges.js, enemies-island.js   reglas de los retos y sus enemigos
 │   │   ├── simulation.js     une todo: golpes, flechas, bombas, puzles, objetos
-│   │   ├── player.js, enemies.js, boss.js, npc.js, dungeon.js, interactions.js
+│   │   ├── player.js, enemies.js, boss.js, boss-sira.js, npc.js, dungeon.js, interactions.js
 │   │   ├── physics.js, terrain.js, world-gen.js   suelo, choques, relieve, árboles
 │   │   └── save-data.js      qué se guarda y cómo se revisa al cargarlo
 │   ├── local-session.js      partida en solitario
 │   ├── net/                  partida en línea: conexión, mensajes, predicción e interpolación
 │   ├── views/                dibujan jugadores, enemigos, objetos, habitantes y la cripta
+│   ├── hints.js              cuándo pasa una pista a explicación clara
 │   ├── game.js               estados del juego, órdenes, cámara, sonidos y avisos
 │   ├── menus.js, ui.js, map-view.js, dialogue.js    pantallas
 │   ├── settings.js, looks.js opciones y teclas; aspectos que se pueden elegir

@@ -1,11 +1,12 @@
 // Dibuja a un habitante. Lo que hace (pasear, mirar, hablar) lo decide sim/npc.js.
 
+import { skipWhenHidden } from './asleep.js';
 import { createHuman } from '../character.js';
 
 export class NpcView {
   constructor(scene, def) {
     this.model = createHuman(def.look);
-    scene.add(this.model.root);
+    scene.add(skipWhenHidden(this.model.root));
   }
 
   update(dt, n) {

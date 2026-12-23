@@ -323,15 +323,17 @@ export class Bot {
     const { tide } = this.s.dungeon;
     const d = dist(boss.pos, me.pos);
     this.allowStill = true;
+    if (boss.mode !== this.siraMode) { this.siraBefore = this.siraMode; this.siraMode = boss.mode; }
     if (boss.mode === 'dazed') {
       this.face(boss.pos);
       if (d > 2) { this.go = boss.pos; this.run = true; }
       if (d < 3) this.swing();
       return true;
     }
-    if (boss.mode === 'windup' && d < 6.5) { // saltar la onda justo cuando golpea
-      const left = 0.95 - boss.modeT;
-      if (left < 0.22 && left > 0.1) this.b |= BTN.jump;
+    if (boss.mode === 'windup' && d < 6.5) { // saltar para estar en el aire cuando llegue la onda
+      const left = (this.siraBefore === 'slam' ? 0.75 : 0.95) - boss.modeT // el segundo golpe seguido avisa menos
+        + (d / 5.5) * 0.4 - (this.s.delay ?? 0) / 60; // lo que tarda en llegar, y el retraso con que se ve
+      if (left < 0.36 && left > 0.2) this.b |= BTN.jump;
       return true;
     }
     const near = this.s.enemies.find((e) => e.type === 'ahogado' && dist(e.pos, me.pos) < 2.6);

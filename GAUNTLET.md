@@ -167,3 +167,16 @@ El juego se llama ahora «La última vigilia» (antes «Tavi y los Faros de Nimb
 Lo escrito arriba conserva los nombres antiguos. Los identificadores internos no han cambiado, y una
 partida guardada con los nombres viejos se traduce al cargarla (`RENAMED` en `save-data.js`, con
 prueba). `npm test`: 86 de 86.
+
+## Isla llena, enemigos nuevos, pistas y segundo faro (23-12-2026)
+
+- Historia: un robot que va directo tarda unos 11 min en solitario (antes 6) y unos 8 entre dos.
+- `poniente.test.mjs`: puzles, jefa, finales, partida antigua y el pozo en línea. El de los espejos tiene
+  una sola solución (comprobadas las 1024 combinaciones).
+- `online-10min.mjs 13` (4 robots, 150 ms, 2 % de pérdida): sin problemas, pero se acabó el tiempo al
+  empezar la pelea con la Celadora. Esa pelea se probó aparte: ganan grupos de 2, 3 y 4.
+  Antes la onda golpeaba a todos a la vez, aunque el anillo tardase en llegar: con retraso era injusto.
+- Rendimiento: al llenar la isla, la aldea había pasado de 11 a 16 ms por fotograma y el bosque de 5 a 10.
+  Se recalculaba la posición de todo lo oculto. Corregido (`asleep.js`, `compact.js`): 11 y 5 ms
+  (media, 1280×720, calidad alta, navegador invisible).
+- Sin probar: personas de verdad jugando la segunda parte, cómo suena, y un ordenador modesto.

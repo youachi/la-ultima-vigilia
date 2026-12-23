@@ -3,6 +3,7 @@
 // las del mismo material: cada lugar cuesta muy poco de dibujar.
 
 import * as THREE from 'three';
+import { skipWhenHidden } from './asleep.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLACES, KINDS, placeChestFlag } from '../sim/places-data.js';
 import { placeY, chestSpot, noteSpot } from '../sim/places.js';
@@ -100,13 +101,13 @@ export function createPlacesView(scene, sets) {
   };
 
   const views = PLACES.map((p) => {
-    const g = new THREE.Group();
+    const g = skipWhenHidden(new THREE.Group());
     g.position.set(p.x, placeY(p), p.z);
     g.rotation.y = (p.turn * Math.PI) / 2;
     for (const [mat, geo] of kinds[p.kind]) mesh(geo, mat, 0, 0, 0, g);
     root.add(g);
 
-    const small = new THREE.Group();
+    const small = skipWhenHidden(new THREE.Group());
     root.add(small);
     const c = chestSpot(p);
     const chest = createChest(chestWood, chestIron);

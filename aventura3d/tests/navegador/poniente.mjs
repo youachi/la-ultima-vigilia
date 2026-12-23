@@ -27,7 +27,7 @@ const SHOTS = {
 };
 const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SHOTS);
 const web = await startGameServer();
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=d3d11'], ignoreDefaultArgs: ['--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=d3d11', '--disable-frame-rate-limit', '--disable-gpu-vsync'], ignoreDefaultArgs: ['--enable-unsafe-swiftshader'] });
 const errors = [];
 const { page } = await openPage(browser, web.url, { width: 1280, height: 720 });
 page.on('pageerror', (e) => errors.push(e.message));

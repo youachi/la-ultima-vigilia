@@ -2,6 +2,8 @@
 // EnemyView, que coloca el modelo y lo hace destellar al recibir un golpe.
 
 import * as THREE from 'three';
+import { compact } from './compact.js';
+import { skipWhenHidden } from './asleep.js';
 
 // ---------------- Herramientas de modelado ----------------
 
@@ -77,7 +79,7 @@ export const BONE = '#b7ab92';
 
 export class EnemyView {
   constructor(scene) {
-    this.root = new THREE.Group();
+    this.root = skipWhenHidden(new THREE.Group());
     this.flashing = []; // materiales que destellan al recibir un golpe
     this.t = Math.random() * 10;
     this.flash = 0;
@@ -85,6 +87,7 @@ export class EnemyView {
   }
 
   update(dt, e) {
+    if (!this.ready) { this.ready = true; compact(this); } // la primera vez, con el modelo ya montado
     this.t += dt;
     this.root.position.set(e.pos.x, e.pos.y, e.pos.z);
     this.root.rotation.y = e.facing;

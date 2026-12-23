@@ -37,8 +37,8 @@ export function createPostFX(renderer, scene, camera) {
   const gtaoRender = gtao.render.bind(gtao);
   gtao.render = (...args) => {
     const hidden = [];
-    scene.traverse((o) => {
-      if (o.userData.noAO && o.visible) {
+    scene.traverseVisible((o) => {
+      if (o.userData.noAO) {
         o.visible = false;
         hidden.push(o);
       }
@@ -85,7 +85,13 @@ export function createPostFX(renderer, scene, camera) {
     },
     render() {
       if (quality === 'baja') renderer.render(scene, camera); // sin efectos: lo más rápido
-      else composer.render();
+      else {
+        // cada efecto vuelve a dibujar la escena: las posiciones se calculan una vez y sirven para todos
+        scene.updateMatrixWorld();
+        scene.matrixWorldAutoUpdate = false;
+        composer.render();
+        scene.matrixWorldAutoUpdate = true;
+      }
     },
   };
 }

@@ -28,7 +28,7 @@ for (const [name, x, z, yaw, pitch, hour, lit] of only === 'enemigos' ? [] : PLA
     sim.hurtPlayer = () => false;
     if (g.state !== 'play') g.setState('play');
     if (on) sim.setFlag('faro');
-    if (px === null) { const s = sim.spawnPoint(g.player, true); g.player.respawn(s.x, s.z); return; }
+    if (px === null) { const s = sim.spawnPoint(g.player, { inside: { x: 2000, z: 4 } }); g.player.respawn(s.x, s.z); return; }
     sim.hours = h;
     g.player.respawn(px, pz);
     g.input.yaw = (y * Math.PI) / 180; g.input.pitch = pt; g.player.facing = g.input.yaw;

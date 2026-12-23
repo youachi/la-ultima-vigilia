@@ -22,10 +22,11 @@ import { addVillage } from './village.js';
 import { createDungeonView } from './views/dungeon-view.js';
 import { createChallengeView } from './views/challenge-view.js';
 import { createPlacesView } from './views/places-view.js';
+import { skipWhenHidden } from './views/asleep.js';
 
 export function buildWorld(scene, renderer, assets) {
   const { sets } = assets;
-  const outside = new THREE.Group(); // la isla entera
+  const outside = skipWhenHidden(new THREE.Group()); // la isla entera
   scene.add(outside);
   const grid = buildTerrainGrid();
   const sky = createSky(scene, renderer);

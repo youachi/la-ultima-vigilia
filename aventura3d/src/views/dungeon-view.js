@@ -13,6 +13,7 @@ import { createChest } from './chest-model.js';
 import { NOTES, noteFlag } from '../sim/notes-data.js';
 import { isBoss } from '../sim/elites-data.js';
 import { createPonienteView } from './poniente-view.js';
+import { skipWhenHidden } from './asleep.js';
 
 const F = D.floor;
 const LIGHTS = 4; // siempre el mismo número: cambiarlo obligaría a recompilar los materiales
@@ -58,7 +59,7 @@ function scratches(n) {
 
 export function createDungeonView(scene, sets, outside) {
   const inside = new THREE.Group(); // todo lo de la cripta
-  inside.visible = false;
+  skipWhenHidden(inside).visible = false;
   scene.add(inside);
   const add = (geo, mat, x = 0, y = 0, z = 0, parent = inside) => {
     const m = new THREE.Mesh(geo, mat);
