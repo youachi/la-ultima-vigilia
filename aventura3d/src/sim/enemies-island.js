@@ -109,7 +109,7 @@ class Vilano extends Flyer {
 }
 
 // ---------------- Rodapiedra ----------------
-class Rodapiedra extends Enemy {
+export class Rodapiedra extends Enemy {
   constructor(phys, x, z) {
     super(phys, x, z, { hp: 4, damage: 2, radius: 0.6, height: 0.95 });
     this.setMode('sleep');
@@ -143,13 +143,17 @@ class Rodapiedra extends Enemy {
         }
         break;
       case 'charge': // rueda recto: basta con apartarse
-        speed = 10;
+        speed = this.rush ?? 10;
         for (const p of sim.players.values()) {
           if (this.hitSet.has(p.id) || this.distanceTo(p.pos) > this.radius + 0.45 || Math.abs(p.pos.y - this.pos.y) > 1) continue;
           this.hitSet.add(p.id);
           sim.hurtPlayer(p, this.damage, this.pos.x, this.pos.z);
         }
-        if (this.modeT > 1.3) this.setMode('dazed');
+        if (this.modeT > 1.3) {
+          // el Yunque, malherido, embiste otra vez sin pararse
+          this.again = !!this.twice && !this.again && this.hp <= this.maxHp / 2;
+          this.setMode(this.again ? 'windup' : 'dazed');
+        }
         break;
       case 'dazed': // panza arriba: ¡ahora!
         if (this.modeT > 2.4) this.setMode('idle');
@@ -169,7 +173,7 @@ class Rodapiedra extends Enemy {
 }
 
 // ---------------- Candelilla ----------------
-class Candelilla extends Flyer {
+export class Candelilla extends Flyer {
   constructor(phys, x, z) {
     super(phys, x, z, { hp: 3, damage: 1, radius: 0.4, height: 0.9 });
     this.pos.y += 0.6;
@@ -196,7 +200,7 @@ class Candelilla extends Flyer {
         break;
       case 'windup': // se hincha de luz antes de disparar
         if (this.modeT > 0.7) {
-          if (sees) sim.shootMist({ x: this.pos.x, y: this.pos.y + 0.5, z: this.pos.z }, player.pos, 8.5, this.damage);
+          if (sees) for (const spread of this.volley ?? [0]) sim.shootMist({ x: this.pos.x, y: this.pos.y + 0.5, z: this.pos.z }, player.pos, 8.5, this.damage, spread);
           this.setMode('dazed');
         }
         break;

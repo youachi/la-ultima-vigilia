@@ -11,13 +11,13 @@
 
 export const PLACES = [
   // Costa: barcos que se guiaron por un solo faro
-  { id: 'perpetua', kind: 'naufragio', name: 'La Perpetua', x: -70, z: 550, turn: 2, coins: 5, foes: [['crab', 4, 5], ['crab', -5, 4]] },
-  { id: 'alondra', kind: 'naufragio', name: 'La Alondra', x: -300, z: 440, turn: 0, coins: 5, foes: [['crab', 0, 6], ['slime', -5, 5]] },
-  { id: 'santa-olaya', kind: 'naufragio', name: 'La Santa Olaya', x: 300, z: 515, turn: 3, coins: 6, foes: [['crab', 5, 5], ['crab', -4, 6], ['slime', 0, 7]] },
-  { id: 'golondrina', kind: 'naufragio', name: 'La Golondrina', x: 585, z: 90, turn: 1, coins: 6, foes: [['crab', 3, 6], ['crab', -5, 5]] },
-  { id: 'brava', kind: 'naufragio', name: 'La Brava', x: -540, z: 0, turn: 1, coins: 5, foes: [['crab', 4, 5]] },
-  { id: 'candela', kind: 'naufragio', name: 'La Candela', x: 510, z: -210, turn: 3, coins: 6, foes: [['crab', 4, 5], ['spitter', -5, 6]] },
-  { id: 'sin-nombre', kind: 'naufragio', name: 'Barco sin nombre', x: 120, z: 520, turn: 0, coins: 5, foes: [['slime', 3, 5], ['slime', -3, 6]] },
+  { id: 'perpetua', kind: 'naufragio', name: 'La Perpetua', x: -70, z: 550, turn: 2, coins: 5, foes: [['ahogado', 4, 5], ['ahogado', -5, 4]] },
+  { id: 'alondra', kind: 'naufragio', name: 'La Alondra', x: -300, z: 440, turn: 0, coins: 5, foes: [['ahogado', 0, 6], ['crab', -5, 5]] },
+  { id: 'santa-olaya', kind: 'naufragio', name: 'La Santa Olaya', x: 300, z: 515, turn: 3, coins: 6, foes: [['ahogado', 5, 5], ['crab', -4, 6], ['ahogado', 0, 8]] },
+  { id: 'golondrina', kind: 'naufragio', name: 'La Golondrina', x: 585, z: 90, turn: 1, coins: 6, foes: [['ahogado', 3, 6], ['crab', -5, 5]] },
+  { id: 'brava', kind: 'naufragio', name: 'La Brava', x: -540, z: 0, turn: 1, coins: 5, foes: [['ahogado', 4, 5]] },
+  { id: 'candela', kind: 'naufragio', name: 'La Candela', x: 510, z: -210, turn: 3, coins: 6, foes: [['ahogado', 4, 5], ['spitter', -5, 6]] },
+  { id: 'sin-nombre', kind: 'naufragio', name: 'Barco sin nombre', x: 120, z: 520, turn: 0, coins: 5, foes: [['ahogado', 3, 5], ['slime', -3, 6]] },
 
   // Atalayas de la guardia
   { id: 'atalaya-norte', kind: 'atalaya', name: 'Atalaya del norte', x: 430, z: -340, turn: 0, coins: 6, foes: [['vilano', 3, 6]] },
@@ -28,43 +28,43 @@ export const PLACES = [
   { id: 'atalaya-rota', kind: 'atalaya', name: 'Atalaya de la playa', x: 560, z: -70, turn: 1, coins: 4, foes: [['crab', 4, 6]] },
 
   // Cuevas
-  { id: 'cueva-ceniza', kind: 'cueva', name: 'Cueva de la Ceniza', x: 250, z: -190, turn: 0, coins: 5, foes: [['slime', 2, 4], ['slime', -2, 5]] },
+  { id: 'cueva-ceniza', kind: 'cueva', name: 'Cueva de la Ceniza', x: 250, z: -190, turn: 0, coins: 5, foes: [['lobo', 2, 5], ['lobo', -2, 6]] },
   { id: 'cueva-vigia', kind: 'cueva', name: 'Refugio del Vigía', x: 0, z: -235, turn: 0, coins: 6, foes: [['rodapiedra', 3, 6]] },
-  { id: 'cueva-nieve', kind: 'cueva', name: 'Cueva del Deshielo', x: 375, z: -225, turn: 2, coins: 5, foes: [['rodapiedra', -3, 6]] },
+  { id: 'cueva-nieve', kind: 'cueva', name: 'Cueva del Deshielo', x: 375, z: -225, turn: 2, coins: 5, foes: [['losero', -1, 5]] },
   { id: 'cueva-raiz', kind: 'cueva', name: 'Cueva de las Raíces', x: -350, z: -80, turn: 1, coins: 4, foes: [['candelilla', 0, 6]] },
-  { id: 'cueva-parda', kind: 'cueva', name: 'Cueva Parda', x: -140, z: 355, turn: 0, coins: 5, foes: [['slime', 2, 5], ['spitter', -4, 5]] },
+  { id: 'cueva-parda', kind: 'cueva', name: 'Cueva Parda', x: -140, z: 355, turn: 0, coins: 5, foes: [['losero', 0, 5], ['spitter', -4, 5]] },
   { id: 'cueva-eco', kind: 'cueva', name: 'Cueva del Eco', x: 280, z: 315, turn: 3, coins: 5, foes: [['rodapiedra', 0, 7]] },
-  { id: 'cueva-yerma', kind: 'cueva', name: 'Cueva Yerma', x: 435, z: -170, turn: 0, coins: 5, foes: [['candelilla', 3, 6]] },
+  { id: 'cueva-yerma', kind: 'cueva', name: 'Cueva Yerma', x: 435, z: -170, turn: 0, coins: 5, foes: [['losero', 0, 5]] },
 
   // Campamentos de quienes buscaron a Joren, o la luz
-  { id: 'campo-norte', kind: 'campamento', name: 'Campamento de los buscadores', x: -285, z: -155, turn: 0, coins: 4, foes: [['slime', 4, 5], ['slime', -4, 4]] },
-  { id: 'campo-pinar', kind: 'campamento', name: 'Campamento del pinar', x: 160, z: -160, turn: 1, coins: 4, foes: [['crab', 0, 7]] },
+  { id: 'campo-norte', kind: 'campamento', name: 'Campamento de los buscadores', x: -285, z: -155, turn: 0, coins: 4, foes: [['lobo', 4, 5], ['lobo', -4, 4], ['lobo', 0, 8]] },
+  { id: 'campo-pinar', kind: 'campamento', name: 'Campamento del pinar', x: 160, z: -160, turn: 1, coins: 4, foes: [['lobo', 0, 7], ['lobo', 5, 5]] },
   { id: 'campo-joren', kind: 'campamento', name: 'Campamento de Joren', x: -410, z: 190, turn: 2, coins: 4, foes: [['candelilla', 4, 6]] },
-  { id: 'campo-cumbre', kind: 'campamento', name: 'Campamento de la loma', x: -160, z: 435, turn: 3, coins: 4, foes: [['slime', 0, 6]] },
-  { id: 'campo-este', kind: 'campamento', name: 'Campamento de los pastores', x: 420, z: 260, turn: 0, coins: 4, foes: [['crab', 4, 6], ['slime', -4, 6]] },
+  { id: 'campo-cumbre', kind: 'campamento', name: 'Campamento de la loma', x: -160, z: 435, turn: 3, coins: 4, foes: [['lobo', 2, 6], ['lobo', -3, 6]] },
+  { id: 'campo-este', kind: 'campamento', name: 'Campamento de los pastores', x: 420, z: 260, turn: 0, coins: 4, foes: [['lobo', 4, 6], ['lobo', -4, 6], ['lobo', 0, 8]] },
   { id: 'campo-riscos', kind: 'campamento', name: 'Campamento bajo los riscos', x: 230, z: -95, turn: 2, coins: 4, foes: [['slime', 3, 6]] },
   { id: 'campo-vado', kind: 'campamento', name: 'Campamento del vado', x: -120, z: 150, turn: 0, coins: 3, foes: [['slime', 0, 7]] },
-  { id: 'campo-costa', kind: 'campamento', name: 'Campamento de los náufragos', x: 490, z: 55, turn: 1, coins: 4, foes: [['crab', 3, 6]] },
-  { id: 'campo-hondo', kind: 'campamento', name: 'Campamento de los leñadores', x: -450, z: -130, turn: 3, coins: 4, foes: [['spitter', 0, 7], ['slime', 5, 4]] },
-  { id: 'campo-sur', kind: 'campamento', name: 'Campamento de la guardia', x: 210, z: 445, turn: 0, coins: 4, foes: [['crab', -4, 6], ['slime', 4, 6]] },
+  { id: 'campo-costa', kind: 'campamento', name: 'Campamento de los náufragos', x: 490, z: 55, turn: 1, coins: 4, foes: [['ahogado', 3, 6]] },
+  { id: 'campo-hondo', kind: 'campamento', name: 'Campamento de los leñadores', x: -450, z: -130, turn: 3, coins: 4, foes: [['lobo', 0, 7], ['lobo', 5, 4]] },
+  { id: 'campo-sur', kind: 'campamento', name: 'Campamento de la guardia', x: 210, z: 445, turn: 0, coins: 4, foes: [['crab', -4, 6], ['lobo', 4, 6]] },
 
   // Tumbas
-  { id: 'tumbas-perpetua', kind: 'tumbas', name: 'Los diecinueve', x: 260, z: 0, turn: 0, coins: 4, foes: [['candelilla', 0, 6]] },
+  { id: 'tumbas-perpetua', kind: 'tumbas', name: 'Los diecinueve', x: 260, z: 0, turn: 0, coins: 4, foes: [['ahogado', 0, 6]] },
   { id: 'tumba-sira', kind: 'tumbas', name: 'Tumba vacía', x: -335, z: 325, turn: 2, coins: 5, foes: [['candelilla', 4, 6], ['candelilla', -4, 6]] },
-  { id: 'tumbas-camino', kind: 'tumbas', name: 'Tumbas del camino', x: -125, z: 235, turn: 1, coins: 4, foes: [['slime', 3, 6]] },
-  { id: 'tumbas-pardas', kind: 'tumbas', name: 'Tumbas de las colinas', x: 15, z: 470, turn: 0, coins: 4, foes: [['candelilla', 0, 7]] },
-  { id: 'tumbas-rio', kind: 'tumbas', name: 'Tumbas del río', x: -185, z: -115, turn: 3, coins: 4, foes: [['crab', 0, 7]] },
-  { id: 'tumbas-mar', kind: 'tumbas', name: 'Tumbas de la orilla', x: 305, z: 420, turn: 0, coins: 5, foes: [['crab', 4, 6], ['candelilla', -4, 6]] },
+  { id: 'tumbas-camino', kind: 'tumbas', name: 'Tumbas del camino', x: -125, z: 235, turn: 1, coins: 4, foes: [['losero', 0, 6]] },
+  { id: 'tumbas-pardas', kind: 'tumbas', name: 'Tumbas de las colinas', x: 15, z: 470, turn: 0, coins: 4, foes: [['candelilla', 0, 7], ['losero', 2, 7]] },
+  { id: 'tumbas-rio', kind: 'tumbas', name: 'Tumbas del río', x: -185, z: -115, turn: 3, coins: 4, foes: [['losero', 0, 7]] },
+  { id: 'tumbas-mar', kind: 'tumbas', name: 'Tumbas de la orilla', x: 305, z: 420, turn: 0, coins: 5, foes: [['ahogado', 4, 6], ['ahogado', -4, 6]] },
   { id: 'tumbas-cuesta', kind: 'tumbas', name: 'Tumbas de la cuesta', x: 340, z: 40, turn: 1, coins: 4, foes: [['slime', 0, 6]] },
 
   // Granjas quemadas
   { id: 'granja-niebla', kind: 'granja', name: 'Granja de los Arce', x: 5, z: 255, turn: 0, coins: 4, foes: [['slime', 4, 7], ['slime', -4, 7]] },
-  { id: 'granja-loma', kind: 'granja', name: 'Granja de la loma', x: -225, z: 345, turn: 1, coins: 4, foes: [['crab', 0, 8]] },
-  { id: 'granja-vela', kind: 'granja', name: 'Granja de la vela', x: 485, z: 140, turn: 3, coins: 5, foes: [['slime', 3, 8], ['spitter', -4, 7]] },
-  { id: 'granja-alta', kind: 'granja', name: 'Granja Alta', x: -65, z: 425, turn: 2, coins: 4, foes: [['slime', 0, 8]] },
+  { id: 'granja-loma', kind: 'granja', name: 'Granja de la loma', x: -225, z: 345, turn: 1, coins: 4, foes: [['lobo', 2, 8], ['lobo', -2, 8]] },
+  { id: 'granja-vela', kind: 'granja', name: 'Granja de la vela', x: 485, z: 140, turn: 3, coins: 5, foes: [['ahogado', 0, 7]] },
+  { id: 'granja-alta', kind: 'granja', name: 'Granja Alta', x: -65, z: 425, turn: 2, coins: 4, foes: [['losero', 0, 7.5]] },
   { id: 'granja-ribera', kind: 'granja', name: 'Granja de la ribera', x: -275, z: -50, turn: 0, coins: 4, foes: [['crab', 4, 7]] },
-  { id: 'granja-colina', kind: 'granja', name: 'Granja de la colina', x: 120, z: 430, turn: 1, coins: 4, foes: [['slime', 3, 8], ['crab', -4, 8]] },
-  { id: 'granja-seca', kind: 'granja', name: 'Granja Seca', x: 300, z: -130, turn: 2, coins: 4, foes: [['slime', 0, 8]] },
+  { id: 'granja-colina', kind: 'granja', name: 'Granja de la colina', x: 120, z: 430, turn: 1, coins: 4, foes: [['lobo', 3, 8], ['crab', -4, 8]] },
+  { id: 'granja-seca', kind: 'granja', name: 'Granja Seca', x: 300, z: -130, turn: 2, coins: 4, foes: [['losero', 0, 7.5]] },
 ];
 
 export const PAD = { flat: 7.5, edge: 12.5 }; // el terreno se allana hasta "flat" metros y se une al resto en "edge"

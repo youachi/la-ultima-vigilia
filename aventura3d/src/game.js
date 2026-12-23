@@ -17,6 +17,7 @@ import { WORLD } from './sim/world-data.js';
 import { NPCS } from './sim/npcs-data.js';
 import { GOODS } from './sim/shop-data.js';
 import { findNote } from './sim/notes-data.js';
+import { ELITES, sizeOf } from './sim/elites-data.js';
 import { PLACES, place } from './sim/places-data.js';
 import { placesFound } from './sim/places.js';
 import { PLAYER as P, ARROW } from './sim/config.js';
@@ -330,7 +331,7 @@ export class Game {
     const target = this.updateLock(dt);
     if (target) {
       b |= BTN.lock;
-      ({ aim, pitch } = this.aimAt({ x: target.pos.x, y: target.pos.y + (target.type === 'boss' ? 1.2 : 0.45), z: target.pos.z }));
+      ({ aim, pitch } = this.aimAt({ x: target.pos.x, y: target.pos.y + 0.45 * sizeOf(target.type), z: target.pos.z }));
     } else if (bow && (p.aiming || b & BTN.use)) {
       ({ aim, pitch } = this.aimAt(this.crosshairPoint()));
       if (p.aiming) b |= BTN.lock; // mientras apuntas, mira hacia la diana
@@ -376,7 +377,7 @@ export class Game {
       const ey = e.pos.y + 0.5 - o.y;
       const ez = e.pos.z - o.z;
       const along = ex * d.x + ey * d.y + ez * d.z;
-      if (along > 0 && along < t && Math.hypot(ex - d.x * along, ey - d.y * along, ez - d.z * along) < (e.type === 'boss' ? 1.6 : 0.8)) t = along;
+      if (along > 0 && along < t && Math.hypot(ex - d.x * along, ey - d.y * along, ez - d.z * along) < 0.2 + 0.6 * sizeOf(e.type)) t = along;
     }
     return { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t };
   }
@@ -502,6 +503,14 @@ export class Game {
         sfx.chest();
         effects.sparkle(e.x, e.y + 0.8, e.z, '#ffcd75', 18);
         ui.toast(`${mine ? 'En el cofre había' : `${who()} ha encontrado`} ${e.n} monedas`);
+        break;
+      // ---- criaturas fuertes ----
+      case 'growl': sfx.growl(v, e.kind); break;
+      case 'howl': sfx.howl(Math.max(v, 0.5)); this.cameraRig.shake(0.4); break;
+      case 'elitedead':
+        sfx.boom(0.5);
+        this.cameraRig.shake(0.7);
+        ui.showCard(`${ELITES[e.id].name} ha caído`, `${ELITES[e.id].text} Había ${ELITES[e.id].coins} monedas entre sus restos.`);
         break;
       // ---- retos de la isla ----
       case 'bell': sfx.bell(e.i, Math.max(v, 0.35)); effects.ring(e.x, e.y, e.z, 2.4, '#ffd98a', 0.6, 0.7); effects.sparkle(e.x, e.y, e.z, '#ffd98a', 10); break;
@@ -636,7 +645,7 @@ export class Game {
     this.lockMark.visible = !!target;
     if (target) {
       const v = this.view.enemies.get(target.id)?.root.position ?? target.pos;
-      this.lockMark.position.set(v.x, v.y + (target.type === 'boss' ? 3.6 : 1.45) + Math.sin(this.time * 5) * 0.06, v.z);
+      this.lockMark.position.set(v.x, v.y + 0.2 + 1.3 * sizeOf(target.type) + (target.type === 'ahogado' || target.type === 'capitan' ? 0.7 : 0) + Math.sin(this.time * 5) * 0.06, v.z);
       this.lockMark.rotation.y = this.time * 3;
     }
     this.drawHud(dt);
@@ -650,9 +659,10 @@ export class Game {
     // ¿qué música toca?
     this.fightT = Math.max(0, this.fightT - dt);
     const boss = this.enemies.find((e) => e.type === 'boss' && e.mode !== 'sleep');
+    const elite = this.fightT > 0 && this.enemies.some((e) => e.type in ELITES && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 24);
     const night = session.hours > 20 || session.hours < 6;
     const home = Math.hypot(p.pos.x, p.pos.z - 30) < 45;
-    this.music.setMood(this.state === 'ending' ? 'final' : boss && this.inside ? 'jefe' : this.fightT > 0 ? 'combate' : this.inside ? 'cripta' : night ? 'noche' : home ? 'aldea' : 'dia');
+    this.music.setMood(this.state === 'ending' ? 'final' : (boss && this.inside) || elite ? 'jefe' : this.fightT > 0 ? 'combate' : this.inside ? 'cripta' : night ? 'noche' : home ? 'aldea' : 'dia');
 
     // marca del objetivo actual sobre el mundo
     this.lowT -= dt;

@@ -8,6 +8,7 @@ import { inDungeon, DUNGEON } from './dungeon-data.js';
 import { ENEMY_TYPES } from './enemies.js';
 import './boss.js';
 import './enemies-island.js';
+import './enemies-dark.js';
 
 export const SAVE_VERSION = 2;
 

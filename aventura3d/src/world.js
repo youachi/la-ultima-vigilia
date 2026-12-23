@@ -77,6 +77,8 @@ export function buildWorld(scene, renderer, assets) {
     follow(target, camera) {
       camera.getWorldDirection(ahead);
       sky.follow(target, ahead);
+      // el cielo va con la cámara: si no, desde la costa se veía un agujero al otro lado de la isla
+      sky.dome.position.set(camera.position.x, 0, camera.position.z);
     },
     // Animaciones del entorno: cielo, agua, viento, hierba y farolas
     update(time, dt, player, camera) {

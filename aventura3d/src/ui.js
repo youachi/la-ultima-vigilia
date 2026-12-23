@@ -4,6 +4,7 @@
 import { ITEMS } from './sim/player.js';
 import { GOODS, goodState } from './sim/shop-data.js';
 import { mainStep } from './sim/quests-data.js';
+import { BIG_NAMES } from './sim/elites-data.js';
 import { LOOKS } from './looks.js';
 import { keysFor, keyName } from './settings.js';
 
@@ -208,9 +209,10 @@ export function updateHud(game, dt) {
   show('team', session.online);
   show('ping', session.online);
 
-  // Jefe
-  const boss = session.enemies.find((e) => e.type === 'boss' && e.mode !== 'sleep' && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 45);
+  // Jefe o criatura fuerte: su nombre y su vida, mientras te ha visto
+  const boss = session.enemies.find((e) => e.type in BIG_NAMES && e.mode !== 'sleep' && e.mode !== 'wander' && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < (e.type.startsWith('boss') ? 45 : 24) && (e.hp < e.maxHp || e.mode !== 'idle'));
   show('boss', !!boss);
+  if (boss) text('boss-name', BIG_NAMES[boss.type]);
   if (boss) set('boss-fill', Math.round((boss.hp / boss.maxHp) * 200) / 2, (v) => { $('boss-fill').style.width = `${v}%`; });
 
   // Caído o derrotado en línea

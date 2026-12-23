@@ -20,6 +20,8 @@ import { PlayerState, stepPlayer, BTN, ITEMS } from './player.js';
 import { createEnemy } from './enemies.js';
 import './boss.js'; // registra al jefe como un enemigo más
 import './enemies-island.js'; // y a los de los retos de la isla
+import './enemies-dark.js'; // y a los que rondan los lugares perdidos
+import { ELITES } from './elites-data.js';
 import { ChallengeState, doChallenge } from './challenges.js';
 import { CHALLENGES } from './challenges-data.js';
 import { placeFoes } from './places-data.js';
@@ -394,6 +396,12 @@ export class Simulation {
       this.emit({ t: 'bossdead' });
       return;
     }
+    const elite = ELITES[e.type];
+    if (elite) {
+      if (this.setFlag(elite.flag)) this.addCoins(elite.coins);
+      this.emit({ t: 'elitedead', id: e.type });
+      return;
+    }
     const r = Math.random();
     const kind = r < DROP_COIN ? 'coin' : r < DROP_COIN + DROP_HEART ? 'heart' : null;
     // cae al suelo (los hay que vuelan) o flota en el agua, al alcance de quien nade
@@ -635,6 +643,8 @@ export class Simulation {
     this.enemies = [];
     for (const s of this.spawns) if (!(s.room && this.has(D.clearRooms[s.room]))) this.spawn(s);
     if (!this.has(D.boss.flag)) this.addEnemy('boss', D.boss.x, D.boss.z);
+    // las criaturas fuertes de cada zona, si aún no han caído
+    for (const [type, e] of Object.entries(ELITES)) if (!this.has(e.flag)) this.addEnemy(type, e.x, e.z);
     WORLD.items.forEach(([kind, x, z], i) => {
       if (!this.collected.has(`item${i}`)) this.addPickup(kind, x, this.phys.standAt(x, z), z, { mapId: `item${i}` });
     });

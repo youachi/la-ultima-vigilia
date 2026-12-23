@@ -179,7 +179,8 @@ export const WORLD = {
     { type: 'barrel', x: -9, z: 45.5 }, { type: 'crate', x: 9, z: 46 },
   ],
 
-  // [tipo, x, z]  tipos: 'slime' (babosa de niebla) y 'crab' (cangrejo acorazado)
+  // [tipo, x, z]  Los tipos están en enemies.js, enemies-island.js y enemies-dark.js. Las criaturas
+  // fuertes de cada zona van aparte, en elites-data.js
   enemies: [
     // alrededor de la aldea
     ['slime', 32, 10], ['slime', -34, 32], ['slime', 8, 64],
@@ -190,15 +191,15 @@ export const WORLD = {
     ['crab', 115, -30], ['crab', 125, -75],
     ['crab', 25, 150], ['crab', -35, 160],
     // Meseta Yerma
-    ['crab', 380, -40], ['crab', 425, -85], ['slime', 370, -95], ['slime', 430, -30], ['slime', 400, 110],
+    ['crab', 380, -40], ['crab', 425, -85], ['slime', 370, -95], ['losero', 430, -30], ['lobo', 396, 110], ['lobo', 404, 114],
     // Colinas Pardas y Torre de los Caídos
-    ['slime', 150, 300], ['slime', 60, 360], ['slime', 220, 260], ['crab', 104, 244], ['crab', 138, 278],
+    ['slime', 150, 300], ['lobo', 60, 360], ['lobo', 65, 364], ['slime', 220, 260], ['crab', 104, 244], ['crab', 138, 278],
     // Bosque de Umbría y Círculo de los Juramentos
-    ['slime', -300, 140], ['slime', -350, 95], ['slime', -230, 170], ['crab', -244, 236], ['crab', -282, 196],
+    ['lobo', -300, 140], ['lobo', -304, 145], ['lobo', -350, 95], ['slime', -230, 170], ['crab', -244, 236], ['crab', -282, 196],
     // Lago de los Ahogados y orillas del río
-    ['slime', 190, 110], ['slime', 270, 180], ['crab', -200, 32], ['crab', -330, 22],
+    ['slime', 190, 110], ['ahogado', 270, 180], ['crab', -200, 32], ['crab', -330, 22],
     // faldas de la cordillera y costa oeste
-    ['crab', -110, -200], ['crab', 100, -230], ['crab', -480, 90], ['slime', -440, -40],
+    ['lobo', -110, -200], ['lobo', -106, -204], ['crab', 100, -230], ['ahogado', -480, 90], ['lobo', -440, -40], ['lobo', -436, -44],
   ],
 
   // [tipo, x, z]  tipos: 'coin' (moneda) y 'heart' (corazón). Se colocan sobre lo que haya

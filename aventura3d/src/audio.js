@@ -149,6 +149,16 @@ export const sfx = {
   },
   charge: (v = 1) => noise({ dur: 0.8, vol: 0.4 * v, freq: 250, to: 900, type: 'lowpass' }),
 
+  // ---- lobos y ahogados ----
+  growl: (v = 1, kind = 'lobo') => (kind === 'lobo'
+    ? [0, 0.12, 0.24].forEach((d) => { tone({ freq: vary(86), to: 62, dur: 0.16, type: 'sawtooth', vol: 0.07 * v, delay: d }); noise({ dur: 0.14, vol: 0.12 * v, freq: 420, to: 240, delay: d }); })
+    : [tone({ freq: vary(98), to: 66, dur: 1.1, type: 'triangle', vol: 0.16 * v, attack: 0.25 }), noise({ dur: 1.1, vol: 0.12 * v, freq: 300, to: 160, type: 'lowpass' })]),
+  howl: (v = 1) => {
+    tone({ freq: 196, to: 392, dur: 0.7, type: 'triangle', vol: 0.16 * v, attack: 0.2 });
+    tone({ freq: 392, to: 294, dur: 1.5, type: 'triangle', vol: 0.16 * v, attack: 0.05, delay: 0.62 });
+    tone({ freq: 395, to: 290, dur: 1.6, type: 'sine', vol: 0.08 * v, attack: 0.05, delay: 0.66 });
+  },
+
   // ---- retos de la isla ----
   // campana: varios tonos que no son múltiplos exactos, y por eso suena a metal
   bell: (i = 0, v = 1) => {

@@ -9,6 +9,7 @@
 
 import { DUNGEON } from './dungeon-data.js';
 import { CHALLENGES, chestFlag } from './challenges-data.js';
+import { ELITES } from './elites-data.js';
 
 const RUINS = { x: DUNGEON.entrance.x, z: DUNGEON.entrance.z };
 const room = (id) => {
@@ -68,6 +69,13 @@ export const SIDE_QUESTS = [
     done: CHALLENGES.map((c) => ({ flag: chestFlag(c) })),
     lines: ['La pluma, el catalejo, el anillo y la escama. Las cuatro. Mi padre las buscó media vida.', 'Esto era suyo. Lo guardaba para quien terminara lo que él empezó.'],
     reward: 'corazon:mirta', rewardText: 'Tu vida máxima aumenta.',
+  },
+  {
+    id: 'cinco', name: 'Cinco nombres', giver: 'nilo',
+    text: `Acaba con las cinco criaturas que mandan en la niebla: ${Object.values(ELITES).map((e) => `una en ${e.zone}`).join(', ')}`, at: ELITES.loba,
+    done: Object.values(ELITES).map((e) => ({ flag: e.flag })),
+    lines: ['Las cinco. Mi abuela las contaba con los dedos para que no saliéramos de noche. Yo se las cuento a los míos.', 'Toma. Es un cabo trenzado con pelo de los que no volvieron. Aquí lo llevamos por suerte. Tú te lo has ganado de otra forma.'],
+    reward: 'corazon:nilo', rewardText: 'Tu vida máxima aumenta.',
   },
 ];
 

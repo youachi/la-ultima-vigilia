@@ -68,7 +68,7 @@ class VilanoView extends EnemyView {
 }
 
 // ---------------- Rodapiedra: un bicho acorazado que se hace pasar por una roca ----------------
-class RodapiedraView extends EnemyView {
+export class RodapiedraView extends EnemyView {
   constructor(scene) {
     super(scene);
     const rock = this.flashy(mat({ vertexColors: true, roughness: 0.95 }));
@@ -130,7 +130,7 @@ class RodapiedraView extends EnemyView {
 }
 
 // ---------------- Candelilla: fuego fatuo encerrado en una jaula de costillas ----------------
-class CandelillaView extends EnemyView {
+export class CandelillaView extends EnemyView {
   constructor(scene) {
     super(scene);
     this.glow = mat({ color: '#cfe0d2', emissive: '#6fae8c', emissiveIntensity: 3, roughness: 0.4 });

@@ -9,6 +9,7 @@ import { dungeonSolids } from './dungeon.js';
 import { challengeSolids } from './challenges-data.js';
 import { PLACES, PAD } from './places-data.js';
 import { placeSolids } from './places.js';
+import { ELITES } from './elites-data.js';
 import { terrainHeight, slopeAt, fbm, roadDistance, riverDistance } from './terrain.js';
 
 // Generador pseudoaleatorio con semilla (mulberry32)
@@ -49,7 +50,8 @@ export { reservedSpots };
 
 // Los lugares pequeños se despejan al final, quitando lo que cae encima: así añadir o mover uno no
 // cambia de sitio todos los demás árboles de la isla
-const inPlace = ({ x, z }, margin) => PLACES.some((p) => Math.abs(x - p.x) < 20 && Math.hypot(x - p.x, z - p.z) < PAD.flat + margin);
+const inPlace = ({ x, z }, margin) => PLACES.some((p) => Math.abs(x - p.x) < 20 && Math.hypot(x - p.x, z - p.z) < PAD.flat + margin)
+  || Object.values(ELITES).some((e) => Math.hypot(x - e.x, z - e.z) < 7 + margin); // y sitio para pelear con las criaturas fuertes
 
 // Medidas de choque de los objetos de la aldea
 const PROP_SHAPES = {

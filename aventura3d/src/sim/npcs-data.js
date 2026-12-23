@@ -116,6 +116,7 @@ export const NPCS = [
       'Si vas al Lago Hondo, mide tus fuerzas. El agua está helada y la orilla engaña.',
       'Cuando el aliento se te acabe, el lago no te dará otra oportunidad. He sacado del agua a tres vecinos este invierno.',
       'Y cuidado al caer la tarde. Los limos salen con la niebla. Parecen lentos, hasta que los tienes encima.',
+      'Los limos son lo de menos. Hay cinco criaturas que mandan en la isla: en Umbría, en la Meseta, bajo la Cordillera, en las Colinas y en la costa. Si algún día caen, ven a contármelo.',
     ],
     again: [
       'El agua no perdona, Maren. Tampoco a los que vivimos de ella.',
