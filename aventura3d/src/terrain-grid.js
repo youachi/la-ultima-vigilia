@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { DataUtils } from 'three';
 import { WORLD } from './sim/world-data.js';
+import { PLACES } from './sim/places-data.js';
 import { terrainHeight, fbm, roadDistance, riverDistance, smoothstep } from './sim/terrain.js';
 
 export const GRID_WORLD = 1440; // metros que cubren las texturas (centradas en el origen)
@@ -63,6 +64,11 @@ export function buildTerrainGrid() {
         if (Math.abs(wx - hs.x) < hs.w / 2 + 1 && Math.abs(wz - hs.z) < hs.d / 2 + 1) grass = 0;
       }
       if (Math.hypot(wx - 0, wz - 30) < 5) grass *= 0.2;   // la plaza del pozo, pisada
+      for (const p of PLACES) { // los lugares: tierra casi desnuda en el centro
+        const dx = wx - p.x;
+        const dz = wz - p.z;
+        if (Math.abs(dx) < 9 && Math.abs(dz) < 9) grass *= 0.12 + 0.88 * smoothstep(3.5, 8, Math.hypot(dx, dz));
+      }
 
       const flowers = grass * (1 - forest) * smoothstep(0.15, 0.45, fbm(wx / 45 + 7, wz / 45 - 3));
       const dry = Math.min(1, Math.max(0, 0.35 + fbm(wx / 120 - 20, wz / 120 + 5) * 0.8 + (wz > 200 ? 0.2 : 0) + smoothstep(35, 60, h) * 0.3));

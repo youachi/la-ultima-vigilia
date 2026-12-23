@@ -4,6 +4,7 @@
 
 import { WORLD } from './world-data.js';
 import { DUNGEON } from './dungeon-data.js';
+import { PLACES, PAD } from './places-data.js';
 
 const SEED = WORLD.seed;
 
@@ -81,9 +82,25 @@ function polylineDistance(points, x, z) {
   return best;
 }
 
+// Los lugares pequeños (places-data.js) se apoyan en un rellano a la altura que ya tenía su centro
+const pads = PLACES.map((p) => ({ x: p.x, z: p.z, y: null }));
+
 // Altura del terreno en (x, z)
 export function terrainHeight(x, z) {
   if (x > DUNGEON.minX) return DUNGEON.floor; // la cripta es una zona aparte con el suelo liso
+  const h = naturalHeight(x, z);
+  for (const p of pads) {
+    const dx = x - p.x;
+    const dz = z - p.z;
+    if (dx > PAD.edge || dx < -PAD.edge || dz > PAD.edge || dz < -PAD.edge) continue;
+    p.y ??= Math.max(1.35, naturalHeight(p.x, p.z));
+    return lerp(h, p.y, 1 - smoothstep(PAD.flat, PAD.edge, Math.hypot(dx, dz)));
+  }
+  return h;
+}
+
+// El relieve sin los rellanos
+function naturalHeight(x, z) {
   const T = WORLD.terrain;
   let h = T.baseHeight
     + fbm(x / T.hillScale, z / T.hillScale) * T.hillAmplitude

@@ -87,7 +87,8 @@ test('fallar una nota no quita las canciones acertadas y suelta pocas candelilla
     assert.equal(st.round, 1);
     listen();
   }
-  const wisps = () => sim.enemies.filter((e) => e.type === 'candelilla').length;
+  // (hay más por la isla: aquí cuentan las del Círculo)
+  const wisps = () => sim.enemies.filter((e) => e.type === 'candelilla' && Math.hypot(e.pos.x - c.altar.x, e.pos.z - c.altar.z) < 60).length;
   assert.ok(wisps() > 2 && wisps() <= 4, `${wisps()} candelillas`);
   s.me.respawn(0, 34);
   wait(1);

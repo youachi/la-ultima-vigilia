@@ -97,7 +97,7 @@ export class ChallengeState {
     sim.emit({ t: 'wrong', x, y: baseY(CIRCLE.altar) + 1, z });
     if (!angry) return;
     // al equivocarse, las piedras sueltan candelillas (nunca demasiadas a la vez)
-    const wisps = sim.enemies.filter((e) => e.type === 'candelilla' && !e.dead).length;
+    const wisps = sim.enemies.filter((e) => e.type === 'candelilla' && !e.dead && Math.hypot(e.pos.x - x, e.pos.z - z) < 40).length;
     for (let i = wisps; i < Math.min(MAX_WISPS, wisps + 2); i++) {
       const a = Math.random() * Math.PI * 2;
       const e = sim.addEnemy('candelilla', x + Math.cos(a) * 5, z + Math.sin(a) * 5);

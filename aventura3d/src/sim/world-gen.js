@@ -7,6 +7,8 @@ import { NPCS } from './npcs-data.js';
 import { DUNGEON } from './dungeon-data.js';
 import { dungeonSolids } from './dungeon.js';
 import { challengeSolids } from './challenges-data.js';
+import { PLACES, PAD } from './places-data.js';
+import { placeSolids } from './places.js';
 import { terrainHeight, slopeAt, fbm, roadDistance, riverDistance } from './terrain.js';
 
 // Generador pseudoaleatorio con semilla (mulberry32)
@@ -44,6 +46,10 @@ export function isReserved(spots, x, z, margin = 0) {
 }
 
 export { reservedSpots };
+
+// Los lugares pequeños se despejan al final, quitando lo que cae encima: así añadir o mover uno no
+// cambia de sitio todos los demás árboles de la isla
+const inPlace = ({ x, z }, margin) => PLACES.some((p) => Math.abs(x - p.x) < 20 && Math.hypot(x - p.x, z - p.z) < PAD.flat + margin);
 
 // Medidas de choque de los objetos de la aldea
 const PROP_SHAPES = {
@@ -101,7 +107,7 @@ export function generateTrees() {
     if (!grid.has(k)) grid.set(k, []);
     grid.get(k).push(tree);
   }
-  return trees;
+  return trees.filter((t) => !inPlace(t, 1.5));
 }
 
 export function generateRocks() {
@@ -122,7 +128,7 @@ export function generateRocks() {
     const size = big ? 2 + rand() * 3 : 0.5 + rand() * rand() * 2.2;
     rocks.push({ x, z, y, size, rotation: rand() * Math.PI * 2 });
   }
-  return rocks;
+  return rocks.filter((r) => !inPlace(r, r.size * 0.8));
 }
 
 // Altura inferior y superior de una pieza de ruina. Las que apoyan en el suelo se hunden
@@ -179,6 +185,6 @@ export function buildSolids(trees, rocks) {
       });
     }
   }
-  solids.push(...challengeSolids(), ...dungeonSolids());
+  solids.push(...challengeSolids(), ...placeSolids(), ...dungeonSolids());
   return solids;
 }

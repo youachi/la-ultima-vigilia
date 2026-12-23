@@ -13,7 +13,10 @@ export const GOODS = [
   { id: 'aliento', flag: 'mejora:aliento', price: 10, name: 'Correaje de cuero', text: 'Reparte el peso. Tardas más en quedarte sin aliento.' },
   { id: 'carcaj', flag: 'mejora:carcaj', price: 12, needs: 'arco', needsText: 'Hace falta un arco', name: 'Carcaj grande', text: 'Llevas 25 flechas en vez de 15.' },
   { id: 'polvora', flag: 'mejora:polvora', price: 15, needs: 'bombas', needsText: 'Hace falta pólvora', name: 'Cinturón de cargas', text: 'Llevas 7 cargas de pólvora en vez de 4.' },
+  { id: 'puntas', flag: 'mejora:puntas', price: 30, needs: 'arco', needsText: 'Hace falta un arco', name: 'Puntas de acero', text: 'Tus flechas hacen un daño más.' },
+  { id: 'filo', flag: 'mejora:filo', price: 45, name: 'Filo de dos temples', text: 'Tu espada hace un daño más en cada golpe.' },
   { id: 'cota', flag: 'corazon:cota', price: 25, name: 'Cota de malla', text: 'Aguantas un golpe más: un corazón de vida máxima.' },
+  { id: 'peto', flag: 'corazon:peto', price: 40, needs: 'corazon:cota', needsText: 'Hace falta la cota', name: 'Peto de placas', text: 'Se lleva sobre la cota. Otro corazón de vida máxima.' },
 ];
 
 // Cuánto se puede llevar. "has" dice si el grupo tiene una marca.

@@ -22,6 +22,8 @@ import './boss.js'; // registra al jefe como un enemigo más
 import './enemies-island.js'; // y a los de los retos de la isla
 import { ChallengeState, doChallenge } from './challenges.js';
 import { CHALLENGES } from './challenges-data.js';
+import { placeFoes } from './places-data.js';
+import { doPlace, discover } from './places.js';
 import { NpcState, pushOutOfNpc } from './npc.js';
 import { interactionFor, REVIVE_DISTANCE } from './interactions.js';
 import { GOODS, SHOP, goodState, maxArrows, maxBombs } from './shop-data.js';
@@ -36,7 +38,7 @@ const RESPAWN_CLEAR = 50;     // ...si no hay nadie a esta distancia
 const ACTIVE_DISTANCE = 65;   // los enemigos más lejanos duermen (ahorra cálculo)
 const DOWN_TIME = 30;         // segundos para que te reanimen
 const REVIVE_TIME = 2.5;      // segundos manteniendo E
-const MAX_ENEMIES = 90;
+const MAX_ENEMIES = 160;
 
 export class Simulation {
   constructor({ phys, save = null, solo = true }) {
@@ -85,7 +87,8 @@ export class Simulation {
 
   // Vida máxima: 3 corazones + los ganados en encargos
   get maxHp() { return P.maxHp + 2 * [...this.flags].filter((f) => f.startsWith('corazon:')).length; }
-  get swordDamage() { return this.has('espada-templada') ? 2 : 1; }
+  get swordDamage() { return 1 + (this.has('espada-templada') ? 1 : 0) + (this.has('mejora:filo') ? 1 : 0); }
+  get arrowDamage() { return ARROW.damage + (this.has('mejora:puntas') ? 1 : 0); }
 
   // La dificultad sube con cada jugador extra
   difficulty(perPlayer = 0.5) { return 1 + perPlayer * Math.max(0, this.connected - 1); }
@@ -235,11 +238,13 @@ export class Simulation {
     }
   }
 
+  addCoins(n) { this.coins = Math.min(9999, this.coins + n); }
+
   // ---------------- Interacciones (E) ----------------
 
   interact(p) {
     const it = interactionFor(p, this);
-    if (!it || doChallenge(this, p, it)) return;
+    if (!it || doChallenge(this, p, it) || doPlace(this, p, it)) return;
     switch (it.kind) {
       case 'talk': {
         const npc = this.npcs.find((n) => n.id === it.id);
@@ -488,7 +493,7 @@ export class Simulation {
       for (const e of this.enemies) {
         if (e.dead) continue;
         if (Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) < e.radius + 0.25 && pos.y > e.pos.y - 0.2 && pos.y < e.pos.y + e.body.height + 0.3) {
-          this.hitEnemy(e, ARROW.damage, pos.x - s.v.x, pos.z - s.v.z, 'arrow', this.players.get(s.by));
+          this.hitEnemy(e, this.arrowDamage, pos.x - s.v.x, pos.z - s.v.z, 'arrow', this.players.get(s.by));
           s.life = 0;
           return;
         }
@@ -623,6 +628,7 @@ export class Simulation {
     this.spawns = [
       ...WORLD.enemies.map(([type, x, z]) => ({ type, x, z, room: null })),
       ...CHALLENGES.flatMap((c) => c.enemies).map(([type, x, z]) => ({ type, x, z, room: null })),
+      ...placeFoes().map((f) => ({ ...f, room: null })),
       ...D.enemies.map(([type, x, z, room]) => ({ type, x, z, room })),
     ];
     this.challenges.reset();
@@ -696,7 +702,7 @@ export class Simulation {
         if (!p.active) continue;
         if (Math.hypot(p.pos.x - it.pos.x, p.pos.z - it.pos.z) > 1 || p.pos.y < it.pos.y - 1 || p.pos.y > it.pos.y + 1.6) continue;
         if (it.kind === 'heart' && it.renew && p.hp >= p.maxHp) continue; // no lo desperdicies
-        if (it.kind === 'coin') this.coins = Math.min(9999, this.coins + 1);
+        if (it.kind === 'coin') this.addCoins(1);
         else if (it.kind === 'heart') p.heal(2);
         else if (it.kind === 'light') this.setFlag('luz');
         this.emit({ t: 'pickup', p: p.id, kind: it.kind, x: it.pos.x, y: it.pos.y + 0.6, z: it.pos.z });
@@ -723,6 +729,7 @@ export class Simulation {
     this.stepPickups(dt);
     this.stepDungeon(dt);
     this.challenges.step(dt, this);
+    if (this.tick % 20 === 0) discover(this);
     this.stepPlayers(dt);
   }
 

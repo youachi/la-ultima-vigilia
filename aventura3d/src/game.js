@@ -16,7 +16,9 @@ import * as THREE from 'three';
 import { WORLD } from './sim/world-data.js';
 import { NPCS } from './sim/npcs-data.js';
 import { GOODS } from './sim/shop-data.js';
-import { NOTES } from './sim/notes-data.js';
+import { findNote } from './sim/notes-data.js';
+import { PLACES, place } from './sim/places-data.js';
+import { placesFound } from './sim/places.js';
 import { PLAYER as P, ARROW } from './sim/config.js';
 import { terrainHeight } from './sim/terrain.js';
 import { DUNGEON as D, inDungeon } from './sim/dungeon-data.js';
@@ -472,7 +474,7 @@ export class Game {
         break;
       case 'talk': if (e.p === me.id) this.startTalk(this.npcs.find((n) => n.id === e.npc).name, e.lines); break;
       case 'note': {
-        const n = NOTES.find((q) => q.id === e.id);
+        const n = findNote(e.id);
         if (e.p === me.id) { sfx.paper(); this.startTalk(n.by, n.lines); }
         break;
       }
@@ -494,6 +496,13 @@ export class Game {
         ui.showCard(mine ? 'Has encontrado' : `${who()} ha encontrado`, c.text);
         break;
       }
+      // ---- lugares de la isla ----
+      case 'place': ui.toast(`${place(e.id).name} · ${placesFound(this.session)} de ${PLACES.length} lugares`, 4200); sfx.paper(); break;
+      case 'cache':
+        sfx.chest();
+        effects.sparkle(e.x, e.y + 0.8, e.z, '#ffcd75', 18);
+        ui.toast(`${mine ? 'En el cofre había' : `${who()} ha encontrado`} ${e.n} monedas`);
+        break;
       // ---- retos de la isla ----
       case 'bell': sfx.bell(e.i, Math.max(v, 0.35)); effects.ring(e.x, e.y, e.z, 2.4, '#ffd98a', 0.6, 0.7); effects.sparkle(e.x, e.y, e.z, '#ffd98a', 10); break;
       case 'stone': if (e.ok) { sfx.stone(e.i, Math.max(v, 0.5)); effects.sparkle(e.x, e.y, e.z, '#cfeaff', 7); } break;
@@ -609,7 +618,10 @@ export class Game {
       world.setInside(inside);
     }
     world.dungeon?.update(dt, this.time, session, p.pos);
-    if (!inside) world.challenges?.update(dt, this.time, session, p.pos);
+    if (!inside) {
+      world.challenges?.update(dt, this.time, session, p.pos);
+      world.places?.update(dt, session, p.pos);
+    }
     world.setHours(session.hours);
     world.setLighthouse(session.flags.has('faro'));
 

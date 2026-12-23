@@ -21,6 +21,7 @@ import { addHorizon } from './horizon.js';
 import { addVillage } from './village.js';
 import { createDungeonView } from './views/dungeon-view.js';
 import { createChallengeView } from './views/challenge-view.js';
+import { createPlacesView } from './views/places-view.js';
 
 export function buildWorld(scene, renderer, assets) {
   const { sets } = assets;
@@ -41,6 +42,7 @@ export function buildWorld(scene, renderer, assets) {
   const village = addVillage(outside, sets);
   const lighthouse = addRuinsAndLighthouse(outside, sets);
   const challenges = createChallengeView(outside, sets);
+  const places = createPlacesView(outside, sets);
   const dungeon = createDungeonView(scene, sets, outside);
 
   const phys = new Physics(buildSolids(trees, rocks));
@@ -57,6 +59,7 @@ export function buildWorld(scene, renderer, assets) {
     atmosphere,
     dungeon,
     challenges,
+    places,
     setHours(h) { sky.state.hours = h; },
     // con el faro encendido, además, se aparta la niebla (mood.js)
     setLighthouse(on) {

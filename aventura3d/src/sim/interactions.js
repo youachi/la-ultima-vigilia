@@ -6,6 +6,7 @@
 import { WORLD } from './world-data.js';
 import { DUNGEON as D, inDungeon } from './dungeon-data.js';
 import { challengeInteraction } from './challenges.js';
+import { placeInteraction } from './places.js';
 import { SHOP } from './shop-data.js';
 import { NOTES } from './notes-data.js';
 
@@ -37,7 +38,7 @@ export function interactionFor(p, s) {
     if (s.flags.has('luz') && !s.flags.has('faro') && near(p, WORLD.lighthouse, WORLD.lighthouse.r + 2.2)) {
       return { kind: 'light', label: 'Encender el faro' };
     }
-    return challengeInteraction(p, s);
+    return challengeInteraction(p, s) ?? placeInteraction(p, s);
   }
 
   if (near(p, D.exit, 1.9)) return { kind: 'exit', label: 'Subir a las ruinas' };

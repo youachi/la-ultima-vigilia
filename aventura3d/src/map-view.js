@@ -3,7 +3,9 @@
 
 import { WORLD } from './sim/world-data.js';
 import { NPCS } from './sim/npcs-data.js';
-import { NOTES, notesRead } from './sim/notes-data.js';
+import { NOTES, ISLAND_NOTES, notesRead } from './sim/notes-data.js';
+import { PLACES, placeFlag, placeChestFlag } from './sim/places-data.js';
+import { placesFound, cachesOpen } from './sim/places.js';
 import { terrainHeight, slopeAt, regionAt } from './sim/terrain.js';
 import { DUNGEON as D, inDungeon } from './sim/dungeon-data.js';
 import { mainStep, SIDE_QUESTS, sideState, sideProgress } from './sim/quests-data.js';
@@ -132,6 +134,24 @@ function drawTreasures(ctx, at, s) {
   });
 }
 
+// Los lugares pequeños ya descubiertos: un cuadradito, relleno si aún queda el cofre. Con el
+// Catalejo se ven también los que faltan, muy tenues.
+function drawPlaces(ctx, at, s) {
+  const scope = s.flags.has('catalejo');
+  for (const p of PLACES) {
+    const found = s.flags.has(placeFlag(p));
+    if (!found && !scope) continue;
+    const [x, y] = at(p.x, p.z);
+    ctx.globalAlpha = found ? 1 : 0.4;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.fillStyle = s.flags.has(placeChestFlag(p)) ? 'rgba(188, 176, 150, 0.9)' : '#c98a2b';
+    ctx.fillRect(x - 5, y - 5, 10, 10);
+    ctx.strokeRect(x - 5, y - 5, 10, 10);
+  }
+  ctx.globalAlpha = 1;
+}
+
 // Los nombres de los sitios. Si dos se pisan, el segundo se aparta hacia arriba o hacia abajo; los
 // sitios pequeños eligen primero. Los que tienen una prueba llevan su cofre al lado del nombre.
 const SHIFTS = [0, 22, -22, 44, -44, 66, -66, 88, -88];
@@ -171,6 +191,7 @@ function drawIsland(ctx, size, s, goal) {
   }
   ctx.setLineDash([]);
   if (s.flags.has('catalejo')) drawTreasures(ctx, at, s);
+  drawPlaces(ctx, at, s);
   drawNames(ctx, at, s);
   ctx.fillStyle = INK;
   for (const n of NPCS) { const [x, y] = at(n.x, n.z); ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
@@ -240,6 +261,10 @@ function writeQuests(s) {
   }
   const read = notesRead(s);
   if (read) add('Notas de la cripta', `Has leído ${read} de ${NOTES.length}.`, read === NOTES.length ? 'done' : '');
+  const heard = notesRead(s, ISLAND_NOTES);
+  if (heard) add('Notas de la isla', `Has leído ${heard} de ${ISLAND_NOTES.length}.`, heard === ISLAND_NOTES.length ? 'done' : '');
+  const found = placesFound(s);
+  if (found) add('Lugares de la isla', `Has encontrado ${found} de ${PLACES.length} y abierto ${cachesOpen(s)} cofres.`, cachesOpen(s) === PLACES.length ? 'done' : '');
   const mine = CHALLENGES.filter((c) => s.flags.has(chestFlag(c))).map((c) => c.prize.name);
   if (mine.length) add('Reliquias', mine.join(' · '));
 }

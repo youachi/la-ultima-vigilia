@@ -5,6 +5,7 @@ import { startedGame } from './helpers/harness.mjs';
 import { testServer, party, stopRobots, sleep } from './helpers/robots.mjs';
 import { GOODS, SHOP } from '../src/sim/shop-data.js';
 import { WORLD } from '../src/sim/world-data.js';
+import { PLACES } from '../src/sim/places-data.js';
 import { PLAYER as P } from '../src/sim/config.js';
 import { interactionFor } from '../src/sim/interactions.js';
 import { BTN } from '../src/sim/player.js';
@@ -57,12 +58,14 @@ test('cada mejora hace lo que dice, y se conserva al guardar y cargar', () => {
   const me = g.game.player;
   sim.setFlag('arco');
   sim.setFlag('bombas');
-  sim.coins = 100;
+  sim.coins = GOODS.reduce((n, q) => n + q.price, 0);
   const hp = me.maxHp;
   for (const q of GOODS) assert.equal(sim.buy(me, q.id), true, q.name);
   assert.equal(me.arrows, 25);
   assert.equal(me.bombs, 7);
-  assert.equal(me.maxHp, hp + 2);
+  assert.equal(me.maxHp, hp + 4, 'la cota y el peto');
+  assert.equal(sim.swordDamage, 2);
+  assert.equal(sim.arrowDamage, 3);
   g.run(3);
   assert.equal(me.staminaMax, P.staminaMax + 40);
   assert.equal(me.stamina, me.staminaMax);
@@ -77,7 +80,7 @@ test('cada mejora hace lo que dice, y se conserva al guardar y cargar', () => {
 
 test('todo se puede pagar con las monedas que hay en la isla y las de los enemigos', () => {
   const total = GOODS.reduce((n, q) => n + q.price, 0);
-  const onMap = WORLD.items.filter((i) => i[0] === 'coin').length;
+  const onMap = WORLD.items.filter((i) => i[0] === 'coin').length + PLACES.reduce((n, p) => n + p.coins, 0);
   // lo que falte sale de los enemigos: cuatro de cada diez sueltan una y vuelven a aparecer
   assert.ok(onMap >= Math.min(...GOODS.map((q) => q.price)) * 2, `solo ${onMap} monedas en el mapa`);
   assert.ok((total - onMap) / 0.4 < 100, 'habría que derrotar a demasiados enemigos');
