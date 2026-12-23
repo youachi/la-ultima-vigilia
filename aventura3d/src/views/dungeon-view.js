@@ -10,9 +10,49 @@ import { DUNGEON as D, dungeonWalls, roomAt, inDungeon } from '../sim/dungeon-da
 import { terrainHeight } from '../sim/terrain.js';
 import { pbrMaterial, worldBoxUVs } from '../assets.js';
 import { createChest } from './chest-model.js';
+import { NOTES, noteFlag } from '../sim/notes-data.js';
 
 const F = D.floor;
 const LIGHTS = 4; // siempre el mismo número: cambiarlo obligaría a recompilar los materiales
+
+// Letras de trazo recto (E, D, A) hechas a arañazos, cada vez más torcidas y débiles hacia abajo
+const STROKES = {
+  E: [[0, 0, 0, 1], [0, 0, 0.6, 0], [0, 0.5, 0.5, 0.5], [0, 1, 0.6, 1]],
+  D: [[0, 0, 0, 1], [0, 0, 0.6, 0.35], [0.6, 0.35, 0.6, 0.65], [0.6, 0.65, 0, 1]],
+  A: [[0, 1, 0.32, 0], [0.32, 0, 0.64, 1], [0.12, 0.65, 0.52, 0.65]],
+};
+function scratches(n) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 34; k++) {
+      const y = 30 + (k / 34) * 400 + rnd() * 20;
+      const x = 30 + (rnd() + 0.5) * 270;
+      const size = 26 + (rnd() + 0.5) * 26;
+      const shake = 2 + (k / 34) * 9;
+      ctx.strokeStyle = `rgba(226, 212, 188, ${1 - (k / 34) * 0.6})`;
+      ctx.lineWidth = 3.6 + rnd() * 1.8;
+      [...'EDDA'].forEach((c, i) => STROKES[c].forEach(([x0, y0, x1, y1]) => {
+        ctx.beginPath();
+        ctx.moveTo(x + (i * 0.85 + x0) * size + rnd() * shake, y + y0 * size + rnd() * shake);
+        ctx.lineTo(x + (i * 0.85 + x1) * size + rnd() * shake, y + y1 * size + rnd() * shake);
+        ctx.stroke();
+      }));
+    }
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const mat = new THREE.MeshStandardMaterial({ map, emissive: '#d8c8a8', emissiveMap: map, emissiveIntensity: 0.4, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), mat);
+  m.position.set(n.x, F + 1.45, n.z - 0.28);
+  m.userData.noAO = true;
+  return m;
+}
 
 export function createDungeonView(scene, sets, outside) {
   const inside = new THREE.Group(); // todo lo de la cripta
@@ -123,6 +163,29 @@ export function createDungeonView(scene, sets, outside) {
     inside.add(model.g);
     return { ...model, c };
   });
+
+  // ---------------- Notas ----------------
+  // Un atril de piedra con el papel encima y, al lado, el farol apagado de quien lo escribió.
+  // El papel sin leer brilla muy poco, lo justo para verlo en la penumbra.
+  const notes = NOTES.filter((n) => !n.wall).map((n) => {
+    const g = new THREE.Group();
+    g.position.set(n.x, F, n.z);
+    g.rotation.y = n.facing;
+    add(box(0.42, 0.8, 0.36), dark, 0, 0.4, 0, g);
+    const top = add(box(0.62, 0.07, 0.48), stone, 0, 0.84, 0, g);
+    const paper = new THREE.MeshStandardMaterial({ color: '#d8c9a3', roughness: 0.95, emissive: '#c9a25a', emissiveIntensity: 0 });
+    const ink = new THREE.MeshStandardMaterial({ color: '#3a3026', roughness: 1 });
+    const sheet = add(new THREE.BoxGeometry(0.3, 0.008, 0.38), paper, -0.08, 0.045, 0, top);
+    sheet.rotation.y = 0.2;
+    for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(i === 5 ? 0.1 : 0.2 + (i % 2) * 0.03, 0.002, 0.012), ink, i === 5 ? -0.05 : 0, 0.006, -0.13 + i * 0.05, sheet);
+    add(new THREE.CylinderGeometry(0.055, 0.065, 0.03, 10), iron, 0.21, 0.05, 0.05, top);
+    add(new THREE.CylinderGeometry(0.045, 0.045, 0.13, 10), new THREE.MeshStandardMaterial({ color: '#2a2c2e', roughness: 0.25 }), 0.21, 0.13, 0.05, top);
+    add(new THREE.ConeGeometry(0.065, 0.06, 10), iron, 0.21, 0.225, 0.05, top);
+    inside.add(g);
+    return { n, paper };
+  });
+  // La que está grabada en la pared: el mismo nombre arañado muchas veces
+  for (const n of NOTES.filter((q) => q.wall)) inside.add(scratches(n));
 
   // ---------------- Bloques, placas y palanca ----------------
   const blockMat = scaled(pbrMaterial(sets.stone, { color: '#c9b48c', normalScale: 1.6 }), 0.55);
@@ -279,6 +342,7 @@ export function createDungeonView(scene, sets, outside) {
         c.g.visible = !c.c.need || s.flags.has(c.c.need);
         c.update(dt, s.flags.has(`cofre:${c.c.id}`));
       }
+      for (const { n, paper } of notes) paper.emissiveIntensity = s.flags.has(noteFlag(n.id)) || (n.need && !s.flags.has(n.need)) ? 0 : 0.35 + Math.sin(time * 1.8) * 0.12;
       s.dungeon.blocks.forEach((b, i) => {
         const g = blocks[i];
         const k = 1 - Math.exp(-dt * 20);

@@ -6,6 +6,8 @@
 import { WORLD } from './world-data.js';
 import { DUNGEON as D, inDungeon } from './dungeon-data.js';
 import { challengeInteraction } from './challenges.js';
+import { SHOP } from './shop-data.js';
+import { NOTES } from './notes-data.js';
 
 export const TALK_DISTANCE = 2.4;
 export const REVIVE_DISTANCE = 2;
@@ -30,6 +32,7 @@ export function interactionFor(p, s) {
       if (d < bestD && Math.abs(n.pos.y - p.pos.y) < 1.5) { best = n; bestD = d; }
     }
     if (best) return { kind: 'talk', id: best.id, label: `Hablar con ${best.name}` };
+    if (near(p, SHOP, SHOP.radius)) return { kind: 'shop', label: 'Ver lo que vende Bram' };
     if (near(p, D.entrance, 1.9)) return { kind: 'enter', label: 'Bajar a la cripta' };
     if (s.flags.has('luz') && !s.flags.has('faro') && near(p, WORLD.lighthouse, WORLD.lighthouse.r + 2.2)) {
       return { kind: 'light', label: 'Encender el faro' };
@@ -48,5 +51,6 @@ export function interactionFor(p, s) {
   }
   if (!s.flags.has(D.platesFlag) && near(p, D.lever, 1.8)) return { kind: 'lever', label: 'Tirar de la palanca (los bloques vuelven a su sitio)' };
   if (s.flags.has(D.boss.flag) && s.flags.has('luz') && near(p, D.boss, 2.5)) return { kind: 'exit', label: 'Salir de la cripta' };
+  for (const n of NOTES) if ((!n.need || s.flags.has(n.need)) && near(p, n, 1.7)) return { kind: 'note', id: n.id, label: 'Leer' };
   return null;
 }

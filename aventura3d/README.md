@@ -75,6 +75,16 @@ Fuera de la historia hay **cuatro retos**, cada uno con enemigos propios y un co
 | Lago de los Ahogados | encender tres faroles saltando por los nenúfares | carpa: salta del agua | Escama negra: nadar más deprisa y cansarse la mitad |
 
 Hay además cuatro encargos en la aldea con recompensa; el de Edda pide las cuatro reliquias. Las flechas y las bombas se recuperan solas.
+
+**Las monedas** se gastan en el banco de la fragua, junto a Bram: más resistencia, más flechas, más
+pólvora y un corazón. Precios y efectos en [src/sim/shop-data.js](src/sim/shop-data.js).
+
+**Las notas de la cripta** (seis) cuentan quién es El Extinto y qué fue del padre de Lena. No son
+obligatorias, pero cambian lo que dicen Lena y Edda. Textos en [src/sim/notes-data.js](src/sim/notes-data.js).
+
+**La música** se ajusta en `MOODS`, al principio de [src/music.js](src/music.js), y los efectos en
+[src/audio.js](src/audio.js).
+
 En grupo los enemigos aguantan más, y quien cae puede ser reanimado durante 30 segundos.
 
 ## Publicarlo en internet (gratis)
@@ -124,6 +134,7 @@ quedan en `tests/salida/`):
 | `node tests/navegador/retos.mjs` | los cuatro retos, sus enemigos y el mapa: fotos y rendimiento |
 | `node tests/navegador/ambiente.mjs` | luz, niebla y enemigos de cerca (con `medir`, también la fluidez); navegador invisible |
 | `node tests/navegador/textos.mjs` | título, diálogos, mapa y final; navegador invisible, no abre ventanas |
+| `node tests/navegador/fragua-y-notas.mjs` | la tienda, las notas de la cripta y el final; navegador invisible |
 | `node tests/navegador/texturas.mjs` | que hojas y pinos llegan enteros a la tarjeta gráfica |
 | `node tests/navegador/gente.mjs` y `detalle.mjs` | retratos de los habitantes; personajes, enemigos y agua de cerca |
 | `node tests/navegador/primera-visita.mjs` | cuánto descarga y cuánto tarda en abrirse |
@@ -148,6 +159,8 @@ aventura3d/
 │   │   ├── dungeon-data.js   LA CRIPTA COMO DATOS: salas, puertas, cofres, bloques
 │   │   ├── npcs-data.js      LOS HABITANTES COMO DATOS: aspecto, posición y frases
 │   │   ├── quests-data.js    LAS MISIONES COMO DATOS: historia y encargos
+│   │   ├── shop-data.js      LO QUE VENDE BRAM: precios y mejoras
+│   │   ├── notes-data.js     LAS NOTAS DE LA CRIPTA: textos y sitio
 │   │   ├── challenges-data.js LOS RETOS COMO DATOS: piezas, enemigos, tiempos y tesoros
 │   │   ├── challenges.js, enemies-island.js   reglas de los retos y sus enemigos
 │   │   ├── simulation.js     une todo: golpes, flechas, bombas, puzles, objetos

@@ -3,6 +3,7 @@
 // bloques, ambos chocan con lo mismo.
 
 import { DUNGEON as D, dungeonWalls } from './dungeon-data.js';
+import { NOTES } from './notes-data.js';
 
 const F = D.floor;
 
@@ -18,6 +19,7 @@ export function dungeonSolids() {
     ...D.pillars.map((p) => cyl(p.x, p.z, p.r, p.h)),
     cyl(D.brazier.x, D.brazier.z, 0.7, 1.1),
     ...D.torches.map((t) => cyl(t.x, t.z, 0.35, 1.5)),
+    ...NOTES.filter((n) => !n.wall).map((n) => cyl(n.x, n.z, 0.3, 0.9)), // el atril de cada nota
   ];
 }
 

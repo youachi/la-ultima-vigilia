@@ -43,7 +43,7 @@ export function initAudio() {
 }
 export const onAudioReady = (fn) => readyCallbacks.push(fn);
 
-function tone({ freq, to = freq, dur = 0.1, type = 'square', vol = 0.15, delay = 0, attack = 0 }) {
+function tone({ freq, to = freq, dur = 0.1, type = 'sine', vol = 0.15, delay = 0, attack = 0 }) {
   if (!ctx || vol < 0.002) return;
   const t0 = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
@@ -79,15 +79,23 @@ function noise({ dur = 0.1, vol = 0.2, freq = 1500, to = freq, delay = 0, type =
   src.stop(t0 + dur + 0.02);
 }
 
-// varias notas seguidas
-const notes = (list, step, opts) => list.forEach((f, i) => tone({ freq: f, delay: i * step, ...opts }));
+// golpe grave y apagado, como madera o piedra
+const knock = (freq, vol, delay = 0) => {
+  tone({ freq, to: freq * 0.6, dur: 0.12, type: 'sine', vol, delay });
+  noise({ dur: 0.05, vol: vol * 0.7, freq: freq * 5, type: 'lowpass', delay });
+};
+// campana lejana: notas largas de seno con un armónico que no cuadra del todo
+const toll = (list, step, vol, dur = 1.6) => list.forEach((f, i) => {
+  tone({ freq: f, dur, type: 'sine', vol, delay: i * step, attack: 0.02 });
+  tone({ freq: f * 2.76, dur: dur * 0.4, type: 'sine', vol: vol * 0.22, delay: i * step });
+});
 // un poco distinto cada vez: así los golpes repetidos no suenan a máquina
 const vary = (f) => f * (0.93 + Math.random() * 0.14);
 
 export const sfx = {
   // ---- jugador ----
   sword: (v = 1) => noise({ dur: 0.16, vol: 0.35 * v, freq: vary(3500), to: 900 }),
-  jump: (v = 1) => tone({ freq: 220, to: 420, dur: 0.1, type: 'triangle', vol: 0.08 * v }),
+  jump: (v = 1) => noise({ dur: 0.12, vol: 0.12 * v, freq: 500, to: 900, type: 'lowpass' }),
   roll: (v = 1) => noise({ dur: 0.3, vol: 0.22 * v, freq: 500, to: 1400 }),
   step: (v = 1) => noise({ dur: 0.07, vol: 0.09 * v, freq: vary(700), to: 250, type: 'lowpass' }),
   flap: (v = 1) => {
@@ -95,29 +103,29 @@ export const sfx = {
     tone({ freq: 420, to: 760, dur: 0.14, type: 'triangle', vol: 0.09 * v });
   },
   splash: (v = 1) => noise({ dur: 0.4, vol: 0.3 * v, freq: 900, to: 300, type: 'lowpass' }),
-  tired: (v = 1) => notes([330, 262], 0.12, { dur: 0.15, type: 'triangle', vol: 0.12 * v }),
+  tired: (v = 1) => [0, 0.34].forEach((d) => noise({ dur: 0.26, vol: 0.14 * v, freq: 900, to: 420, delay: d })),
   bow: (v = 1) => {
     tone({ freq: 320, to: 90, dur: 0.12, type: 'triangle', vol: 0.22 * v });
     noise({ dur: 0.18, vol: 0.2 * v, freq: 4200, to: 1400 });
   },
   bomb: (v = 1) => noise({ dur: 0.5, vol: 0.08 * v, freq: 6000, to: 5000, q: 3 }),
-  empty: (v = 1) => tone({ freq: 160, to: 120, dur: 0.09, vol: 0.08 * v }),
+  empty: (v = 1) => knock(150, 0.12 * v),
   hurt: (v = 1) => {
-    tone({ freq: 380, to: 90, dur: 0.25, type: 'sawtooth', vol: 0.14 * v });
-    tone({ freq: 190, to: 60, dur: 0.25, type: 'square', vol: 0.07 * v });
+    tone({ freq: 170, to: 60, dur: 0.22, type: 'sine', vol: 0.32 * v });
+    noise({ dur: 0.16, vol: 0.3 * v, freq: 700, to: 200, type: 'lowpass' });
   },
-  down: (v = 1) => notes([392, 330, 262], 0.14, { dur: 0.2, type: 'triangle', vol: 0.18 * v }),
-  revived: (v = 1) => notes([392, 523, 659, 784], 0.08, { dur: 0.16, type: 'triangle', vol: 0.18 * v }),
-  death: () => [523, 440, 349, 262].forEach((f, i) => tone({ freq: f, to: f * 0.95, dur: 0.22, type: 'triangle', vol: 0.2, delay: i * 0.18 })),
+  down: (v = 1) => toll([220, 174.6], 0.35, 0.16 * v),
+  revived: (v = 1) => toll([220, 293.7], 0.22, 0.14 * v),
+  death: () => toll([146.8, 138.6, 110], 0.7, 0.2, 2.4),
 
   // ---- combate ----
   hit: (v = 1) => {
-    tone({ freq: vary(240), to: 110, dur: 0.1, type: 'square', vol: 0.16 * v });
-    noise({ dur: 0.07, vol: 0.3 * v, freq: 2200 });
+    tone({ freq: vary(170), to: 70, dur: 0.11, type: 'sine', vol: 0.3 * v });
+    noise({ dur: 0.07, vol: 0.32 * v, freq: 1500, to: 600 });
   },
   heavy: (v = 1) => {
-    tone({ freq: 150, to: 45, dur: 0.22, type: 'square', vol: 0.2 * v });
-    noise({ dur: 0.14, vol: 0.4 * v, freq: 1400, to: 300 });
+    tone({ freq: 120, to: 38, dur: 0.24, type: 'sine', vol: 0.42 * v });
+    noise({ dur: 0.16, vol: 0.42 * v, freq: 1200, to: 250 });
   },
   clink: (v = 1) => {
     tone({ freq: vary(2300), to: 2100, dur: 0.16, type: 'triangle', vol: 0.14 * v });
@@ -127,9 +135,9 @@ export const sfx = {
     noise({ dur: 0.35, vol: 0.3 * v, freq: 1200, to: 180 });
     tone({ freq: 480, to: 60, dur: 0.3, type: 'triangle', vol: 0.15 * v });
   },
-  spit: (v = 1) => tone({ freq: 180, to: 520, dur: 0.14, type: 'sine', vol: 0.2 * v }),
+  spit: (v = 1) => noise({ dur: 0.16, vol: 0.26 * v, freq: 450, to: 1100, q: 2 }),
   pop: (v = 1) => noise({ dur: 0.12, vol: 0.18 * v, freq: 1800, to: 600 }),
-  thud: (v = 1) => tone({ freq: 210, to: 90, dur: 0.07, type: 'square', vol: 0.1 * v }),
+  thud: (v = 1) => knock(150, 0.16 * v),
   boom: (v = 1) => {
     noise({ dur: 0.9, vol: 0.9 * v, freq: 900, to: 60, type: 'lowpass' });
     tone({ freq: 110, to: 28, dur: 0.6, type: 'sine', vol: 0.6 * v });
@@ -154,8 +162,8 @@ export const sfx = {
     tone({ freq: f, dur: 0.75, type: 'triangle', vol: 0.24 * v, attack: 0.01 });
     tone({ freq: f * 2, dur: 0.5, type: 'sine', vol: 0.1 * v, attack: 0.01 });
   },
-  wrong: (v = 1) => notes([207, 196, 139], 0.13, { dur: 0.22, type: 'sawtooth', vol: 0.12 * v }),
-  solved: (v = 1) => notes([392, 523, 659, 784, 1046, 1318], 0.09, { dur: 0.4, type: 'triangle', vol: 0.17 * v, attack: 0.01 }),
+  wrong: (v = 1) => { knock(110, 0.24 * v); toll([98], 0, 0.14 * v, 1.2); },
+  solved: (v = 1) => toll([146.8, 220, 261.6, 293.7], 0.24, 0.14 * v, 2.2),
   echo: (v = 1) => {
     tone({ freq: 660, to: 330, dur: 0.5, type: 'sine', vol: 0.2 * v });
     tone({ freq: 990, to: 495, dur: 0.4, type: 'sine', vol: 0.1 * v, delay: 0.05 });
@@ -163,33 +171,40 @@ export const sfx = {
   bubbles: (v = 1) => [0, 0.1, 0.19, 0.3].forEach((d, i) => tone({ freq: 260 + i * 70, to: 520 + i * 90, dur: 0.07, type: 'sine', vol: 0.12 * v, delay: d })),
 
   // ---- cosas ----
-  coin: (v = 1) => {
-    tone({ freq: 1046, dur: 0.06, type: 'square', vol: 0.09 * v });
-    tone({ freq: 1568, dur: 0.18, type: 'square', vol: 0.09 * v, delay: 0.06 });
+  coin: (v = 1) => { // dos chasquidos de metal pequeño
+    tone({ freq: vary(2350), dur: 0.09, type: 'sine', vol: 0.06 * v });
+    tone({ freq: vary(3300), dur: 0.16, type: 'sine', vol: 0.05 * v, delay: 0.05 });
+    noise({ dur: 0.04, vol: 0.06 * v, freq: 5200, delay: 0.05 });
   },
-  heart: (v = 1) => notes([523, 659, 784], 0.07, { dur: 0.1, type: 'triangle', vol: 0.2 * v }),
-  light: () => notes([523, 659, 784, 988, 1175, 1568], 0.11, { dur: 0.5, type: 'sine', vol: 0.16, attack: 0.02 }),
+  heart: (v = 1) => [0, 0.2].forEach((d, i) => tone({ freq: 120, to: 70, dur: 0.17, type: 'sine', vol: (i ? 0.3 : 0.42) * v, delay: d })),
+  light: () => toll([146.8, 220, 293.7, 349.2, 440], 0.4, 0.14, 3),
   chest: () => {
-    noise({ dur: 0.3, vol: 0.2, freq: 400, to: 900 });
-    notes([392, 494, 587, 784, 988], 0.11, { dur: 0.24, type: 'triangle', vol: 0.18, attack: 0.01 });
+    noise({ dur: 0.5, vol: 0.24, freq: 260, to: 520, q: 3 });
+    knock(120, 0.2, 0.42);
+    toll([146.8, 220, 261.6], 0.2, 0.1, 1.8);
   },
   open: (v = 1) => {
-    noise({ dur: 0.9, vol: 0.35 * v, freq: 180, to: 320, type: 'lowpass' });
-    notes([587, 784], 0.12, { dur: 0.2, type: 'triangle', vol: 0.1 * v });
+    noise({ dur: 1.1, vol: 0.4 * v, freq: 180, to: 300, type: 'lowpass' });
+    knock(70, 0.4 * v, 1);
   },
-  locked: () => notes([180, 150], 0.09, { dur: 0.08, vol: 0.12 }),
-  lever: (v = 1) => notes([240, 320], 0.07, { dur: 0.06, vol: 0.12 * v }),
+  locked: () => { knock(190, 0.16); knock(160, 0.14, 0.11); },
+  lever: (v = 1) => { knock(210, 0.16 * v); knock(130, 0.2 * v, 0.14); },
   push: (v = 1) => noise({ dur: 0.45, vol: 0.4 * v, freq: 260, to: 180, type: 'lowpass' }),
   torch: (v = 1) => noise({ dur: 0.5, vol: 0.3 * v, freq: 700, to: 2200 }),
   stairs: () => [0, 0.16, 0.32].forEach((d) => noise({ dur: 0.12, vol: 0.22, freq: 420, to: 160, type: 'lowpass', delay: d })),
-  quest: () => notes([659, 784, 1046], 0.09, { dur: 0.3, type: 'sine', vol: 0.12, attack: 0.01 }),
+  quest: () => toll([220, 261.6], 0.28, 0.08, 1.5),
+  paper: () => [0, 0.13].forEach((d) => noise({ dur: 0.16, vol: 0.09, freq: 2600, to: 4200, delay: d })),
+  bought: () => {
+    for (const d of [0, 0.07, 0.16]) tone({ freq: vary(2700), dur: 0.1, type: 'sine', vol: 0.05, delay: d });
+    knock(140, 0.24, 0.3);
+  },
 
   // ---- interfaz ----
-  talkOpen: () => notes([660, 880], 0.06, { dur: 0.08, type: 'triangle', vol: 0.1 }),
-  talkBlip: () => tone({ freq: 520 + Math.random() * 120, dur: 0.035, type: 'square', vol: 0.025 }),
-  talkNext: () => tone({ freq: 740, dur: 0.05, type: 'triangle', vol: 0.08 }),
-  select: () => tone({ freq: 620, to: 700, dur: 0.05, type: 'triangle', vol: 0.1 }),
-  lock: () => tone({ freq: 900, to: 1300, dur: 0.07, type: 'sine', vol: 0.1 }),
-  saved: () => notes([784, 1046], 0.08, { dur: 0.1, type: 'sine', vol: 0.06 }),
-  start: () => notes([392, 523, 659, 784], 0.09, { dur: 0.14, type: 'square', vol: 0.08 }),
+  talkOpen: () => noise({ dur: 0.12, vol: 0.05, freq: 1400, to: 900 }),
+  talkBlip: () => noise({ dur: 0.02, vol: 0.022, freq: 1700 + Math.random() * 500, q: 2 }),
+  talkNext: () => noise({ dur: 0.06, vol: 0.05, freq: 1100, to: 1500 }),
+  select: () => knock(260, 0.09),
+  lock: () => knock(330, 0.1),
+  saved: () => noise({ dur: 0.25, vol: 0.03, freq: 2400, to: 1500 }),
+  start: () => toll([110, 164.8, 220], 0.3, 0.13, 2.4),
 };

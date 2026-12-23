@@ -24,6 +24,8 @@ import { ChallengeState, doChallenge } from './challenges.js';
 import { CHALLENGES } from './challenges-data.js';
 import { NpcState, pushOutOfNpc } from './npc.js';
 import { interactionFor, REVIVE_DISTANCE } from './interactions.js';
+import { GOODS, SHOP, goodState, maxArrows, maxBombs } from './shop-data.js';
+import { noteFlag } from './notes-data.js';
 import { dialogFor, MAIN_QUEST, SIDE_QUESTS, met } from './quests-data.js';
 
 const DROP_COIN = 0.4;
@@ -102,6 +104,7 @@ export class Simulation {
     p.respawn(at.x, at.z);
     if (hp) p.hp = Math.min(hp, p.maxHp);
     p.item = ITEMS.findIndex((it) => this.has(it));
+    this.refill(p);
     this.players.set(p.id, p);
     return p;
   }
@@ -125,10 +128,15 @@ export class Simulation {
     const at = this.spawnPoint(p, inDungeon(p.pos.x));
     p.maxHp = this.maxHp;
     p.respawn(at.x, at.z);
-    p.arrows = P.maxArrows;
-    p.bombs = P.maxBombs;
+    this.refill(p);
     p.invuln = 2;
     this.emit({ t: 'respawn', p: p.id });
+  }
+
+  // Flechas y pólvora al máximo que se pueda llevar
+  refill(p) {
+    p.arrows = maxArrows((f) => this.has(f));
+    p.bombs = maxBombs((f) => this.has(f));
   }
 
   selectItem(p, i) {
@@ -237,14 +245,15 @@ export class Simulation {
         const npc = this.npcs.find((n) => n.id === it.id);
         const d = dialogFor(npc.def, this);
         p.facing = Math.atan2(-(npc.pos.x - p.pos.x), -(npc.pos.z - p.pos.z));
-        p.attackT = -1;
-        p.speed = 0;
-        p.talkingTo = npc.id;
-        p.talkQuest = d.quest?.id ?? null;
-        p.talkT = 0;
+        this.startTalk(p, npc.id, d.quest?.id, d.flag);
         this.emit({ t: 'talk', p: p.id, npc: npc.id, lines: d.lines });
         break;
       }
+      case 'note':
+        this.startTalk(p, noteFlag(it.id), null, noteFlag(it.id));
+        this.emit({ t: 'note', p: p.id, id: it.id });
+        break;
+      case 'shop': this.emit({ t: 'shop', p: p.id }); break;
       case 'enter': this.travel(p, D.inside, 0); this.setFlag('cripta'); break;
       case 'exit': this.travel(p, D.outside, Math.PI); break;
       case 'light':
@@ -275,6 +284,17 @@ export class Simulation {
     }
   }
 
+  // Comprar en la fragua. Se comprueba todo aquí: en línea, quien pide es un navegador cualquiera
+  buy(p, id) {
+    const g = GOODS.find((q) => q.id === id);
+    if (!g || !p.active || Math.hypot(p.pos.x - SHOP.x, p.pos.z - SHOP.z) > SHOP.radius + 1.5 || goodState(g, this) !== 'vale') return false;
+    this.coins -= g.price;
+    this.setFlag(g.flag);
+    if (g.needs) for (const q of this.players.values()) this.refill(q);
+    this.emit({ t: 'bought', p: p.id, id: g.id });
+    return true;
+  }
+
   travel(p, to, facing) {
     const slot = [...this.players.keys()].indexOf(p.id);
     const x = to.x + [0, 1.3, -1.3, 2.6][slot % 4];
@@ -287,13 +307,24 @@ export class Simulation {
     this.emit({ t: 'travel', p: p.id });
   }
 
+  // Empieza a leer: con un habitante o con una nota. quest y flag se dan al terminar
+  startTalk(p, id, quest = null, flag = null) {
+    p.attackT = -1;
+    p.speed = 0;
+    p.talkingTo = id;
+    p.talkQuest = quest;
+    p.talkFlag = flag;
+    p.talkT = 0;
+  }
+
   // El jugador ha terminado de leer. cancel = la charla se ha interrumpido: no cuenta
   endTalk(p, cancel = false) {
     if (!p.talkingTo) return;
     const id = p.talkingTo;
     p.talkingTo = null;
     if (cancel) { p.talkQuest = null; return; }
-    if (!this.talked.has(id)) {
+    if (p.talkFlag) this.setFlag(p.talkFlag);
+    if (!this.talked.has(id) && this.npcs.some((n) => n.id === id)) {
       this.talked.add(id);
       this.progress++;
     }
@@ -696,6 +727,8 @@ export class Simulation {
   }
 
   stepPlayers(dt) {
+    const has = (f) => this.has(f);
+    const [arrows, bombs] = [maxArrows(has), maxBombs(has)];
     let standing = 0;
     let fallen = 0;
     for (const p of this.players.values()) {
@@ -705,9 +738,9 @@ export class Simulation {
       if (p.calm > 0) p.calm -= dt;
 
       // las flechas y las bombas se recuperan solas: nunca te quedas sin poder seguir
-      p.arrowT = p.arrows < P.maxArrows ? (p.arrowT ?? 0) + dt : 0;
+      p.arrowT = p.arrows < arrows ? (p.arrowT ?? 0) + dt : 0;
       if (p.arrowT > P.arrowRegen) { p.arrows++; p.arrowT = 0; }
-      p.bombT = p.bombs < P.maxBombs ? (p.bombT ?? 0) + dt : 0;
+      p.bombT = p.bombs < bombs ? (p.bombT ?? 0) + dt : 0;
       if (p.bombT > P.bombRegen) { p.bombs++; p.bombT = 0; }
 
       if (p.talkingTo) {

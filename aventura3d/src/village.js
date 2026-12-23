@@ -108,6 +108,7 @@ export function addVillage(scene, sets) {
         g.add(box(0.35, 0.45, 0.3, M.darkWood, 0, 0.22, 0));
         g.add(box(0.8, 0.2, 0.32, M.iron, 0, 0.55, 0), box(0.4, 0.12, 0.22, M.iron, 0, 0.4, 0));
         break;
+      case 'bench': addBench(g, M, box, shadowed); break;
     }
     scene.add(g);
   }
@@ -118,6 +119,22 @@ export function addVillage(scene, sets) {
       M.glass.emissiveIntensity = 0.12 + night * 1.6;
     },
   };
+}
+
+// El banco donde Bram enseña lo que vende: tablero, patas, un carcaj, una cota doblada y un barrilito
+function addBench(g, M, box, shadowed) {
+  g.add(box(2, 0.1, 0.8, M.wood, 0, 0.85, 0));
+  for (const x of [-0.88, 0.88]) for (const z of [-0.3, 0.3]) g.add(box(0.1, 0.8, 0.1, M.darkWood, x, 0.4, z));
+  g.add(box(1.7, 0.06, 0.6, M.darkWood, 0, 0.25, 0));
+  const put = (geo, mat, x, y, z) => { const m = shadowed(new THREE.Mesh(geo, mat)); m.position.set(x, y, z); g.add(m); return m; };
+  const quiver = put(new THREE.CylinderGeometry(0.1, 0.075, 0.55, 12), M.darkWood, -0.6, 0.99, 0.05);
+  quiver.rotation.z = Math.PI / 2;
+  for (let i = 0; i < 4; i++) {
+    const shaft = put(new THREE.CylinderGeometry(0.009, 0.009, 0.75, 5), M.wood, -0.45, 0.97 + (i % 2) * 0.05, 0.01 + i * 0.03);
+    shaft.rotation.z = Math.PI / 2;
+  }
+  g.add(box(0.5, 0.12, 0.42, M.iron, 0.12, 0.96, 0), box(0.42, 0.06, 0.36, M.iron, 0.12, 1.05, 0));
+  put(new THREE.CylinderGeometry(0.15, 0.15, 0.32, 14), M.darkWood, 0.68, 1.06, 0.05);
 }
 
 // Prisma triangular (tejado a dos aguas): base "width", altura "height", largo "length" (eje Z)

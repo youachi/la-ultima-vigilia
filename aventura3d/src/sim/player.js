@@ -12,6 +12,7 @@ import { PLAYER as P, WATER_LEVEL } from './config.js';
 import { moveBody } from './physics.js';
 import { terrainHeight } from './terrain.js';
 import { inDungeon } from './dungeon-data.js';
+import { maxStamina } from './shop-data.js';
 
 export const BTN = {
   sprint: 1, jump: 2, attack: 4, interact: 8, hold: 16, use: 32, roll: 64, lock: 128,
@@ -37,6 +38,7 @@ export class PlayerState {
     this.maxHp = P.maxHp;
     this.arrows = P.maxArrows;
     this.bombs = P.maxBombs;
+    this.staminaMax = P.staminaMax; // sube con el correaje que vende Bram
     this.item = -1;        // índice en ITEMS (-1 = ninguno todavía)
     this.away = false;     // desconectado, esperando a que vuelva
     this.respawn(0, 0);
@@ -46,7 +48,7 @@ export class PlayerState {
     this.body = { pos: { x, y: this.phys.standAt(x, z), z }, vy: 0, radius: P.radius, height: P.height, onGround: true, swimming: false };
     this.facing = 0;           // hacia dónde mira (radianes; 0 = -Z)
     this.hp = this.maxHp;
-    this.stamina = P.staminaMax;
+    this.stamina = this.staminaMax;
     this.tired = false;        // sin resistencia: hasta recuperarla entera no se puede correr
     this.regenWait = 0;
     this.attackT = -1;         // tiempo transcurrido del espadazo (-1 = no ataca)
@@ -114,7 +116,7 @@ export class PlayerState {
     b.vy = 0;
     b.onGround = true;
     b.swimming = false;
-    this.stamina = P.staminaMax;
+    this.stamina = this.staminaMax;
     this.tired = false;
   }
 
@@ -130,6 +132,7 @@ export function stepPlayer(p, cmd, dt, emit, hasItem) {
   const mz = p.active ? cmd.mz : 0;
   const moving = mx * mx + mz * mz > 0.01;
   const lock = (btn & BTN.lock) !== 0;
+  p.staminaMax = maxStamina(hasItem);
   if (p.invuln > 0) p.invuln -= dt;
   if (p.useT > 0) p.useT -= dt;
 
@@ -200,8 +203,8 @@ export function stepPlayer(p, cmd, dt, emit, hasItem) {
   else if (wantsRun && !p.rolling) p.useStamina(P.sprintCost * dt, emit);
   else if (!b.swimming) {
     if (p.regenWait > 0) p.regenWait -= dt;
-    else p.stamina = Math.min(P.staminaMax, p.stamina + P.staminaRegen * dt);
-    if (p.tired && p.stamina >= P.staminaMax) p.tired = false;
+    else p.stamina = Math.min(p.staminaMax, p.stamina + P.staminaRegen * dt);
+    if (p.tired && p.stamina >= p.staminaMax) p.tired = false;
   }
 
   // ---- Salto ----

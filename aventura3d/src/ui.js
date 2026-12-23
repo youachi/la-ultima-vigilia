@@ -2,7 +2,7 @@
 // misión, compañeros, vida del jefe, avisos y diálogos. Los menús con botones están en menus.js.
 
 import { ITEMS } from './sim/player.js';
-import { PLAYER as P } from './sim/config.js';
+import { GOODS, goodState } from './sim/shop-data.js';
 import { mainStep } from './sim/quests-data.js';
 import { LOOKS } from './looks.js';
 import { keysFor, keyName } from './settings.js';
@@ -39,7 +39,7 @@ function flash(id, ms) {
 
 // ---------------- Pantallas ----------------
 
-const SCREENS = ['title', 'online', 'lobby', 'pause', 'options', 'map', 'gameover', 'ending'];
+const SCREENS = ['title', 'online', 'lobby', 'pause', 'options', 'map', 'shop', 'gameover', 'ending'];
 export const onScreen = (fn) => screenListeners.push(fn);
 
 export function showScreen(name, game) {
@@ -120,6 +120,31 @@ export function showEnding(session) {
   $('ending-names').textContent = names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0] ?? 'Maren';
 }
 
+// Lo que vende Bram. Se vuelve a escribir solo cuando cambia algo (monedas o compras)
+export function drawShop(session, onBuy) {
+  const states = GOODS.map((g) => goodState(g, session));
+  set('shop', `${session.coins}|${states}`, () => {
+    $('shop-coins').textContent = `Monedas: ${session.coins}`;
+    const chosen = document.activeElement?.dataset?.good;
+    $('shop-list').replaceChildren(...GOODS.map((g, i) => {
+      const b = document.createElement('button');
+      const name = document.createElement('b');
+      const price = document.createElement('span');
+      const note = document.createElement('small');
+      name.textContent = g.name;
+      price.textContent = { comprado: 'Ya lo llevas', falta: g.needsText, caro: `${g.price} monedas`, vale: `${g.price} monedas` }[states[i]];
+      note.textContent = g.text;
+      b.className = `good ${states[i]}`;
+      b.dataset.good = g.id;
+      b.setAttribute('aria-disabled', String(states[i] !== 'vale'));
+      b.append(name, price, note);
+      b.addEventListener('click', () => onBuy(g, states[i]));
+      return b;
+    }));
+    if (chosen) $('shop-list').querySelector(`[data-good="${chosen}"]`)?.focus();
+  });
+}
+
 // ---------------- En cada fotograma ----------------
 
 function hearts(hp, maxHp, small = false) {
@@ -141,7 +166,7 @@ export function updateHud(game, dt) {
   text('coin-count', session.coins);
 
   // Rueda de resistencia: aparece al gastarla y se esconde un rato después de llenarse
-  const frac = p.stamina / P.staminaMax;
+  const frac = p.stamina / p.staminaMax;
   staminaVisibleT = frac < 1 ? 1 : Math.max(0, staminaVisibleT - dt);
   set('stamina', Math.round(Math.min(1, staminaVisibleT * 3) * 20) / 20, (v) => { $('stamina').style.opacity = v; });
   set('tired', p.tired, (v) => $('stamina').classList.toggle('tired', v));

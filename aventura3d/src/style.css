@@ -164,6 +164,15 @@ button.quiet { background: transparent; border-color: rgba(255, 255, 255, 0.2); 
 .quest-item.done { opacity: 0.6; }
 .quest-item p { margin-top: 4px; font-size: 14px; }
 
+/* La fragua de Bram */
+#shop-list { width: 100%; }
+.good { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; text-align: left; }
+.good span { color: var(--gold); font: 14px/1.6 system-ui, sans-serif; }
+.good small { grid-column: 1 / -1; }
+.good:not(.vale) { opacity: 0.55; }
+.good.comprado span { color: var(--soft); }
+#shop-coins { color: var(--gold); }
+
 .gameover { background: rgba(18, 6, 8, 0.7); }
 .gameover h1 { font-size: 54px; margin: 0; color: #c2505a; }
 .gameover p { font-size: 18px; }
@@ -175,7 +184,8 @@ button.quiet { background: transparent; border-color: rgba(255, 255, 255, 0.2); 
 .ending .lines > :nth-child(2) { animation-delay: 2.4s; }
 .ending .lines > :nth-child(3) { animation-delay: 4.6s; }
 .ending .lines > :nth-child(4) { animation-delay: 6.8s; }
-.ending .lines > :nth-child(5) { animation-delay: 8s; }
+.ending .lines > :nth-child(5) { animation-delay: 9s; }
+.ending .lines > :nth-child(6) { animation-delay: 10.2s; }
 @keyframes appear { to { opacity: 1; } }
 
 #loading { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 16px; align-items: center; justify-content: center; color: #a9adae; font-size: 22px; background: var(--night); z-index: 20; }

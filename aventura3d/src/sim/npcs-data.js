@@ -7,6 +7,9 @@
 //  talk:   lo que dice la PRIMERA vez que hablas con él (una frase por cuadro)
 //  again:  lo que dice las siguientes veces
 //  light:  lo que dice cuando ya tenéis el ascua     end: tras encender el faro
+//  news:   noticias que se le pueden dar una vez, cuando el grupo tiene todas las marcas de "needs"
+//          (por ejemplo, haber leído una nota de la cripta). Deja la marca "flag", y desde entonces
+//          "again" y "end" sustituyen a los de siempre
 
 export const NPCS = [
   {
@@ -49,7 +52,8 @@ export const NPCS = [
     wander: 0,
     talk: [
       'La niebla ya vino una vez, hace sesenta años. Mi padre era el farero.',
-      'Subió a hacer la última vigilia y no bajó. Decía que un faro no se apaga solo: que algo se lleva su luz.',
+      'Subió a hacer la última vigilia. Al amanecer el faro ardía otra vez, pero él no estaba. Yo tenía nueve años.',
+      'Decía que un faro no se apaga solo: que algo se lleva su luz.',
       'Si subes a la Colina del Faro, pon la mano en la linterna. Si está fría, le han arrancado el ascua.',
       'Hay algo más. El Vigía dejó cuatro reliquias en la isla, cada una tras una prueba: en el Santuario, en la Torre, en el Círculo y en el Lago. Quien las buscó no volvió para contarlo.',
     ],
@@ -58,11 +62,21 @@ export const NPCS = [
       'Las reliquias del Vigía siguen donde las dejó: el Santuario de las Campanas, la Torre de los Caídos, el Círculo de los Juramentos y el Lago de los Ahogados.',
     ],
     light: [
-      'Está caliente. Es el ascua del faro... Mi padre murió por no tenerla. Súbela a la colina, por él.',
+      'Está caliente. Es el ascua del faro... Mi padre lo dio todo por ella. Súbela a la colina, por él.',
     ],
     end: [
-      'Anoche vi la luz desde mi cama, igual que cuando era niña. Ya puedo descansar. Y él también.',
+      'Anoche vi la luz desde mi cama, igual que cuando era niña. Ya puedo descansar.',
     ],
+    news: {
+      needs: ['jefe-vencido', 'nota:tapiado'], flag: 'dicho:mirta',
+      lines: [
+        '¿Halvard? Hace sesenta años que nadie dice ese nombre en voz alta.',
+        'Así que era él. Sesenta años ardiendo ahí abajo para que yo durmiera con luz.',
+        'No bajes la mirada, Maren. Lo has dejado descansar. Es más de lo que pude hacer yo.',
+      ],
+      again: ['Sesenta años creyendo que nos había dejado. Y estaba bajo nuestros pies.'],
+      end: ['Anoche vi la luz desde mi cama, igual que cuando era niña. Ya puedo descansar. Y él también.'],
+    },
   },
   {
     id: 'odon',
@@ -78,10 +92,11 @@ export const NPCS = [
       'Esa espada la forjé yo, para tu abuelo. Está mellada, pero no se partirá.',
       'Escucha. El cangrejo acorazado alza las pinzas antes de cerrar. Apártate en ese momento y golpea después. Mi hermano no se apartó.',
       'No pelees sin aliento. Correr cansa, y al que se cansa lo alcanzan.',
-      'Acaba con cinco de esos animales y te templaré la hoja como es debido. No quiero dinero.',
+      'Acaba con cinco de esos animales y te templaré la hoja como es debido. Por eso no quiero dinero.',
+      'Lo del banco sí se paga. El hierro no llega desde que no hay barcos. Echa un vistazo.',
     ],
     again: [
-      'Pinzas en alto, apártate. Pinzas en el suelo, golpea.',
+      'Pinzas en alto, apártate. Pinzas en el suelo, golpea. Y si traes monedas, mira en el banco.',
     ],
     end: [
       'Vuelven los barcos. Me han encargado doce anclas. Nunca me había alegrado tanto de no dormir.',
@@ -129,7 +144,18 @@ export const NPCS = [
       '¿Has mirado en las columnas? Es la más baja de todas.',
     ],
     end: [
-      'El faro está encendido. Si mi padre está ahí fuera, ahora podrá encontrar el camino.',
+      'El faro está encendido, pero mi padre no ha vuelto. Bajó a la cripta. ¿No dejó nada escrito?',
     ],
+    news: {
+      needs: ['nota:tapiado'], flag: 'dicho:brisa',
+      lines: [
+        '¿Es su letra?',
+        '«Llegué hasta el final del camino. No me perdí»... Entonces no va a volver.',
+        'Gracias por decírmelo. Los demás bajan la voz cuando paso.',
+        'Esta noche encenderé yo la lámpara.',
+      ],
+      again: ['La lámpara de casa está encendida. Él la veía desde el faro.'],
+      end: ['Aldren dice que un faro necesita a alguien que lo cuide. Cuando sea mayor, la guardia será mía.'],
+    },
   },
 ];

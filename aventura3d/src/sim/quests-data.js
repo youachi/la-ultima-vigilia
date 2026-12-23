@@ -99,12 +99,16 @@ export function sideProgress(q, s) {
   return q.done.length > 1 ? `${q.done.filter((d) => met(d, s)).length}/${q.done.length}` : '';
 }
 
-// Qué dice un habitante ahora. Devuelve { lines, reward? }
+// Qué dice un habitante ahora. Devuelve { lines, quest?, flag? }: el encargo que se cobra y la marca
+// que queda al terminar de leer
 export function dialogFor(npc, s) {
   const quest = SIDE_QUESTS.find((q) => q.giver === npc.id && sideState(q, s) === 'listo');
   if (quest) return { lines: quest.lines, quest };
   if (!s.talked.has(npc.id)) return { lines: npc.talk };
-  if (s.flags.has('faro') && npc.end) return { lines: npc.end };
+  const { news } = npc;
+  const told = !!news && s.flags.has(news.flag);
+  if (news && !told && news.needs.every((f) => s.flags.has(f))) return { lines: news.lines, flag: news.flag };
+  if (s.flags.has('faro') && npc.end) return { lines: told ? news.end : npc.end };
   if (s.flags.has('luz') && npc.light) return { lines: npc.light };
-  return { lines: npc.again };
+  return { lines: told ? news.again : npc.again };
 }

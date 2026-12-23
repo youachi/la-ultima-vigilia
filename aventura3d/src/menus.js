@@ -143,6 +143,16 @@ export function setupMenus({ game, online, input, quality }) {
   click('btn-pause-options', () => game.openOptions());
   click('btn-leave', () => game.leave());
   click('btn-map-close', () => game.setState('play'));
+  click('btn-shop-close', () => game.setState('play'));
+
+  // ---------------- La fragua de Bram ----------------
+  game.onShop = () => ui.drawShop(game.session, (g, state) => {
+    if (state === 'vale') game.session.buy(g.id); // el aviso llega con el suceso 'bought'
+    else {
+      game.sfx.locked();
+      ui.toast({ comprado: 'Ya lo llevas.', falta: `${g.needsText}.`, caro: `Te faltan ${g.price - game.session.coins} monedas.` }[state]);
+    }
+  });
   click('btn-retry', () => game.retry());
   click('btn-ending', () => game.setState('play'));
 
@@ -207,7 +217,7 @@ export function setupMenus({ game, online, input, quality }) {
   click('btn-options-back', () => game.closeOptions());
 
   // ---------------- Al cambiar de pantalla ----------------
-  const FIRST = { title: 'btn-new', online: 'online-name', lobby: 'btn-start', pause: 'btn-resume', options: 'btn-options-back', map: 'btn-map-close', gameover: 'btn-retry', ending: 'btn-ending' };
+  const FIRST = { title: 'btn-new', online: 'online-name', lobby: 'btn-start', pause: 'btn-resume', options: 'btn-options-back', map: 'btn-map-close', shop: 'btn-shop-close', gameover: 'btn-retry', ending: 'btn-ending' };
   ui.onScreen((name) => {
     stopListening();
     if (name === 'title') { closeConfirm(); if (game.savedSave) $('btn-continue').focus(); else $('btn-new').focus(); return; }
@@ -225,6 +235,7 @@ export function setupMenus({ game, online, input, quality }) {
     }
     if (name === 'options') { drawKeys(); $('opt-quality').value = quality.get(); }
     if (name === 'map') drawMap(game);
+    if (name === 'shop') game.onShop();
     $(FIRST[name])?.focus();
   });
   setInterval(() => { if (game.state === 'map') drawMap(game); }, 500);

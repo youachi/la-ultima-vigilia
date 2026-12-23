@@ -8,16 +8,19 @@
 
 import { onAudioReady } from './audio.js';
 
+// Todo va en tonos menores, despacio y con pocas notas: en esta isla manda el viento.
+//
 // root: nota base (Hz) · scale: notas de la escala en semitonos · chords: grados de cada acorde
-// bar: segundos por compás · pluck/pad/bass/drum: volumen de cada instrumento
+// bar: segundos por compás · density: cuántas notas tiene la melodía (0 = ninguna, 1 = todas)
+// pluck/pad/bass/drum: volumen de cada instrumento · wind/crickets/drips: sonidos del lugar
 export const MOODS = {
-  dia: { root: 196, scale: [0, 2, 4, 7, 9], chords: [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [-5, -1, 2]], bar: 4.4, pluck: 0.09, density: 0.4, pad: 0.05, bass: 0.05, wind: 0.05, birds: 1 },
-  noche: { root: 164.8, scale: [0, 3, 5, 7, 10], chords: [[0, 7, 10], [-4, 3, 8], [-2, 5, 10], [0, 3, 7]], bar: 6, pluck: 0.06, density: 0.22, pad: 0.055, bass: 0.04, wind: 0.04, crickets: 1 },
-  aldea: { root: 220, scale: [0, 2, 4, 5, 7, 9, 11], chords: [[0, 4, 7], [5, 9, 12], [2, 5, 9], [-5, -1, 2]], bar: 3.2, pluck: 0.11, density: 0.62, pad: 0.04, bass: 0.06, wind: 0.025, birds: 0.6 },
-  cripta: { root: 110, scale: [0, 1, 5, 7, 8], chords: [[0, 7, 12], [1, 8, 13], [-2, 5, 10], [0, 7, 13]], bar: 6.5, pluck: 0.05, density: 0.18, pad: 0.075, bass: 0.07, wind: 0.02, drips: 1 },
-  combate: { root: 146.8, scale: [0, 2, 3, 5, 7, 10], chords: [[0, 3, 7], [-2, 2, 5], [-4, 0, 3], [-5, -1, 2]], bar: 2, pluck: 0.08, density: 0.7, pad: 0.045, bass: 0.1, drum: 0.3, wind: 0.02 },
-  jefe: { root: 98, scale: [0, 1, 3, 6, 7, 10], chords: [[0, 7, 12], [1, 8, 13], [-2, 6, 10], [3, 7, 10]], bar: 1.7, pluck: 0.09, density: 0.85, pad: 0.06, bass: 0.13, drum: 0.5, wind: 0 },
-  final: { root: 196, scale: [0, 2, 4, 5, 7, 9, 11], chords: [[0, 4, 7], [-3, 4, 9], [5, 9, 12], [-5, 2, 7]], bar: 3.6, pluck: 0.13, density: 0.8, pad: 0.08, bass: 0.08, wind: 0.02, birds: 0.5 },
+  dia: { root: 146.8, scale: [0, 3, 5, 7, 10], chords: [[0, 7, 12], [-4, 3, 8], [-2, 5, 10], [0, 3, 7]], bar: 7.5, pluck: 0.06, density: 0.18, pad: 0.05, bass: 0.045, wind: 0.075 },
+  noche: { root: 130.8, scale: [0, 3, 5, 7, 10], chords: [[0, 7, 10], [-4, 3, 8], [-2, 5, 10], [0, 3, 7]], bar: 8.5, pluck: 0.045, density: 0.12, pad: 0.05, bass: 0.04, wind: 0.055, crickets: 1 },
+  aldea: { root: 164.8, scale: [0, 2, 3, 5, 7, 8, 10], chords: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]], bar: 6, pluck: 0.075, density: 0.3, pad: 0.045, bass: 0.05, wind: 0.045 },
+  cripta: { root: 98, scale: [0, 1, 5, 7, 8], chords: [[0, 7, 12], [1, 8, 13], [-2, 5, 10], [0, 7, 13]], bar: 8, pluck: 0.045, density: 0.12, pad: 0.075, bass: 0.07, wind: 0.025, drips: 1 },
+  combate: { root: 110, scale: [0, 2, 3, 5, 7, 8], chords: [[0, 3, 7], [0, 3, 8], [-4, 0, 3], [-5, -1, 2]], bar: 2.6, pluck: 0.06, density: 0.35, pad: 0.05, bass: 0.1, drum: 0.32, wind: 0.03 },
+  jefe: { root: 82.4, scale: [0, 1, 3, 6, 7, 10], chords: [[0, 7, 12], [1, 8, 13], [-2, 6, 10], [3, 7, 10]], bar: 2.3, pluck: 0.07, density: 0.45, pad: 0.07, bass: 0.13, drum: 0.5, wind: 0 },
+  final: { root: 146.8, scale: [0, 2, 3, 5, 7, 8, 10], chords: [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5]], bar: 6, pluck: 0.09, density: 0.42, pad: 0.08, bass: 0.07, wind: 0.03 },
 };
 
 const semis = (n) => 2 ** (n / 12);
@@ -88,15 +91,9 @@ export function createMusic() {
     osc.stop(at + 0.25);
   }
 
-  // Pájaros de día, grillos de noche y gotas en la cripta
+  // Viento, grillos de noche y gotas en la cripta
   function nature(m, at) {
     const { ctx } = audio;
-    if (m.birds && Math.random() < 0.55 * m.birds) {
-      const f = 2200 + Math.random() * 1600;
-      const n = 2 + Math.floor(Math.random() * 4);
-      const t = at + Math.random() * m.bar;
-      for (let i = 0; i < n; i++) note(f * (1 + (Math.random() - 0.5) * 0.25), t + i * 0.11, 0.09, 0.014, 'sine', 0.02);
-    }
     if (m.crickets) for (let i = 0; i < 3; i++) {
       const t = at + Math.random() * m.bar;
       for (let k = 0; k < 4; k++) note(4300, t + k * 0.05, 0.04, 0.006, 'sine', 0.008);
@@ -124,7 +121,7 @@ export function createMusic() {
       step += Math.floor(Math.random() * 5) - 2;
       step = Math.max(0, Math.min(m.scale.length * 2 - 1, step));
       const s = m.scale[step % m.scale.length] + 12 * Math.floor(step / m.scale.length);
-      note(m.root * 2 * semis(s), at + (i * m.bar) / beats, 0.9, m.pluck * (0.6 + Math.random() * 0.4));
+      note(m.root * 2 * semis(s), at + (i * m.bar) / beats, Math.max(0.9, m.bar * 0.35), m.pluck * (0.6 + Math.random() * 0.4), 'triangle', 0.025);
     }
     if (m.drum) for (let i = 0; i < 8; i++) if (i % 4 === 0 || Math.random() < 0.35) drum(at + (i * m.bar) / 8, m.drum * (i % 4 ? 0.4 : 1) * 0.5, i % 4 === 0);
     nature(m, at);

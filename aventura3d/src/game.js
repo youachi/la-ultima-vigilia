@@ -15,6 +15,8 @@
 import * as THREE from 'three';
 import { WORLD } from './sim/world-data.js';
 import { NPCS } from './sim/npcs-data.js';
+import { GOODS } from './sim/shop-data.js';
+import { NOTES } from './sim/notes-data.js';
 import { PLAYER as P, ARROW } from './sim/config.js';
 import { terrainHeight } from './sim/terrain.js';
 import { DUNGEON as D, inDungeon } from './sim/dungeon-data.js';
@@ -35,7 +37,7 @@ import * as ui from './ui.js';
 const AUTOSAVE_EVERY = 20;  // segundos
 const LOCK_RANGE = 20;      // distancia para fijar un objetivo
 const HEAR = 14;            // a esta distancia los sonidos bajan a la mitad
-const MENUS = new Set(['title', 'online', 'lobby', 'pause', 'options', 'map', 'gameover', 'ending']);
+const MENUS = new Set(['title', 'online', 'lobby', 'pause', 'options', 'map', 'shop', 'gameover', 'ending']);
 const BEFORE_PLAYING = new Set(['title', 'online', 'lobby']);
 const OTHER_TAB = 'Has abierto esta partida en otra pestaña: sigue jugando allí.';
 const CANT_SAVE = 'No se puede guardar: el navegador no lo permite o no le queda sitio.';
@@ -66,6 +68,7 @@ export class Game {
     this.fightT = 0;        // segundos que quedan de música de combate
     this.onLeave = () => {}; // lo usa la partida en línea para despedirse
     this.cancelOnline = () => {}; // lo usa la partida en línea: olvida la entrada que esté en curso
+    this.onShop = () => {};  // lo usan los menús: enseña lo que vende Bram
     this.onPad = () => {};   // lo usan los menús para moverse con el mando
     this.setSession(new LocalSession(world.phys));
     this.toTitle();
@@ -257,6 +260,10 @@ export class Game {
         break;
       case 'map':
         if (input.wasPressed('menu') || input.wasPressed('map') || accept) this.setState('play');
+        break;
+      case 'shop':
+        if (input.wasPressed('menu') || input.wasPressed('interact')) this.setState('play');
+        else this.onShop();
         break;
       case 'options':
         if (input.wasPressed('menu')) this.closeOptions();
@@ -463,7 +470,22 @@ export class Game {
       case 'respawn':
         if (e.p === me.id) this.cameraRig.smooth = null;
         break;
-      case 'talk': if (e.p === me.id) this.startTalk(e); break;
+      case 'talk': if (e.p === me.id) this.startTalk(this.npcs.find((n) => n.id === e.npc).name, e.lines); break;
+      case 'note': {
+        const n = NOTES.find((q) => q.id === e.id);
+        if (e.p === me.id) { sfx.paper(); this.startTalk(n.by, n.lines); }
+        break;
+      }
+      case 'shop': if (e.p === me.id) { this.lockId = null; this.setState('shop'); } break;
+      case 'bought': {
+        const g = GOODS.find((q) => q.id === e.id);
+        sfx.bought();
+        // con la fragua abierta la tarjeta quedaría tapada por el panel: basta un aviso
+        if (this.state === 'shop') ui.toast(`${mine ? 'Comprado' : `${who()} ha comprado`}: ${g.name}`);
+        else ui.showCard(mine ? 'Has comprado' : `${who()} ha comprado`, `${g.name}. ${g.text}`);
+        this.requestSave();
+        break;
+      }
       case 'reward': sfx.quest(); ui.showCard('Encargo cumplido', e.text); break;
       case 'chest': {
         const c = D.chests.find((q) => q.id === e.id);
@@ -537,11 +559,10 @@ export class Game {
 
   // ---------------- Conversaciones ----------------
 
-  startTalk(e) {
-    const npc = this.npcs.find((n) => n.id === e.npc);
+  startTalk(title, lines) {
     this.lockId = null;
     this.player.aiming = false;
-    this.dialogue.start(npc.name, e.lines);
+    this.dialogue.start(title, lines);
     this.setState('dialog');
     ui.updateDialog(this.dialogue);
   }

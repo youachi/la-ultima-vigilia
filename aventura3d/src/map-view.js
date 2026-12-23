@@ -3,6 +3,7 @@
 
 import { WORLD } from './sim/world-data.js';
 import { NPCS } from './sim/npcs-data.js';
+import { NOTES, notesRead } from './sim/notes-data.js';
 import { terrainHeight, slopeAt, regionAt } from './sim/terrain.js';
 import { DUNGEON as D, inDungeon } from './sim/dungeon-data.js';
 import { mainStep, SIDE_QUESTS, sideState, sideProgress } from './sim/quests-data.js';
@@ -237,6 +238,8 @@ function writeQuests(s) {
     else if (st === 'listo') add(q.name, `Cumplido. Vuelve a hablar con ${giver}.`, 'ready');
     else add(q.name, `${q.text}. ${sideProgress(q, s)}`);
   }
+  const read = notesRead(s);
+  if (read) add('Notas de la cripta', `Has leído ${read} de ${NOTES.length}.`, read === NOTES.length ? 'done' : '');
   const mine = CHALLENGES.filter((c) => s.flags.has(chestFlag(c))).map((c) => c.prize.name);
   if (mine.length) add('Reliquias', mine.join(' · '));
 }

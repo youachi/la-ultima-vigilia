@@ -43,6 +43,7 @@ export class LocalSession {
 
   takeEvents() { return this.sim.takeEvents(); }
   selectItem(i) { this.sim.selectItem(this.me, i); }
+  buy(id) { this.sim.buy(this.me, id); }
   endTalk(cancel) { this.sim.endTalk(this.me, cancel); }
 
   // Tras la derrota: se vuelve a empezar desde la aldea (o la entrada de la cripta), con los

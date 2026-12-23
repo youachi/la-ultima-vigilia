@@ -174,7 +174,7 @@ export const WORLD = {
     { type: 'lamp', x: -4.5, z: 25.5 }, { type: 'lamp', x: 4.5, z: 34.5 },
     { type: 'lamp', x: 2.2, z: 12 }, { type: 'lamp', x: 18, z: 31.5 },
     { type: 'sign', x: 2.6, z: 9, text: 'Aldea de Halmar' },
-    { type: 'anvil', x: 6, z: 22.5 },
+    { type: 'anvil', x: 6, z: 22.5 }, { type: 'bench', x: 10.6, z: 22.5 }, // el banco donde vende Bram (shop-data.js)
     { type: 'crate', x: 16.2, z: 22.8 }, { type: 'crate', x: 17.2, z: 22.6 }, { type: 'barrel', x: 8, z: 15.5 },
     { type: 'barrel', x: -9, z: 45.5 }, { type: 'crate', x: 9, z: 46 },
   ],

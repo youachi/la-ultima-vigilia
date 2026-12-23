@@ -53,6 +53,7 @@ const PROP_SHAPES = {
   barrel: { kind: 'cyl', r: 0.45, h: 1.1 },
   crate: { kind: 'box', w: 1, d: 1, h: 1 },
   anvil: { kind: 'box', w: 0.8, d: 0.45, h: 0.7 },
+  bench: { kind: 'box', w: 2, d: 0.8, h: 0.9 },
 };
 
 export function generateTrees() {
