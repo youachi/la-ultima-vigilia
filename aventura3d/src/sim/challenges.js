@@ -211,28 +211,28 @@ export function doChallenge(sim, p, it) {
 // ---------------- Para el marcador ----------------
 
 // El reto del sitio donde estás y cómo va: { name, text }, o null si no hay ninguno pendiente
-export function challengeStatus(pos, s) {
+export function challengeStatus(pos, s, help = false) {
   const c = CHALLENGES.find((q) => Math.hypot(pos.x - q.area.x, pos.z - q.area.z) < q.area.r);
   if (!c || s.flags.has(chestFlag(c))) return null;
-  return { id: c.id, name: c.name, text: statusText(c, s) };
+  return { id: c.id, name: c.name, text: statusText(c, s, help ? c.help : c.hint) };
 }
 
-function statusText(c, s) {
+function statusText(c, s, idle) {
   if (solved(s, c)) return 'Superado: abre el cofre';
   const st = s.challenges;
   if (c === TEMPLE) {
     const lit = st.bells.filter((t) => t > 0);
-    return lit.length ? `${lit.length} de 4 · ${Math.ceil(Math.min(...lit))} s` : c.hint;
+    return lit.length ? `${lit.length} de 4 · ${Math.ceil(Math.min(...lit))} s` : idle;
   }
   if (c === CIRCLE) {
     const round = `Canto ${st.round + 1} de ${c.rounds.length}`;
     if (st.phase === 'escucha' || st.phase === 'pausa') return `${round}: escucha`;
     if (st.phase === 'repite') return `${round}: repítela con la espada (${st.at} de ${c.rounds[st.round]})`;
-    return c.hint;
+    return idle;
   }
   if (c === LAKE) {
     const n = c.lamps.filter((_, i) => s.flags.has(lampFlag(i))).length;
-    return n ? `Faroles: ${n} de ${c.lamps.length}` : c.hint;
+    return n ? `Faroles: ${n} de ${c.lamps.length}` : idle;
   }
-  return c.hint;
+  return idle;
 }

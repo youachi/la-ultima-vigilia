@@ -236,7 +236,7 @@ function drawCrypt(ctx, size, s, goal) {
 }
 
 // Lista de misiones, a la derecha del mapa
-function writeQuests(s) {
+function writeQuests(s, hints) {
   const list = $('quest-list');
   list.replaceChildren();
   const add = (title, body, state = '') => {
@@ -250,7 +250,7 @@ function writeQuests(s) {
     list.append(el);
   };
   const step = mainStep(s);
-  add('Los faros apagados', step ? step.text : 'Terminada: el faro vuelve a arder.', step ? 'main' : 'done');
+  add('Los faros apagados', step ? `${step.text}.${hints.helping ? ` ${step.help}.` : ''}` : 'Terminada: el faro vuelve a arder.', step ? 'main' : 'done');
   for (const q of SIDE_QUESTS) {
     const st = sideState(q, s);
     if (st === 'oculto') continue;
@@ -274,8 +274,8 @@ export function drawMap(game) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const { session, player } = game;
-  const goal = mainStep(session)?.at ?? null;
+  const goal = mainStep(session) ? game.hints.goal ?? mainStep(session).at : null;
   (inDungeon(player.pos.x) ? drawCrypt : drawIsland)(ctx, canvas.width, session, goal);
   $('map-place').textContent = inDungeon(player.pos.x) ? D.name : regionAt(player.pos.x, player.pos.z);
-  writeQuests(session);
+  writeQuests(session, game.hints);
 }

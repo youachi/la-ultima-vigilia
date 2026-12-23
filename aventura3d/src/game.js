@@ -17,6 +17,7 @@ import { WORLD } from './sim/world-data.js';
 import { NPCS } from './sim/npcs-data.js';
 import { GOODS } from './sim/shop-data.js';
 import { findNote } from './sim/notes-data.js';
+import { Hints } from './hints.js';
 import { ELITES, sizeOf } from './sim/elites-data.js';
 import { PLACES, place } from './sim/places-data.js';
 import { placesFound } from './sim/places.js';
@@ -115,6 +116,7 @@ export class Game {
     this.cameraRig.smooth = null;
     this.lockId = null;
     this.inside = null;
+    this.hints = new Hints();
     this.saveWanted = false;
     this.saveTimer = AUTOSAVE_EVERY;
     this.lastProgress = session.progress;
@@ -421,6 +423,7 @@ export class Game {
   afterStep(dt) {
     const p = this.player;
     this.updateSave(dt);
+    this.hints.update(dt, mainStep(this.session), inDungeon(p.pos.x) ? null : challengeStatus(p.pos, this.session)?.id);
 
     // pasos: suenan (y levantan polvo al correr) cada cierta distancia recorrida
     if (p.onGround && p.speed > 1 && !p.rolling) {
@@ -668,18 +671,19 @@ export class Game {
     this.lowT -= dt;
     if (this.lowT <= 0) {
       this.lowT = 0.25;
-      this.goal = this.goalPoint(mainStep(session));
-      ui.setChallenge(this.inside ? null : challengeStatus(p.pos, session));
+      const { hints } = this;
+      this.goal = this.goalPoint(hints.goal);
+      ui.setChallenge(this.inside ? null : challengeStatus(p.pos, session, hints.challengeHelping));
     }
     ui.setMarker(this.state === 'play' && settings.marker ? this.goal : null, this.camera, p.pos);
   }
 
   // Dónde está el siguiente objetivo. Si está al otro lado de la escalera, se señala la escalera.
-  goalPoint(step) {
-    if (!step?.at) return null;
-    const goalInside = inDungeon(step.at.x);
+  goalPoint(goal) {
+    if (!goal) return null;
+    const goalInside = inDungeon(goal.x);
     const inside = inDungeon(this.player.pos.x);
-    let { at } = step;
+    let at = goal;
     if (goalInside !== inside) at = inside ? (this.session.flags.has('luz') ? D.boss : D.exit) : D.entrance;
     return { x: at.x, y: inDungeon(at.x) ? D.floor + (at.y ?? 2) : terrainHeight(at.x, at.z) + 2.4, z: at.z };
   }

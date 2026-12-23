@@ -184,7 +184,11 @@ export function updateHud(game, dt) {
   }
   show('crosshair', !!p.aiming);
 
-  text('quest-text', mainStep(session)?.text ?? 'El faro vuelve a arder. La isla es vuestra.');
+  const step = mainStep(session);
+  text('quest-text', step?.text ?? 'El faro vuelve a arder. La isla es vuestra.');
+  const helping = !!step && game.hints.helping;
+  show('quest-help', helping);
+  if (helping) text('quest-help', step.help);
 
   // Compañeros
   if (session.online) {

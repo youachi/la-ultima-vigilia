@@ -17,26 +17,29 @@ const room = (id) => {
   return { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 };
 };
 
-// Historia principal: se sigue en orden. "at" = dónde poner la marca del mapa.
+// Historia principal: se sigue en orden.
+//   text: la pista (qué se busca, sin decir cómo)
+//   help: la explicación clara; aparece si pasan unos minutos sin avanzar (ver src/hints.js)
+//   at:   por dónde anda (marca del mapa y de la pantalla)      spot: el punto exacto, con la ayuda
 export const MAIN_QUEST = {
   id: 'faros',
   name: 'Los faros apagados',
   steps: [
-    { text: 'Habla con Aldren en la aldea', at: { x: 8, z: 41 }, done: { talked: 'ilen' } },
-    { text: 'Baja a la cripta por la escalera de las Ruinas del Vigía', at: RUINS, done: { flag: 'cripta' } },
-    { text: 'Vence a las criaturas del Nido, al oeste', at: room('nido'), done: { flag: 'limpio:nido' } },
-    { text: 'Abre el cofre del Nido', at: DUNGEON.chests[0], done: { flag: 'llave' } },
-    { text: 'Abre la puerta cerrada, al este de los Pilares', at: { x: 2009, z: -20 }, done: { flag: 'abierta:cerradura' } },
-    { text: 'Empuja los bloques hasta las dos placas', at: room('bloques'), done: { flag: 'abierta:bloques' } },
-    { text: 'Consigue el arco del Vigía', at: DUNGEON.chests[1], done: { flag: 'arco' } },
-    { text: 'Dispara al ojo de cristal, en lo alto de la pared oeste', at: DUNGEON.eye, done: { flag: 'abierta:ojo' } },
-    { text: 'Enciende las 4 antorchas con flechas que crucen el brasero', at: DUNGEON.brazier, done: { flag: 'abierta:llamas' } },
-    { text: 'Busca la pólvora al oeste de las llamas', at: DUNGEON.chests[2], done: { flag: 'bombas' } },
-    { text: 'Vuela el muro agrietado', at: DUNGEON.crackedWall, done: { flag: 'rota:grieta' } },
-    { text: 'Coge la llave grande', at: DUNGEON.chests[3], done: { flag: 'llave-grande' } },
-    { text: 'Abre el portón del norte y vence al Extinto', at: { x: 2000, z: -51 }, done: { flag: 'jefe-vencido' } },
-    { text: 'Recoge el ascua del faro', at: room('tragaluz'), done: { flag: 'luz' } },
-    { text: 'Lleva el ascua a la Colina del Faro y enciéndelo', at: { x: 60, z: 94 }, done: { flag: 'faro' } },
+    { text: 'Aldren, el cartógrafo, te espera en la aldea', help: 'Acércate a Aldren y pulsa E para hablar', at: { x: 8, z: 41 }, done: { talked: 'ilen' } },
+    { text: 'La cripta duerme bajo las Ruinas del Vigía', help: 'Sigue el camino hacia el norte y baja por la escalera que hay entre los muros', at: RUINS, done: { flag: 'cripta' } },
+    { text: 'Algo se mueve al oeste. No ha salido de ahí en mucho tiempo', help: 'Vence a todas las criaturas del Nido, al oeste de los Pilares', at: room('nido'), done: { flag: 'limpio:nido' } },
+    { text: 'El Nido guardaba algo', help: 'Abre el cofre que ha aparecido en el Nido', at: room('nido'), spot: DUNGEON.chests[0], done: { flag: 'llave' } },
+    { text: 'Una llave de hierro. Alguna cerradura la recuerda', help: 'Abre la puerta cerrada, al este de los Pilares', at: room('pilares'), spot: { x: 2009, z: -20 }, done: { flag: 'abierta:cerradura' } },
+    { text: 'La reja pesa. El suelo del almacén también espera un peso', help: 'Empuja los dos bloques hasta las dos placas. La palanca los devuelve a su sitio', at: room('bloques'), done: { flag: 'abierta:bloques' } },
+    { text: 'El Vigía no alcanzaba con la espada todo lo que debía tocar', help: 'Abre el cofre de la Cámara del Arco', at: room('arco'), spot: DUNGEON.chests[1], done: { flag: 'arco' } },
+    { text: 'Algo te mira desde lo alto', help: 'Dispara una flecha al ojo de cristal, en lo alto de la pared oeste', at: room('arco'), spot: DUNGEON.eye, done: { flag: 'abierta:ojo' } },
+    { text: 'Un fuego vivo y cuatro muertos. La madera arde', help: 'Dispara a cada antorcha de modo que la flecha cruce antes las llamas del brasero', at: DUNGEON.brazier, done: { flag: 'abierta:llamas' } },
+    { text: 'Joren dejó algo a este lado, para quien viniera a terminarlo', help: 'Abre el cofre de la pólvora, al oeste de las llamas', at: room('grieta'), spot: DUNGEON.chests[2], done: { flag: 'bombas' } },
+    { text: 'El muro del oeste se levantó con prisa', help: 'Pon una carga de pólvora junto al muro agrietado y aléjate', at: room('grieta'), spot: DUNGEON.crackedWall, done: { flag: 'rota:grieta' } },
+    { text: 'Detrás del muro, alguien guardó una llave hasta el final', help: 'Coge la llave grande del cofre, tras el muro roto', at: room('grieta'), spot: DUNGEON.chests[3], done: { flag: 'llave-grande' } },
+    { text: 'Al norte, tras el portón, algo respira', help: 'Abre el portón de la Sala de las Llamas y vence al Extinto: esquiva su golpe, derríbalo con flechas y déjale pólvora en el camino', at: { x: 2000, z: -51 }, done: { flag: 'jefe-vencido' } },
+    { text: 'Lo que robó sigue ardiendo', help: 'Recoge el ascua en el centro de la sala', at: room('tragaluz'), done: { flag: 'luz' } },
+    { text: 'El ascua sabe de dónde salió', help: 'Lleva el ascua a la Colina del Faro, al este de la aldea, y enciende el faro con E', at: { x: 60, z: 94 }, done: { flag: 'faro' } },
   ],
 };
 
