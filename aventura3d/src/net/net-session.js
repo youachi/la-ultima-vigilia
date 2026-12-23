@@ -121,6 +121,7 @@ export class NetSession {
     this.coins = s.c;
     this.hours = s.h;
     if (s.b) s.b.forEach(([x, z], i) => this.dungeon.moveBlock(this.dungeon.blocks[i], x, z));
+    this.dungeon.tide.decode(s.q);
     this.challenges.decode(s.r);
     if (s.l !== undefined) this.dungeon.lit = this.dungeon.lit.map((_, i) => !!(s.l & (1 << i)));
 

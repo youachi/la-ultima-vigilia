@@ -29,7 +29,10 @@ export const ELITES = {
 };
 
 export const isElite = (type) => type in ELITES;
+// Los jefes de las dos criptas
+export const BOSSES = { boss: 'El Extinto', sira: 'La Celadora' };
+export const isBoss = (type) => type in BOSSES;
 // Nombre que sale en la barra de vida grande
-export const BIG_NAMES = { boss: 'El Extinto', ...Object.fromEntries(Object.entries(ELITES).map(([k, e]) => [k, e.name])) };
+export const BIG_NAMES = { ...BOSSES, ...Object.fromEntries(Object.entries(ELITES).map(([k, e]) => [k, e.name])) };
 // Tamaño aproximado, para apuntar al centro y poner la marca de "fijado" encima
-export const sizeOf = (type) => (type === 'boss' ? 2.6 : ELITES[type]?.scale ?? 1);
+export const sizeOf = (type) => (type === 'boss' ? 2.6 : type === 'sira' ? 2 : ELITES[type]?.scale ?? 1);

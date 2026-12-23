@@ -1,4 +1,4 @@
-// La Cripta del Vigía en 3D, construida a partir de sim/dungeon-data.js: muros, suelo, techo,
+// Las dos criptas en 3D, construidas a partir de sim/dungeon-data.js: muros, suelo, techo,
 // puertas, cofres, bloques, placas, fuego... y la escalera de entrada en las ruinas.
 //
 // Cuando estás dentro se esconde la isla entera (no se ve y ahorra mucho dibujo) y la luz pasa a
@@ -6,11 +6,13 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DUNGEON as D, dungeonWalls, roomAt, inDungeon } from '../sim/dungeon-data.js';
+import { DUNGEON as D, dungeonWalls, roomAt, inDungeon, cryptAt } from '../sim/dungeon-data.js';
 import { terrainHeight } from '../sim/terrain.js';
 import { pbrMaterial, worldBoxUVs } from '../assets.js';
 import { createChest } from './chest-model.js';
 import { NOTES, noteFlag } from '../sim/notes-data.js';
+import { isBoss } from '../sim/elites-data.js';
+import { createPonienteView } from './poniente-view.js';
 
 const F = D.floor;
 const LIGHTS = 4; // siempre el mismo número: cambiarlo obligaría a recompilar los materiales
@@ -268,8 +270,8 @@ export function createDungeonView(scene, sets, outside) {
     bowl(t.x, t.z, 0.35, 1.5);
     return flame(t.x, F + 1.42, t.z, 0.75);
   });
-  // braseros de la guarida: alumbran la pelea con el jefe
-  for (const [x, z] of [[1986, -52], [2014, -52], [1986, -78], [2014, -78]]) {
+  // braseros de las cámaras de los jefes
+  for (const [x, z] of D.fires) {
     bowl(x, z, 0.55, 1.2);
     flame(x, F + 1.05, z, 1.2);
   }
@@ -285,14 +287,18 @@ export function createDungeonView(scene, sets, outside) {
   }
 
   // ---------------- Salida: escalera con luz del día ----------------
-  const steps = [];
-  for (let i = 0; i < 7; i++) steps.push(box(3, 0.3 * (i + 1), 0.42).translate(D.exit.x, F + 0.15 * (i + 1), D.exit.z + 1.6 - 0.42 * (6 - i) + 0.1));
-  add(mergeGeometries(steps), dark);
-  const daylight = add(new THREE.PlaneGeometry(2.6, 2.8), new THREE.MeshBasicMaterial({ color: '#dcebff' }), D.exit.x, F + 3.2, D.exit.z + 1.48);
-  daylight.rotation.y = Math.PI;
-  daylight.castShadow = false;
-  // portal de salida tras vencer al jefe
-  const portal = add(new THREE.TorusGeometry(1.3, 0.07, 8, 48).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffe3a0', emissive: '#ffbe55', emissiveIntensity: 4 }), D.boss.x, F + 0.08, D.boss.z);
+  const portals = D.crypts.map((c) => {
+    const steps = [];
+    for (let i = 0; i < 7; i++) steps.push(box(3, 0.3 * (i + 1), 0.42).translate(c.exit.x, F + 0.15 * (i + 1), c.exit.z + 1.6 - 0.42 * (6 - i) + 0.1));
+    add(mergeGeometries(steps), dark);
+    const daylight = add(new THREE.PlaneGeometry(2.6, 2.8), new THREE.MeshBasicMaterial({ color: '#dcebff' }), c.exit.x, F + 3.2, c.exit.z + 1.48);
+    daylight.rotation.y = Math.PI;
+    daylight.castShadow = false;
+    // portal de salida tras vencer a su guardián
+    const portal = add(new THREE.TorusGeometry(1.3, 0.07, 8, 48).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffe3a0', emissive: '#ffbe55', emissiveIntensity: 4 }), c.boss.x, F + 0.14, c.boss.z);
+    return { portal, c };
+  });
+  const poniente = createPonienteView({ inside, outside, add, box, stone, dark, iron, brass, wood });
 
   const lights = Array.from({ length: LIGHTS }, () => {
     const l = new THREE.PointLight('#ffa35c', 0, 30, 1.35);
@@ -328,7 +334,8 @@ export function createDungeonView(scene, sets, outside) {
     // s: la partida (LocalSession o NetSession); p: posición del jugador
     update(dt, time, s, p) {
       flameMat.uniforms.uTime.value = time;
-      if (!inDungeon(p.x)) return;
+      if (!inDungeon(p.x)) { poniente.updateOutside(dt, time, s); return; }
+      poniente.update(dt, time, s, p);
       for (const d of doors) {
         // las puertas suben despacio al abrirse
         const target = s.flags.has(d.flag) ? D.doorHeight + 0.1 : 0;
@@ -356,7 +363,7 @@ export function createDungeonView(scene, sets, outside) {
       eyeMat.emissiveIntensity = eyeOn ? 0.1 : 2 + Math.sin(time * 3) * 0.7;
       eyeball.rotation.y = time * 0.7;
       torches.forEach((t, i) => { t.m.visible = s.dungeon.lit[i]; });
-      portal.visible = s.flags.has('luz');
+      for (const { portal, c } of portals) portal.visible = s.flags.has(c.ember);
 
       // las luces de verdad son pocas: se ponen en las llamas más cercanas (de esta sala primero)
       const room = roomAt(p.x, p.z);
@@ -367,9 +374,9 @@ export function createDungeonView(scene, sets, outside) {
         near.push([Math.hypot(f.x - p.x, f.z - p.z) + (same ? 0 : 14), f]);
       }
       near.sort((a, b) => a[0] - b[0]);
-      // el jefe lleva dentro la luz robada: también alumbra
-      const boss = s.enemies.find((e) => e.type === 'boss');
-      if (boss && room?.id === 'tragaluz') near.unshift([0, { boss, x: boss.pos.x, y: boss.pos.y + 3.4, z: boss.pos.z, size: 1.1 }]);
+      // el jefe lleva dentro el ascua: también alumbra
+      const boss = s.enemies.find((e) => isBoss(e.type) && e.mode !== 'blink' && cryptAt(e.pos.z).boss.room === room?.id);
+      if (boss) near.unshift([0, { boss, x: boss.pos.x, y: boss.pos.y + (boss.type === 'sira' ? 2.6 : 3.4), z: boss.pos.z, size: 1.1 }]);
       lights.forEach((l, i) => {
         const f = near[i]?.[1];
         if (!f) { l.intensity = 0; return; }

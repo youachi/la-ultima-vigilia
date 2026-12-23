@@ -48,7 +48,7 @@ test('la historia se completa en solitario, guardando y cargando en cada paso', 
     assert.ok(i - since < 8 * 60 * 60, `atascado en «${last}» en ${where(s.me)}`);
   }
   assert.equal(mainStep(s), null, `sin terminar: «${stepName(s)}» en ${where(s.me)}`);
-  assert.ok(s.flags.has('faro'));
+  assert.ok(s.flags.has('faro') && s.flags.has('poniente'));
   t.diagnostic(`terminada en ${(i / 3600).toFixed(1)} min de juego, ${deaths} derrotas`);
   t.diagnostic(times.join(' · '));
 });

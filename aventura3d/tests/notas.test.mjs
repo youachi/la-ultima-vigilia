@@ -19,7 +19,7 @@ test('cada nota se alcanza andando desde el centro de su sala y se lee con E', (
     sim.enemies = [];
     sim.spawns = [];
     for (const d of D.doors) if (d.flag) sim.setFlag(d.flag);
-    for (const f of ['cripta', 'rota:grieta', 'limpio:nido', 'jefe-vencido']) sim.setFlag(f);
+    for (const f of ['cripta', 'rota:grieta', 'limpio:nido', 'jefe-vencido', 'limpio:cisterna', 'jefa-vencida']) sim.setFlag(f);
     sim.dungeon.apply(sim.flags);
     const r = roomAt(n.x, n.z);
     assert.ok(r, `${n.id} está fuera de la cripta`);
@@ -70,13 +70,33 @@ test('Lena y Edda reciben la noticia una sola vez, y después hablan de otra man
   assert.deepEqual(talk('brisa'), npc('brisa').news.lines);
   assert.deepEqual(talk('brisa'), npc('brisa').news.again);
   sim.setFlag('jefe-vencido');
-  assert.deepEqual(talk('mirta'), npc('mirta').news.lines);
+  const [poniente, halvard, sira] = npc('mirta').news;
+  assert.deepEqual(talk('mirta'), halvard.lines);
+  assert.deepEqual(talk('mirta'), halvard.again);
+  // con un faro: Lena sabe lo de su padre y Edda cuenta lo de Poniente
   sim.setFlag('faro');
-  for (const id of ['brisa', 'mirta']) assert.deepEqual(talk(id), npc(id).news.end);
+  assert.deepEqual(talk('brisa'), npc('brisa').news.half);
+  assert.deepEqual(talk('mirta'), poniente.lines);
+  assert.deepEqual(talk('mirta'), npc('mirta').half);
+  sim.setFlag('nota:sira-ultima');
+  assert.deepEqual(talk('mirta'), npc('mirta').half, 'no sabe lo de su madre hasta que acaba su guardia');
+  sim.setFlag('jefa-vencida');
+  assert.deepEqual(talk('mirta'), sira.lines);
+  assert.deepEqual(talk('mirta'), sira.half);
+  // y con los dos
+  sim.setFlag('poniente');
+  assert.deepEqual(talk('mirta'), sira.end);
+  assert.deepEqual(talk('brisa'), npc('brisa').news.end);
 });
 
 test('sin leer las notas la historia también se cierra, y Lena da la pista', () => {
   const s = { flags: new Set(['jefe-vencido', 'luz', 'faro']), talked: new Set(NPCS.map((n) => n.id)), collected: new Set(), kills: {} };
+  // con un faro, Edda manda a Poniente aunque no se haya leído nada: es un paso de la historia
+  assert.equal(dialogFor(npc('mirta'), s).flag, 'dicho:poniente');
+  s.flags.add('dicho:poniente');
+  for (const n of NPCS) assert.deepEqual(dialogFor(n, s).lines, n.half ?? n.end);
+  assert.match(npc('brisa').half.join(' '), /cripta/);
+  s.flags.add('poniente');
   for (const n of NPCS) assert.deepEqual(dialogFor(n, s).lines, n.end);
   assert.match(npc('brisa').end.join(' '), /cripta/);
 });
@@ -95,7 +115,8 @@ test('en línea: lee uno, y la nota cuenta para todo el grupo', async () => {
     let t = 0;
     a.think = () => ({ mx: 0, mz: 0, aim: 0, pitch: 0, b: t++ === 5 ? BTN.interact : 0 });
     await a.until(() => a.me.talkingTo === noteFlag(n.id));
-    assert.ok(a.events.some((e) => e.t === 'note' && e.id === n.id), 'no llega el aviso para abrir la nota');
+    // el estado y el aviso son dos mensajes: el segundo puede tardar unos milisegundos más
+    assert.ok(await a.until(() => a.events.some((e) => e.t === 'note' && e.id === n.id), 2000), 'no llega el aviso para abrir la nota');
     a.session.endTalk();
     await b.until(() => b.session.flags.has(noteFlag(n.id)));
     assert.equal(sim.talked.size, 0);

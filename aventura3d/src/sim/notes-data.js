@@ -1,5 +1,5 @@
 // Las notas de la cripta y de la isla, como DATOS. Las de la cripta cuentan qué pasó: quién es El Extinto y qué fue de Joren,
-// el farero, el padre de Lena. Leerlas no es obligatorio.
+// el farero, el padre de Lena; y, en el pozo de Poniente, qué fue de Sira, la madre de Edda. Leerlas no es obligatorio.
 //
 //   id:     la marca que queda en la partida al leerla es "nota:<id>" (no lo cambies)
 //   x, z:   dónde está (coordenadas de la cripta; ver dungeon-data.js)   facing: hacia dónde mira
@@ -52,6 +52,45 @@ export const NOTES = [
     lines: [
       'Hay cientos de marcas, unas encima de otras. Siempre la misma palabra: Edda.',
       'Las últimas apenas se leen. Olvidó su propio nombre mucho antes que este.',
+    ],
+  },
+  // ---- Pozo de Poniente ----
+  {
+    id: 'sira-bajada', x: 2008.8, z: 158, facing: -Math.PI / 2, by: 'Cuaderno de Sira, farera de Poniente',
+    lines: [
+      'Halvard ha bajado a su cripta. Lo sé porque Halmar arde como arde la carne: deprisa y con humo.',
+      'Los dos fuegos eran uno. Si el suyo se ha comido a un hombre, el mío vendrá a pedir lo mismo. Lo pedirá en casa.',
+      'Me llevo el ascua abajo, donde no haya nadie a quien pedírselo.',
+    ],
+  },
+  {
+    id: 'sira-mareas', x: 1991.2, z: 153, facing: Math.PI / 2, by: 'Cuaderno de Sira. Página mojada',
+    lines: [
+      'El pozo se llena por cuatro bocas. En cada válvula grabé tantas olas como fuerza trae su agua.',
+      'Las abrí de la más mansa a la más brava, y con la última me quedé dentro.',
+      'Quien quiera pasar tendrá que deshacer el camino: empezar por donde yo terminé.',
+    ],
+  },
+  {
+    id: 'sira-hija', x: 1971.2, z: 131, facing: Math.PI / 2, need: 'limpio:cisterna', by: 'Cuaderno de Sira',
+    lines: [
+      'Han caído hombres al agua. Bajan, me miran y se quedan. No los llamo yo. Creo que vienen a la luz.',
+      'Uno me ha dicho que arriba hace once años de lo de Halvard. Edda ya habrá cumplido veinte.',
+    ],
+  },
+  {
+    id: 'sira-espejos', x: 2012, z: 129.4, facing: Math.PI, by: 'Mano del Vigía. Instrucciones',
+    lines: [
+      'La luz no dobla las esquinas: se le enseña el camino. Un espejo de canto la deja pasar. Uno cruzado la desvía.',
+      'No tengas prisa por llegar. El camino corto lo tapa una columna.',
+    ],
+  },
+  {
+    id: 'sira-ultima', x: 1985.4, z: 114, facing: Math.PI / 2, need: 'jefa-vencida', by: 'Última página de Sira',
+    lines: [
+      'Ya no sé cuánto hace. El agua me sostiene y el ascua no me quema. Solo tengo que no soltarla.',
+      'Si alguien llega con la luz del otro faro, que me la quite. Yo no voy a saber dársela.',
+      'Que Edda no sepa cuidar un fuego. Que no tenga que aprenderlo nunca.',
     ],
   },
 ];

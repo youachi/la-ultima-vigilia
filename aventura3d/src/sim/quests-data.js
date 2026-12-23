@@ -10,6 +10,8 @@
 import { DUNGEON } from './dungeon-data.js';
 import { CHALLENGES, chestFlag } from './challenges-data.js';
 import { ELITES } from './elites-data.js';
+import { WORLD } from './world-data.js';
+import { PONIENTE } from './poniente-data.js';
 
 const RUINS = { x: DUNGEON.entrance.x, z: DUNGEON.entrance.z };
 const room = (id) => {
@@ -40,6 +42,18 @@ export const MAIN_QUEST = {
     { text: 'Al norte, tras el portón, algo respira', help: 'Abre el portón de la Sala de las Llamas y vence al Extinto: esquiva su golpe, derríbalo con flechas y déjale pólvora en el camino', at: { x: 2000, z: -51 }, done: { flag: 'jefe-vencido' } },
     { text: 'Lo que robó sigue ardiendo', help: 'Recoge el ascua en el centro de la sala', at: room('tragaluz'), done: { flag: 'luz' } },
     { text: 'El ascua sabe de dónde salió', help: 'Lleva el ascua a la Colina del Faro, al este de la aldea, y enciende el faro con E', at: { x: 60, z: 94 }, done: { flag: 'faro' } },
+    // Segunda parte: el faro de Poniente
+    { text: 'Un faro solo no basta. Edda sabe por qué', help: 'Vuelve a la aldea y habla con Edda, junto a su casa', at: { x: -7.5, z: 21 }, done: { flag: 'dicho:poniente' } },
+    { text: 'En la costa de poniente hay una torre que nadie nombra', help: 'Sigue el camino del Círculo de los Juramentos hacia el oeste, hasta el mar', at: WORLD.lighthouse2, done: { flag: 'visto:Faro de Poniente' } },
+    { text: 'La luz de Poniente está debajo de su torre', help: 'Baja por el pozo que hay junto al faro', at: PONIENTE.entrance, done: { flag: PONIENTE.enter } },
+    { text: 'Cuatro válvulas, y un orden que Sira dejó escrito', help: 'Lee la nota del Pie del Pozo. Cierra las válvulas según las olas que llevan grabadas: cuatro, tres, dos y una', at: room('mareas'), done: { flag: PONIENTE.valvesFlag } },
+    { text: 'Al bajar el agua se ha abierto la cisterna. No estaba vacía', help: 'Vence a todas las criaturas de la Cisterna, al oeste. A los ahogados hay que rematarlos en el suelo', at: room('cisterna'), done: { flag: 'limpio:cisterna' } },
+    { text: 'Los ahogados velaban algo', help: 'Abre el cofre de la Cisterna', at: room('cisterna'), spot: PONIENTE.chests[0], done: { flag: 'llave-pozo' } },
+    { text: 'Una llave verde de sal, y una puerta al otro lado', help: 'Abre la puerta del este de la Sala de las Mareas', at: room('mareas'), spot: { x: 2009, z: 138 }, done: { flag: 'abierta:galeria' } },
+    { text: 'La luz quiere llegar al cristal. Los espejos miran a otra parte', help: 'Gira los espejos con E. Pon el primero de canto para que la luz pase de largo, y llévala dando la vuelta a la sala hasta el cristal', at: room('galeria'), done: { flag: PONIENTE.mirrorsFlag } },
+    { text: 'La reja del norte está abierta. Abajo, alguien sigue de guardia', help: 'Golpea la lente del centro cuando la Celadora esté justo al otro lado. Con la luz encima se la puede herir', at: { x: 2000, z: 127 }, done: { flag: 'jefa-vencida' } },
+    { text: 'Sira ha abierto las manos', help: 'Recoge el ascua en el centro de la cámara', at: PONIENTE.boss, done: { flag: PONIENTE.ember } },
+    { text: 'Dos fuegos, uno en cada orilla', help: 'Sal del pozo y enciende el faro de Poniente con E', at: WORLD.lighthouse2, done: { flag: 'poniente' } },
   ],
 };
 
@@ -116,10 +130,14 @@ export function dialogFor(npc, s) {
   const quest = SIDE_QUESTS.find((q) => q.giver === npc.id && sideState(q, s) === 'listo');
   if (quest) return { lines: quest.lines, quest };
   if (!s.talked.has(npc.id)) return { lines: npc.talk };
-  const { news } = npc;
-  const told = !!news && s.flags.has(news.flag);
-  if (news && !told && news.needs.every((f) => s.flags.has(f))) return { lines: news.lines, flag: news.flag };
-  if (s.flags.has('faro') && npc.end) return { lines: told ? news.end : npc.end };
+  // noticias: la primera que toque y no se haya contado
+  const list = [].concat(npc.news ?? []);
+  const fresh = list.find((n) => !s.flags.has(n.flag) && n.needs.every((f) => s.flags.has(f)));
+  if (fresh) return { lines: fresh.lines, flag: fresh.flag };
+  // lo que dice según cómo va la historia; si ya sabe alguna noticia, con las palabras de la última
+  const say = (moment) => list.filter((n) => s.flags.has(n.flag) && n[moment]).at(-1)?.[moment] ?? npc[moment];
+  if (s.flags.has('poniente') && npc.end) return { lines: say('end') };
+  if (s.flags.has('faro')) return { lines: say('half') ?? say('end') };
   if (s.flags.has('luz') && npc.light) return { lines: npc.light };
-  return { lines: told ? news.again : npc.again };
+  return { lines: say('again') };
 }

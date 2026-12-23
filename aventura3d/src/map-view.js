@@ -7,7 +7,7 @@ import { NOTES, ISLAND_NOTES, notesRead } from './sim/notes-data.js';
 import { PLACES, placeFlag, placeChestFlag } from './sim/places-data.js';
 import { placesFound, cachesOpen } from './sim/places.js';
 import { terrainHeight, slopeAt, regionAt } from './sim/terrain.js';
-import { DUNGEON as D, inDungeon } from './sim/dungeon-data.js';
+import { DUNGEON as D, inDungeon, cryptAt } from './sim/dungeon-data.js';
 import { mainStep, SIDE_QUESTS, sideState, sideProgress } from './sim/quests-data.js';
 import { CHALLENGES, chestFlag } from './sim/challenges-data.js';
 import { LOOKS } from './looks.js';
@@ -161,7 +161,7 @@ function drawNames(ctx, at, s) {
   for (const r of [...WORLD.regions].sort((a, b) => a.r - b.r)) {
     const [x, y] = at(r.x, r.z);
     if (!s.flags.has(`visto:${r.name}`) && r.name !== 'Aldea de Halmar') {
-      if (r.r < 100) label(ctx, '?', x, y + 8, 26, '#5c4934');
+      if (r.r < 100 && (!r.hidden || s.flags.has(r.hidden))) label(ctx, '?', x, y + 8, 26, '#5c4934');
       continue;
     }
     const size = r.r > 100 ? 23 : 19;
@@ -197,19 +197,21 @@ function drawIsland(ctx, size, s, goal) {
   for (const n of NPCS) { const [x, y] = at(n.x, n.z); ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
   if (goal && !inDungeon(goal.x)) star(ctx, ...at(goal.x, goal.z));
   for (const p of s.players.values()) {
-    const pos = inDungeon(p.pos.x) ? D.entrance : p.pos;
+    const pos = inDungeon(p.pos.x) ? cryptAt(p.pos.z).entrance : p.pos;
     person(ctx, p, ...at(pos.x, pos.z), p.id === s.me.id);
   }
 }
 
 function drawCrypt(ctx, size, s, goal) {
+  const crypt = cryptAt(s.me.pos.z);
+  const mine = (o) => inDungeon(o.x) && cryptAt(o.z) === crypt;
   ctx.fillStyle = '#9d9078';
   ctx.fillRect(0, 0, size, size);
   const x0 = 1965;
-  const z0 = -82;
+  const z0 = Math.min(...crypt.rooms.map((r) => r.z0)) - 4;
   const k = size / 95;
   const at = (x, z) => [(x - x0) * k + 60, (z - z0) * k];
-  for (const r of D.rooms) {
+  for (const r of crypt.rooms) {
     const seen = s.flags.has(`visto:${r.name}`);
     const [x, y] = at(r.x0, r.z0);
     ctx.fillStyle = seen ? '#c2b596' : 'rgba(60, 48, 36, 0.2)';
@@ -219,20 +221,20 @@ function drawCrypt(ctx, size, s, goal) {
     ctx.strokeRect(x, y, (r.x1 - r.x0) * k, (r.z1 - r.z0) * k);
     label(ctx, seen ? r.name : '?', x + ((r.x1 - r.x0) * k) / 2, y + 30, 19);
   }
-  for (const d of D.doors) {
+  for (const d of D.doors.filter(mine)) {
     const [x, y] = at(d.x, d.z);
     ctx.fillStyle = !d.flag || s.flags.has(d.flag) ? '#c2b596' : d.key ? '#b5652f' : '#5f5c60';
     const [w, h] = d.dir === 'ns' ? [3 * k, 8] : [8, 3 * k];
     ctx.fillRect(x - w / 2, y - h / 2, w, h);
   }
-  for (const c of D.chests) {
+  for (const c of D.chests.filter(mine)) {
     if (s.flags.has(`cofre:${c.id}`) || (c.need && !s.flags.has(c.need)) || !D.rooms.some((r) => s.flags.has(`visto:${r.name}`) && c.x > r.x0 && c.x < r.x1 && c.z > r.z0 && c.z < r.z1)) continue;
     const [x, y] = at(c.x, c.z);
     ctx.fillStyle = '#c98a2b';
     ctx.fillRect(x - 7, y - 5, 14, 10);
   }
-  if (goal && inDungeon(goal.x)) star(ctx, ...at(goal.x, goal.z));
-  for (const p of s.players.values()) if (inDungeon(p.pos.x)) person(ctx, p, ...at(p.pos.x, p.pos.z), p.id === s.me.id);
+  if (goal && mine(goal)) star(ctx, ...at(goal.x, goal.z));
+  for (const p of s.players.values()) if (mine(p.pos)) person(ctx, p, ...at(p.pos.x, p.pos.z), p.id === s.me.id);
 }
 
 // Lista de misiones, a la derecha del mapa
@@ -250,7 +252,7 @@ function writeQuests(s, hints) {
     list.append(el);
   };
   const step = mainStep(s);
-  add('Los faros apagados', step ? `${step.text}.${hints.helping ? ` ${step.help}.` : ''}` : 'Terminada: el faro vuelve a arder.', step ? 'main' : 'done');
+  add('Los faros apagados', step ? `${step.text}.${hints.helping ? ` ${step.help}.` : ''}` : 'Terminada: los dos faros arden.', step ? 'main' : 'done');
   for (const q of SIDE_QUESTS) {
     const st = sideState(q, s);
     if (st === 'oculto') continue;
@@ -260,7 +262,7 @@ function writeQuests(s, hints) {
     else add(q.name, `${q.text}. ${sideProgress(q, s)}`);
   }
   const read = notesRead(s);
-  if (read) add('Notas de la cripta', `Has leído ${read} de ${NOTES.length}.`, read === NOTES.length ? 'done' : '');
+  if (read) add('Notas de las criptas', `Has leído ${read} de ${NOTES.length}.`, read === NOTES.length ? 'done' : '');
   const heard = notesRead(s, ISLAND_NOTES);
   if (heard) add('Notas de la isla', `Has leído ${heard} de ${ISLAND_NOTES.length}.`, heard === ISLAND_NOTES.length ? 'done' : '');
   const found = placesFound(s);
@@ -276,6 +278,6 @@ export function drawMap(game) {
   const { session, player } = game;
   const goal = mainStep(session) ? game.hints.goal ?? mainStep(session).at : null;
   (inDungeon(player.pos.x) ? drawCrypt : drawIsland)(ctx, canvas.width, session, goal);
-  $('map-place').textContent = inDungeon(player.pos.x) ? D.name : regionAt(player.pos.x, player.pos.z);
+  $('map-place').textContent = inDungeon(player.pos.x) ? cryptAt(player.pos.z).name : regionAt(player.pos.x, player.pos.z);
   writeQuests(session, game.hints);
 }

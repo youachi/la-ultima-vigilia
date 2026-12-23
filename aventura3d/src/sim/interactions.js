@@ -4,11 +4,12 @@
 // "s" es la partida: { players, npcs, flags, ... }. Devuelve { kind, id, label, ... } o null.
 
 import { WORLD } from './world-data.js';
-import { DUNGEON as D, inDungeon } from './dungeon-data.js';
+import { DUNGEON as D, inDungeon, cryptAt } from './dungeon-data.js';
 import { challengeInteraction } from './challenges.js';
 import { placeInteraction } from './places.js';
 import { SHOP } from './shop-data.js';
 import { NOTES } from './notes-data.js';
+import { ponienteInteraction } from './poniente.js';
 
 export const TALK_DISTANCE = 2.4;
 export const REVIVE_DISTANCE = 2;
@@ -34,14 +35,19 @@ export function interactionFor(p, s) {
     }
     if (best) return { kind: 'talk', id: best.id, label: `Hablar con ${best.name}` };
     if (near(p, SHOP, SHOP.radius)) return { kind: 'shop', label: 'Ver lo que vende Bram' };
-    if (near(p, D.entrance, 1.9)) return { kind: 'enter', label: 'Bajar a la cripta' };
-    if (s.flags.has('luz') && !s.flags.has('faro') && near(p, WORLD.lighthouse, WORLD.lighthouse.r + 2.2)) {
-      return { kind: 'light', label: 'Encender el faro' };
+    for (const c of D.crypts) {
+      if (!near(p, c.entrance, c.needs ? 2.7 : 1.9)) continue;
+      if (c.needs && !s.flags.has(c.needs)) return { kind: 'flooded', label: 'Mirar el pozo' };
+      return { kind: 'enter', id: c.id, label: c.down };
+    }
+    for (const L of WORLD.lighthouses) {
+      if (s.flags.has(L.ember) && !s.flags.has(L.flag) && near(p, L, L.r + 2.2)) return { kind: 'light', id: L.flag, label: 'Encender el faro' };
     }
     return challengeInteraction(p, s) ?? placeInteraction(p, s);
   }
 
-  if (near(p, D.exit, 1.9)) return { kind: 'exit', label: 'Subir a las ruinas' };
+  const crypt = cryptAt(p.pos.z);
+  if (near(p, crypt.exit, 1.9)) return { kind: 'exit', label: crypt.up };
   for (const c of D.chests) {
     if (s.flags.has(`cofre:${c.id}`) || (c.need && !s.flags.has(c.need))) continue;
     if (near(p, c, 1.7)) return { kind: 'chest', id: c.id, label: 'Abrir el cofre' };
@@ -51,7 +57,7 @@ export function interactionFor(p, s) {
     return { kind: 'door', id: d.id, label: s.flags.has(d.key) ? `Abrir ${d.label}` : 'Está cerrada con llave', locked: !s.flags.has(d.key) };
   }
   if (!s.flags.has(D.platesFlag) && near(p, D.lever, 1.8)) return { kind: 'lever', label: 'Tirar de la palanca (los bloques vuelven a su sitio)' };
-  if (s.flags.has(D.boss.flag) && s.flags.has('luz') && near(p, D.boss, 2.5)) return { kind: 'exit', label: 'Salir de la cripta' };
+  if (s.flags.has(crypt.ember) && near(p, crypt.boss, 2.5)) return { kind: 'exit', label: 'Salir de aquí' };
   for (const n of NOTES) if ((!n.need || s.flags.has(n.need)) && near(p, n, 1.7)) return { kind: 'note', id: n.id, label: 'Leer' };
-  return null;
+  return ponienteInteraction(p, s);
 }

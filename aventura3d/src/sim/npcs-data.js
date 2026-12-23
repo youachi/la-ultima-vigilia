@@ -6,10 +6,11 @@
 //  wander: radio en metros por el que pasea (0 = se queda quieto)
 //  talk:   lo que dice la PRIMERA vez que hablas con él (una frase por cuadro)
 //  again:  lo que dice las siguientes veces
-//  light:  lo que dice cuando ya tenéis el ascua     end: tras encender el faro
-//  news:   noticias que se le pueden dar una vez, cuando el grupo tiene todas las marcas de "needs"
-//          (por ejemplo, haber leído una nota de la cripta). Deja la marca "flag", y desde entonces
-//          "again" y "end" sustituyen a los de siempre
+//  light:  lo que dice cuando ya tenéis el ascua
+//  half:   con un faro encendido (si no hay, dice "end")     end: con los dos
+//  news:   noticias (una o una lista): se dan una vez, cuando el grupo tiene todas las marcas de
+//          "needs" (por ejemplo, haber leído una nota de la cripta). Dejan la marca "flag", y desde
+//          entonces sus "again", "half" y "end" sustituyen a los de siempre
 
 export const NPCS = [
   {
@@ -36,8 +37,12 @@ export const NPCS = [
     light: [
       'Esa luz... Entonces era cierto. Llévala al faro, al sureste. No te detengas por nada.',
     ],
+    half: [
+      'Una luz dice que hay tierra, Maren. Hacen falta dos para decir cuál. Hay un faro que borré de mis cartas porque la aldea me lo pidió.',
+      'No me toca a mí contártelo. Habla con Edda.',
+    ],
     end: [
-      'He trazado el faro en la carta con tinta negra, como los que siguen en pie. Hacía años que no usaba esa tinta.',
+      'He trazado los dos faros en la carta con tinta negra, como los que siguen en pie. Hacía años que no usaba esa tinta.',
     ],
   },
   {
@@ -64,10 +69,20 @@ export const NPCS = [
     light: [
       'Está caliente. Es el ascua del faro... Mi padre lo dio todo por ella. Súbela a la colina, por él.',
     ],
+    half: ['Poniente está al oeste, pasado el Círculo de los Juramentos, donde se acaba la tierra. No mires el pozo mucho rato. Baja.'],
     end: [
-      'Anoche vi la luz desde mi cama, igual que cuando era niña. Ya puedo descansar.',
+      'Anoche vi las dos luces desde mi cama. La de mi padre y la de mi madre. Ya puedo descansar.',
     ],
-    news: {
+    news: [{
+      needs: ['faro'], flag: 'dicho:poniente',
+      lines: [
+        'Está encendido. Mi padre estaría orgulloso... Siéntate, Maren. Hay algo que esta aldea calla por mí.',
+        'Hubo dos faros. El otro era Poniente, y mi madre era su farera. Se llamaba Sira.',
+        'Cuando mi padre no volvió, ella bajó al pozo que hay bajo su torre y echó el cierre por dentro. Con el ascua. Nadie ha vuelto a encenderlo.',
+        'Los viejos decían que un fuego solo se come a quien lo cuida, y que los dos juntos no necesitan a nadie. Si Halmar arde solo, dentro de unos años hará falta otro Halvard.',
+        'Ve a Poniente. Sigue el camino del Círculo hasta el mar. Desde que arde este faro, dicen que el agua del pozo ha bajado.',
+      ],
+    }, {
       needs: ['jefe-vencido', 'nota:tapiado'], flag: 'dicho:mirta',
       lines: [
         '¿Halvard? Hace sesenta años que nadie dice ese nombre en voz alta.',
@@ -75,8 +90,19 @@ export const NPCS = [
         'No bajes la mirada, Maren. Lo has dejado descansar. Es más de lo que pude hacer yo.',
       ],
       again: ['Sesenta años creyendo que nos había dejado. Y estaba bajo nuestros pies.'],
-      end: ['Anoche vi la luz desde mi cama, igual que cuando era niña. Ya puedo descansar. Y él también.'],
-    },
+      end: ['Anoche vi las dos luces desde mi cama. La de mi padre y la de mi madre. Ya puedo descansar. Y ellos también.'],
+    }, {
+      needs: ['jefa-vencida', 'nota:sira-ultima'], flag: 'dicho:sira',
+      lines: [
+        '¿Escribió eso? Léemelo otra vez. Despacio.',
+        '«Que Edda no sepa cuidar un fuego»... Aprendí de todas formas, madre. El de la cocina. Nunca se me ha apagado.',
+        'Los dos quisieron que yo no tuviera que elegir. Y me dejaron sola las dos veces.',
+        'No los perdono del todo. Pero esta noche voy a dormir.',
+      ],
+      again: ['Tengo su letra bajo la almohada. A mi edad.'],
+      half: ['Tengo su letra bajo la almohada. A mi edad. Enciende su faro, Maren.'],
+      end: ['Las dos luces se cruzan justo encima de esta casa. Lo he mirado bien. Se cruzan aquí.'],
+    }],
   },
   {
     id: 'odon',
@@ -97,6 +123,9 @@ export const NPCS = [
     ],
     again: [
       'Pinzas en alto, apártate. Pinzas en el suelo, golpea. Y si traes monedas, mira en el banco.',
+    ],
+    half: [
+      'Anoche pasó un barco. Vio la luz, dio dos vueltas y no se atrevió a entrar. Un faro solo no le dice a nadie dónde está.',
     ],
     end: [
       'Vuelven los barcos. Me han encargado doce anclas. Nunca me había alegrado tanto de no dormir.',
@@ -121,8 +150,12 @@ export const NPCS = [
     again: [
       'El agua no perdona, Maren. Tampoco a los que vivimos de ella.',
     ],
+    half: [
+      'Salí a probar la luz nueva. Es buena, pero engaña: dos veces creí que volvía a casa, y eran los Riscos.',
+      'Mi abuelo ponía dos luces en línea. Nunca me dijo cuál era la segunda.',
+    ],
     end: [
-      'Anoche salí a faenar guiándome por el faro. Volvimos todos. Hacía mucho que no podía decir eso.',
+      'Anoche salí a faenar con las dos luces en línea. Volvimos todos. Hacía mucho que no podía decir eso.',
     ],
   },
   {
@@ -144,8 +177,11 @@ export const NPCS = [
     again: [
       '¿Has mirado en las columnas? Es la más baja de todas.',
     ],
-    end: [
+    half: [
       'El faro está encendido, pero mi padre no ha vuelto. Bajó a la cripta. ¿No dejó nada escrito?',
+    ],
+    end: [
+      'Los faros están encendidos, pero mi padre no ha vuelto. Bajó a la cripta. ¿No dejó nada escrito?',
     ],
     news: {
       needs: ['nota:tapiado'], flag: 'dicho:brisa',
@@ -156,7 +192,8 @@ export const NPCS = [
         'Esta noche encenderé yo la lámpara.',
       ],
       again: ['La lámpara de casa está encendida. Él la veía desde el faro.'],
-      end: ['Aldren dice que un faro necesita a alguien que lo cuide. Cuando sea mayor, la guardia será mía.'],
+      half: ['Aldren dice que un faro necesita a alguien que lo cuide. Cuando sea mayor, la guardia será mía.'],
+      end: ['Edda dice que los dos faros ya no necesitan a nadie. Subiré igual, a verlos. Eso no quema.'],
     },
   },
 ];

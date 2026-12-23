@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { EnemyView, lumpy, shade, mat, mesh, eye, teeth, BONE } from './enemy-parts.js';
 import { ISLAND_VIEWS } from './enemy-view-island.js';
 import { DARK_VIEWS } from './enemy-view-dark.js';
+import { SiraView } from './enemy-view-sira.js';
 
 // ---------------- Babosa de niebla: gelatina turbia con huesos de lo que se ha tragado ----------------
 class SlimeView extends EnemyView {
@@ -285,6 +286,6 @@ class BossView extends EnemyView {
   }
 }
 
-const VIEWS = { slime: SlimeView, crab: CrabView, spitter: SpitterView, boss: BossView, ...ISLAND_VIEWS, ...DARK_VIEWS };
+const VIEWS = { slime: SlimeView, crab: CrabView, spitter: SpitterView, boss: BossView, sira: SiraView, ...ISLAND_VIEWS, ...DARK_VIEWS };
 export const ENEMY_TYPES = Object.keys(VIEWS);
 export const createEnemyView = (type, scene) => new VIEWS[type](scene);

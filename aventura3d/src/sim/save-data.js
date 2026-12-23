@@ -7,6 +7,7 @@ import { PLAYER as P } from './config.js';
 import { inDungeon, DUNGEON } from './dungeon-data.js';
 import { ENEMY_TYPES } from './enemies.js';
 import './boss.js';
+import './boss-sira.js';
 import './enemies-island.js';
 import './enemies-dark.js';
 

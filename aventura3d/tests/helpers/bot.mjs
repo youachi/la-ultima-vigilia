@@ -9,18 +9,19 @@
 
 import { BTN, ITEMS, shortestAngle } from '../../src/sim/player.js';
 import { ARROW } from '../../src/sim/config.js';
-import { DUNGEON as D, inDungeon, roomAt } from '../../src/sim/dungeon-data.js';
+import { DUNGEON as D, inDungeon, roomAt, cryptAt } from '../../src/sim/dungeon-data.js';
 import { WORLD } from '../../src/sim/world-data.js';
 import { NPCS } from '../../src/sim/npcs-data.js';
 import { mainStep } from '../../src/sim/quests-data.js';
 import { interactionFor } from '../../src/sim/interactions.js';
+import { PONIENTE as Q } from '../../src/sim/poniente-data.js';
 
 const F = D.floor;
 const CELL = 0.5;
 const X0 = 1968;
 const Z0 = -82;
 const NX = 128;
-const NZ = 188;
+const NZ = 512; // llega hasta el final del pozo de Poniente
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Bot {
@@ -77,6 +78,14 @@ export class Bot {
     if (d < 0.05) return this.command(0, 0);
     dx /= d;
     dz /= d;
+    // el pozo de la plaza está en mitad del cruce de caminos: rodearlo
+    const wx = WORLD.start.x - me.pos.x;
+    const wz = 30 - me.pos.z;
+    const wd = Math.hypot(wx, wz);
+    if (wd < 2.6 && wx * dx + wz * dz > 0.2 * wd && d > 1.5) {
+      const s = wx * dz - wz * dx > 0 ? 1 : -1;
+      [dx, dz] = [(-wz / wd) * s * 0.95 - (wx / wd) * 0.3, (wx / wd) * s * 0.95 - (wz / wd) * 0.3];
+    }
     // ¿atascado contra algo? saltar y rodearlo por un lado
     if (this.t % 30 === 0) {
       this.stuckT = dist(this.last, me.pos) < 0.5 && !this.allowStill ? this.stuckT + 1 : 0;
@@ -152,7 +161,7 @@ export class Bot {
   travel(goal) {
     const { me } = this.s;
     // la ruta se calcula una vez por destino (y otra si algo nos ha llevado lejos, como revivir)
-    const far = this.road && dist(this.road.points[0], me.pos) > 60;
+    const far = this.road && dist(this.road.points[0], me.pos) > 130; // el tramo más largo entre dos puntos mide unos 90 m
     if (!this.road || dist(this.road.goal, goal) > 1 || far) this.road = { goal, points: this.route(me.pos, goal) };
     const { points } = this.road;
     while (points.length > 1 && dist(points[0], me.pos) < 2.5) points.shift();
@@ -214,9 +223,11 @@ export class Bot {
     const boss = s.enemies.find((e) => e.type === 'boss');
     const room = inDungeon(me.pos.x) ? roomAt(me.pos.x, me.pos.z)?.id : null;
     if (boss && room === 'tragaluz') return this.fightBoss(boss);
+    const sira = room === 'celadora' && s.enemies.find((e) => e.type === 'sira');
+    if (sira) return this.fightSira(sira);
     let e = null;
     for (const q of s.enemies) {
-      if (q.type === 'boss' || Math.abs(q.pos.y - me.pos.y) > 3) continue;
+      if (q.type === 'boss' || q.type === 'sira' || Math.abs(q.pos.y - me.pos.y) > 3) continue;
       const d = dist(q.pos, me.pos);
       if (room ? roomAt(q.pos.x, q.pos.z)?.id !== room || d > 16 : d > 6) continue;
       if (!e || d < dist(e.pos, me.pos)) e = q;
@@ -306,13 +317,41 @@ export class Bot {
     return true;
   }
 
+  // La Celadora: ponerse al otro lado de la lente, golpearla y, con la luz encima, atacar
+  fightSira(boss) {
+    const { me } = this.s;
+    const { tide } = this.s.dungeon;
+    const d = dist(boss.pos, me.pos);
+    this.allowStill = true;
+    if (boss.mode === 'dazed') {
+      this.face(boss.pos);
+      if (d > 2) { this.go = boss.pos; this.run = true; }
+      if (d < 3) this.swing();
+      return true;
+    }
+    if (boss.mode === 'windup' && d < 6.5) { // saltar la onda justo cuando golpea
+      const left = 0.95 - boss.modeT;
+      if (left < 0.22 && left > 0.1) this.b |= BTN.jump;
+      return true;
+    }
+    const near = this.s.enemies.find((e) => e.type === 'ahogado' && dist(e.pos, me.pos) < 2.6);
+    if (near && d > 4) { this.face(near.pos); if (dist(near.pos, me.pos) > 1.6) this.go = near.pos; this.swing(); return true; }
+    const L = Q.lens;
+    const far = Math.max(0.1, dist(boss.pos, L));
+    const spot = { x: L.x + ((L.x - boss.pos.x) / far) * 1.7, z: L.z + ((L.z - boss.pos.z) / far) * 1.7 };
+    if (dist(spot, me.pos) > 0.45) { this.go = spot; this.run = dist(spot, me.pos) > 3; return true; }
+    this.face(L);
+    if (tide.lens.t <= 0 && (boss.mode === 'hover' || boss.mode === 'aim')) this.swing();
+    return true;
+  }
+
   // ---------------- La historia ----------------
 
   // Va hasta p y pulsa E cuando el juego ofrece hacer algo de ese tipo
   use(kind, p) {
     const { s } = this;
     const it = interactionFor(s.me, s);
-    if (it?.kind === kind) {
+    if (it?.kind === kind && (p.id === undefined || it.id === p.id)) { // si lleva id, tiene que ser ese y no el de al lado
       this.allowStill = true;
       if (this.t % 30 === 0) this.b |= BTN.interact;
       return;
@@ -326,14 +365,19 @@ export class Bot {
     const done = step.done;
     const inside = inDungeon(me.pos.x);
     if (done.talked) { this.use('talk', NPCS.find((n) => n.id === done.talked)); return; }
-    if (done.flag === 'faro') {
-      if (inside) this.use('exit', s.flags.has('luz') ? D.boss : D.exit);
-      else this.use('light', { x: WORLD.lighthouse.x, z: WORLD.lighthouse.z + WORLD.lighthouse.r + 1 });
-      return;
-    }
-    if (!inside) { this.use('enter', D.entrance); return; }
+    // salir de donde esté si lo siguiente está fuera o en la otra cripta
+    const here = inside ? cryptAt(me.pos.z) : null;
+    const second = s.flags.has('visto:Faro de Poniente') && done.flag !== 'poniente';
+    const light = WORLD.lighthouses.find((L) => L.flag === done.flag);
+    const outside = light || done.flag === 'dicho:poniente' || done.flag === 'visto:Faro de Poniente';
+    const crypt = outside ? null : D.crypts[second ? 1 : 0];
+    if (here && here !== crypt) { this.use('exit', s.flags.has(here.ember) ? here.boss : here.exit); return; }
+    if (light) { this.use('light', { x: light.x, z: light.z + light.r + 1 }); return; }
+    if (done.flag === 'dicho:poniente') { this.use('talk', NPCS.find((n) => n.id === 'mirta')); return; }
+    if (outside) { this.travel(step.at); return; }
+    if (!inside) { this.use('enter', crypt.entrance); return; }
     const chest = (i) => this.use('chest', { x: D.chests[i].x, z: D.chests[i].z });
-    const door = (id) => { const d = D.doors.find((q) => q.id === id); this.use('door', d); };
+    const door = (id) => { const { x, z } = D.doors.find((q) => q.id === id); this.use('door', { x, z }); };
     switch (done.flag) {
       case 'limpio:nido': this.go = { x: 1980, z: -20 }; break;
       case 'llave': chest(0); break;
@@ -359,6 +403,24 @@ export class Bot {
         if (!s.flags.has('abierta:jefe')) door('jefe'); else this.go = { x: 2000, z: -55 };
         break;
       case 'luz': this.go = { x: D.boss.x, z: D.boss.z }; break;
+      // ---- pozo de Poniente ----
+      case Q.valvesFlag: {
+        if (!this.leader) { this.go = { x: 2000, z: 140 }; break; }
+        const id = Q.valves.findIndex((v) => v.waves === Q.order[s.dungeon.tide.closed]);
+        this.use('valve', { ...Q.valves[id], id });
+        break;
+      }
+      case 'limpio:cisterna': this.go = { x: 1980, z: 138 }; break;
+      case 'llave-pozo': this.use('chest', { x: Q.chests[0].x, z: Q.chests[0].z }); break;
+      case 'abierta:galeria': door('p-galeria'); break;
+      case Q.mirrorsFlag: {
+        if (!this.leader) { this.go = { x: 2013, z: 138 }; break; }
+        const i = s.dungeon.tide.mirrors.findIndex((t, k) => t !== Q.solution[k]);
+        if (i >= 0) this.use('mirror', { ...Q.mirrors[i], id: i });
+        break;
+      }
+      case 'jefa-vencida': this.go = { x: 2000, z: 122 }; break;
+      case 'luz2': this.go = { x: Q.boss.x, z: Q.boss.z }; break;
     }
   }
 

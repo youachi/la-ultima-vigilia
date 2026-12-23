@@ -1,8 +1,8 @@
 // El ambiente de la isla: cuánta niebla hay, cuánto sol pasa y cuánto color queda.
 // TODO lo que decide si el juego se ve sombrío o alegre está aquí, para poder ajustarlo.
 //
-// Hay dos ambientes: SIN_FARO (toda la partida) y CON_FARO (cuando se devuelve el ascua: la
-// niebla se aparta). Al encender el faro se pasa del uno al otro poco a poco.
+// Hay dos ambientes: SIN_FARO y CON_FARO (la niebla se aparta). Con el primer faro encendido se llega
+// a medio camino, y con los dos, al final. Se pasa del uno al otro poco a poco.
 
 import * as THREE from 'three';
 

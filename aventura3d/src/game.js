@@ -18,12 +18,12 @@ import { NPCS } from './sim/npcs-data.js';
 import { GOODS } from './sim/shop-data.js';
 import { findNote } from './sim/notes-data.js';
 import { Hints } from './hints.js';
-import { ELITES, sizeOf } from './sim/elites-data.js';
+import { ELITES, BOSSES, isBoss, sizeOf } from './sim/elites-data.js';
 import { PLACES, place } from './sim/places-data.js';
 import { placesFound } from './sim/places.js';
 import { PLAYER as P, ARROW } from './sim/config.js';
 import { terrainHeight } from './sim/terrain.js';
-import { DUNGEON as D, inDungeon } from './sim/dungeon-data.js';
+import { DUNGEON as D, inDungeon, cryptAt } from './sim/dungeon-data.js';
 import { BTN, ITEMS, NO_CMD, shortestAngle } from './sim/player.js';
 import { interactionFor } from './sim/interactions.js';
 import { challenge } from './sim/challenges-data.js';
@@ -548,13 +548,24 @@ export class Game {
         break;
       case 'clink': sfx.clink(v); effects.sparkle(e.x, e.y, e.z, '#cfd8de', 5); break;
       case 'kill': sfx.enemyDie(v); effects.puff(e.x, e.y, e.z); break;
-      case 'bossdead':
+      case 'bossdead': {
         sfx.boom(0.6); sfx.light();
-        effects.boom(D.boss.x, D.floor + 1, D.boss.z);
-        effects.sparkle(D.boss.x, D.floor + 1.5, D.boss.z, '#ffe3a0', 40);
+        const at = D.crypts.find((c) => c.boss.type === e.id).boss;
+        if (e.id === 'boss') effects.boom(at.x, D.floor + 1, at.z);
+        effects.sparkle(at.x, D.floor + 1.5, at.z, '#ffe3a0', 40);
         this.cameraRig.shake(1);
-        ui.showBanner('El Extinto ha caído');
+        ui.showBanner(e.id === 'boss' ? 'El Extinto ha caído' : 'La guardia de Sira ha terminado');
         break;
+      }
+      // ---- pozo de Poniente ----
+      case 'flooded': if (e.p === me.id) { sfx.bubbles(1); ui.toast('El pozo está inundado hasta el borde. Muy abajo hay una luz, y no se mueve.', 6000); } break;
+      case 'valve': sfx.lever(1); sfx.bubbles(v); effects.sparkle(e.x, e.y + 0.3, e.z, '#9fd0dc', 10); if (e.n < 4) ui.toast(`${e.n} de 4 válvulas cerradas`); break;
+      case 'badvalve': sfx.wrong(1); sfx.splash(1); this.cameraRig.shake(0.4); ui.toast('Ese no era el orden: las válvulas se abren otra vez. Algo sale del agua.', 5000); break;
+      case 'tide': sfx.solved(1); sfx.open(1); ui.showBanner('El agua baja'); break;
+      case 'mirror': sfx.lever(v); break;
+      case 'gleam': sfx.solved(Math.max(v, 0.6)); effects.sparkle(e.x, e.y, e.z, '#ffe3a0', 36); ui.showBanner('La luz ha llegado'); break;
+      case 'lens': sfx.light(); effects.sparkle(e.x, e.y, e.z, '#ffe3a0', 16); break;
+      case 'revealed': sfx.echo(1); effects.sparkle(e.x, e.y, e.z, '#ffe3a0', 30); this.cameraRig.shake(0.4); break;
       case 'spit': sfx.spit(v); break;
       case 'pop': sfx.pop(v); effects.sparkle(e.x, e.y, e.z, '#c7b8dc', 6); break;
       case 'thud': sfx.thud(v); effects.sparkle(e.x, e.y, e.z, '#e8dcc4', 3); break;
@@ -565,13 +576,15 @@ export class Game {
         const kind = e.kind;
         sfx[kind](v);
         effects.sparkle(e.x, e.y, e.z, { coin: '#ffcd75', heart: '#e0435a', light: '#fff2c0' }[kind], kind === 'light' ? 40 : 9);
-        if (kind === 'light') ui.showCard('El ascua del faro', 'Arde sin consumirse. Hay que llevarla al faro de la colina.');
+        if (kind === 'light') ui.showCard(...(e.flag === 'luz2'
+          ? ['El ascua de Poniente', 'Tiembla cuando te acercas a la puerta, como si oyera a la otra. Su faro está justo encima.']
+          : ['El ascua del faro', 'Arde sin consumirse. Hay que llevarla al faro de la colina.']));
         break;
       }
       case 'region': if (e.p === me.id) { ui.showBanner(e.name); this.requestSave(); } break;
       case 'quest': sfx.quest(); ui.questChanged(); break;
-      case 'ending': this.startEnding(); break;
-      case 'roar': sfx.roar(1); this.cameraRig.shake(0.8); if (e.phase === 1) ui.showBanner('El Extinto'); break;
+      case 'ending': this.startEnding(e.flag); break;
+      case 'roar': sfx.roar(1); this.cameraRig.shake(0.8); if (e.phase === 1) ui.showBanner(BOSSES[e.boss ?? 'boss']); break;
       case 'slam': sfx.boom(0.8 * v); effects.ring(e.x, e.y, e.z, e.r, '#ffd98a', 0.4); effects.dust(e.x, e.y, e.z, 24); this.cameraRig.shake(0.8 * v); break;
       case 'charge': sfx.charge(v); break;
       case 'puff': effects.puff(e.x, e.y, e.z); break;
@@ -603,13 +616,15 @@ export class Game {
 
   // ---------------- Final ----------------
 
-  startEnding() {
+  // flag: qué faro se ha encendido ('faro' o 'poniente')
+  startEnding(flag = 'faro') {
     if (this.dialogue.active) this.session.endTalk(true); // otro ha encendido el faro mientras hablabas
     this.dialogue.active = false;
     this.lockId = null;
     this.setState('ending');
     this.sfx.light();
-    ui.showEnding(this.session);
+    this.endingLight = WORLD.lighthouses.find((L) => L.flag === flag);
+    ui.showEnding(this.session, flag === 'poniente');
     this.requestSave();
     if (!this.session.online) this.trySave(true);
   }
@@ -635,14 +650,14 @@ export class Game {
       world.places?.update(dt, session, p.pos);
     }
     world.setHours(session.hours);
-    world.setLighthouse(session.flags.has('faro'));
+    world.setLighthouse(session.flags.has('faro'), session.flags.has('poniente'));
 
     if (this.state === 'ending') this.endingCamera();
     else {
       const zoom = BEFORE_PLAYING.has(this.state) || (this.state === 'options' && BEFORE_PLAYING.has(this.optionsFrom)) ? 9 : input.zoom;
       cameraRig.update(dt, at, input.yaw, input.pitch, zoom, !!p.aiming);
     }
-    world.follow(this.state === 'ending' ? WORLD.lighthouse : at, this.camera);
+    world.follow(this.state === 'ending' ? this.endingLight : at, this.camera);
 
     const target = this.lockId === null ? null : this.enemies.find((e) => e.id === this.lockId);
     this.lockMark.visible = !!target;
@@ -661,7 +676,7 @@ export class Game {
 
     // ¿qué música toca?
     this.fightT = Math.max(0, this.fightT - dt);
-    const boss = this.enemies.find((e) => e.type === 'boss' && e.mode !== 'sleep');
+    const boss = this.enemies.find((e) => isBoss(e.type) && e.mode !== 'sleep' && Math.abs(e.pos.z - p.pos.z) < 40);
     const elite = this.fightT > 0 && this.enemies.some((e) => e.type in ELITES && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 24);
     const night = session.hours > 20 || session.hours < 6;
     const home = Math.hypot(p.pos.x, p.pos.z - 30) < 45;
@@ -681,16 +696,18 @@ export class Game {
   // Dónde está el siguiente objetivo. Si está al otro lado de la escalera, se señala la escalera.
   goalPoint(goal) {
     if (!goal) return null;
-    const goalInside = inDungeon(goal.x);
-    const inside = inDungeon(this.player.pos.x);
+    const { pos } = this.player;
+    const from = inDungeon(pos.x) ? cryptAt(pos.z) : null;
+    const to = inDungeon(goal.x) ? cryptAt(goal.z) : null;
     let at = goal;
-    if (goalInside !== inside) at = inside ? (this.session.flags.has('luz') ? D.boss : D.exit) : D.entrance;
+    if (from && from !== to) at = this.session.flags.has(from.ember) ? from.boss : from.exit;
+    else if (to && !from) at = to.entrance;
     return { x: at.x, y: inDungeon(at.x) ? D.floor + (at.y ?? 2) : terrainHeight(at.x, at.z) + 2.4, z: at.z };
   }
 
   // La cámara rodea el faro mientras se enciende
   endingCamera() {
-    const L = WORLD.lighthouse;
+    const L = this.endingLight;
     const a = 2.2 + this.stateT * 0.07;
     const r = 46;
     const x = L.x + Math.sin(a) * r;

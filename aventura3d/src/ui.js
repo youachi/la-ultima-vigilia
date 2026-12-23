@@ -4,7 +4,7 @@
 import { ITEMS } from './sim/player.js';
 import { GOODS, goodState } from './sim/shop-data.js';
 import { mainStep } from './sim/quests-data.js';
-import { BIG_NAMES } from './sim/elites-data.js';
+import { BIG_NAMES, isBoss } from './sim/elites-data.js';
 import { LOOKS } from './looks.js';
 import { keysFor, keyName } from './settings.js';
 
@@ -116,7 +116,11 @@ export const questChanged = () => flash('quest', 1500);  // destello en el objet
 export const setNetStatus = (message) => { $('net-status').hidden = !message; $('net-status').textContent = message; };
 export const setGameOverCoins = (n) => { $('go-coins').textContent = n; };
 
-export function showEnding(session) {
+// second: ¿es el segundo faro? (el final de verdad)
+export function showEnding(session, second) {
+  $('ending-first').hidden = second;
+  $('ending-last').hidden = !second;
+  $('btn-ending').textContent = second ? 'Seguir explorando' : 'Seguir';
   const names = [...session.players.values()].map((p) => p.name).filter(Boolean);
   $('ending-names').textContent = names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0] ?? 'Maren';
 }
@@ -185,7 +189,7 @@ export function updateHud(game, dt) {
   show('crosshair', !!p.aiming);
 
   const step = mainStep(session);
-  text('quest-text', step?.text ?? 'El faro vuelve a arder. La isla es vuestra.');
+  text('quest-text', step?.text ?? 'Los dos faros arden. La isla es vuestra.');
   const helping = !!step && game.hints.helping;
   show('quest-help', helping);
   if (helping) text('quest-help', step.help);
@@ -214,7 +218,7 @@ export function updateHud(game, dt) {
   show('ping', session.online);
 
   // Jefe o criatura fuerte: su nombre y su vida, mientras te ha visto
-  const boss = session.enemies.find((e) => e.type in BIG_NAMES && e.mode !== 'sleep' && e.mode !== 'wander' && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < (e.type.startsWith('boss') ? 45 : 24) && (e.hp < e.maxHp || e.mode !== 'idle'));
+  const boss = session.enemies.find((e) => e.type in BIG_NAMES && e.mode !== 'sleep' && e.mode !== 'wander' && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < (isBoss(e.type) ? 45 : 24) && (e.hp < e.maxHp || e.mode !== 'idle'));
   show('boss', !!boss);
   if (boss) text('boss-name', BIG_NAMES[boss.type]);
   if (boss) set('boss-fill', Math.round((boss.hp / boss.maxHp) * 200) / 2, (v) => { $('boss-fill').style.width = `${v}%`; });

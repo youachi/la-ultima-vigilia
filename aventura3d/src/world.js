@@ -40,7 +40,8 @@ export function buildWorld(scene, renderer, assets) {
   addRocks(outside, sets, rocks);
   addHorizon(outside);
   const village = addVillage(outside, sets);
-  const lighthouse = addRuinsAndLighthouse(outside, sets);
+  addRuins(outside, sets);
+  const lighthouses = WORLD.lighthouses.map((L) => addLighthouse(outside, sets, L));
   const challenges = createChallengeView(outside, sets);
   const places = createPlacesView(outside, sets);
   const dungeon = createDungeonView(scene, sets, outside);
@@ -61,10 +62,12 @@ export function buildWorld(scene, renderer, assets) {
     challenges,
     places,
     setHours(h) { sky.state.hours = h; },
-    // con el faro encendido, además, se aparta la niebla (mood.js)
-    setLighthouse(on) {
-      lighthouse.setLit(on);
-      sky.state.lit = on;
+    // Con los faros encendidos, además, se aparta la niebla (mood.js): algo con el primero y del
+    // todo con los dos
+    setLighthouse(first, second) {
+      lighthouses[0].setLit(first);
+      lighthouses[1].setLit(second);
+      sky.state.lit = (first ? 0.55 : 0) + (second ? 0.45 : 0);
     },
     setInside(on) {
       inside = on;
@@ -97,7 +100,7 @@ export function buildWorld(scene, renderer, assets) {
         cameraGap.value = 100;
         return;
       }
-      lighthouse.update(time);
+      for (const l of lighthouses) l.update(time);
       water.update(time);
       windTime.value = time;
       cameraGap.value = Math.hypot(camera.position.x - player.x, camera.position.y - player.y - 1.2, camera.position.z - player.z);
@@ -143,9 +146,11 @@ function addTerrain(scene, sets, groundTex) {
   scene.add(mesh);
 }
 
-// ---------------- Ruinas y faro ----------------
-function addRuinsAndLighthouse(scene, sets) {
-  const stone = (rx, ry) => pbrMaterial(sets.stone, { repeat: [rx, ry], normalScale: 1.4 });
+// ---------------- Ruinas y faros ----------------
+const stoneOf = (sets) => (rx, ry) => pbrMaterial(sets.stone, { repeat: [rx, ry], normalScale: 1.4 });
+
+function addRuins(scene, sets) {
+  const stone = stoneOf(sets);
   const wallStone = stone(1, 1); // con UV en metros (worldBoxUVs)
   wallStone.map.repeat.set(0.4, 0.4);
   wallStone.normalMap.repeat.set(0.4, 0.4);
@@ -166,15 +171,18 @@ function addRuinsAndLighthouse(scene, sets) {
     scene.add(mesh);
   }
 
-  // Faro: torre de piedra con franjas rojas, galería y linterna apagada
-  const L = WORLD.lighthouse;
+}
+
+// Un faro: torre de piedra con dos franjas pintadas, galería y linterna apagada
+function addLighthouse(scene, sets, L) {
+  const stone = stoneOf(sets);
   const base = terrainHeight(L.x, L.z) - 0.5;
   const tower = new THREE.Group();
   tower.position.set(L.x, base, L.z);
   const body = new THREE.Mesh(new THREE.CylinderGeometry(L.r * 0.8, L.r, L.h + 0.5, 32), stone(6, 6));
   body.position.y = (L.h + 0.5) / 2;
   tower.add(body);
-  const paint = pbrMaterial(sets.plaster, { repeat: [4, 1], color: '#7c3631', roughness: 0.9 });
+  const paint = pbrMaterial(sets.plaster, { repeat: [4, 1], color: L.paint, roughness: 0.9 });
   for (const hf of [0.33, 0.66]) {
     const r = L.r - L.r * 0.2 * hf;
     const stripe = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.03, r + 0.05, 1.5, 32, 1, true), paint);

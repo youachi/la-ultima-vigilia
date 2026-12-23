@@ -144,7 +144,7 @@ export function createSky(scene, renderer) {
     night: 0,            // 0 = de día, 1 = noche cerrada
     daylight: 1,
     fogColor: new THREE.Color(),
-    lit: false,          // ¿está encendido el faro?
+    lit: 0,              // cuánta luz dan los faros: 0 ninguno, 1 los dos
     clear: 0,            // 0 = niebla cerrada, 1 = la niebla se ha apartado
     mood: { ...SIN_FARO },
   };
@@ -174,7 +174,8 @@ export function createSky(scene, renderer) {
 
     // ambiente: con el faro encendido, la niebla se va apartando
     const { mood } = state;
-    state.clear = Math.min(1, Math.max(0, state.clear + (state.lit ? dt : -dt) / CLEAR_SECONDS));
+    const move = dt / CLEAR_SECONDS;
+    state.clear += Math.max(-move, Math.min(move, state.lit - state.clear));
     const k = smooth(0, 1, state.clear);
     for (const key in mood) mood[key] = SIN_FARO[key] + (CON_FARO[key] - SIN_FARO[key]) * k;
 

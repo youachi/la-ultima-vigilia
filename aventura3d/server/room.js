@@ -264,6 +264,7 @@ export class Room {
     if (shots.length) msg.s = shots.map(encodeShot);
     if (inDungeon(x)) {
       msg.b = sim.dungeon.blocks.map((b) => [Math.round(b.x * 100) / 100, Math.round(b.z * 100) / 100]);
+      msg.q = sim.dungeon.tide.encode();
       msg.l = sim.dungeon.lit.reduce((n, on, i) => n | (on ? 1 << i : 0), 0);
     } else if (Math.hypot(x, z - 30) < 130) msg.n = sim.npcs.map(encodeNpc);
     // campanas y piedras: solo a quien esté por allí

@@ -4,6 +4,7 @@
 
 import { DUNGEON as D, dungeonWalls } from './dungeon-data.js';
 import { NOTES } from './notes-data.js';
+import { TideState, ponienteSolids } from './poniente.js';
 
 const F = D.floor;
 
@@ -20,6 +21,7 @@ export function dungeonSolids() {
     cyl(D.brazier.x, D.brazier.z, 0.7, 1.1),
     ...D.torches.map((t) => cyl(t.x, t.z, 0.35, 1.5)),
     ...NOTES.filter((n) => !n.wall).map((n) => cyl(n.x, n.z, 0.3, 0.9)), // el atril de cada nota
+    ...ponienteSolids(),
   ];
 }
 
@@ -33,6 +35,7 @@ export class DungeonState {
     this.blocks = D.blocks.map((b, i) => ({ i, x: b.x, z: b.z, tx: b.x, tz: b.z, solid: this.solid({ x: b.x, z: b.z, w: D.blockSize, d: D.blockSize, h: 1.7 }) }));
     this.chests = D.chests.map((c) => this.solid({ x: c.x, z: c.z, w: 0.95, d: 0.95, h: 0.8, def: c }));
     this.lit = D.torches.map(() => false);
+    this.tide = new TideState(); // válvulas, espejos y lente del pozo de Poniente
     phys.dynamic.push(...this.doors, this.wall, ...this.blocks.map((b) => b.solid), ...this.chests);
   }
 
@@ -44,6 +47,7 @@ export class DungeonState {
 
   // Abre lo que ya esté abierto según las marcas del grupo
   apply(flags) {
+    this.tide.apply(flags);
     for (const d of this.doors) d.on = !flags.has(d.flag);
     this.wall.on = !flags.has(this.wall.flag);
     for (const c of this.chests) c.on = !c.def.need || flags.has(c.def.need);

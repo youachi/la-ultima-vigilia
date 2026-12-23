@@ -52,6 +52,7 @@ export { reservedSpots };
 // cambia de sitio todos los demás árboles de la isla
 const inPlace = ({ x, z }, margin) => PLACES.some((p) => Math.abs(x - p.x) < 20 && Math.hypot(x - p.x, z - p.z) < PAD.flat + margin)
   || Object.values(ELITES).some((e) => Math.hypot(x - e.x, z - e.z) < 7 + margin); // y sitio para pelear con las criaturas fuertes
+const nearLight2 = ({ x, z }) => Math.hypot(x - WORLD.lighthouse2.x, z - WORLD.lighthouse2.z) < 15;
 
 // Medidas de choque de los objetos de la aldea
 const PROP_SHAPES = {
@@ -109,7 +110,7 @@ export function generateTrees() {
     if (!grid.has(k)) grid.set(k, []);
     grid.get(k).push(tree);
   }
-  return trees.filter((t) => !inPlace(t, 1.5));
+  return trees.filter((t) => !inPlace(t, 1.5) && !nearLight2(t));
 }
 
 export function generateRocks() {
@@ -130,7 +131,7 @@ export function generateRocks() {
     const size = big ? 2 + rand() * 3 : 0.5 + rand() * rand() * 2.2;
     rocks.push({ x, z, y, size, rotation: rand() * Math.PI * 2 });
   }
-  return rocks.filter((r) => !inPlace(r, r.size * 0.8));
+  return rocks.filter((r) => !inPlace(r, r.size * 0.8) && !nearLight2(r));
 }
 
 // Altura inferior y superior de una pieza de ruina. Las que apoyan en el suelo se hunden
@@ -164,9 +165,13 @@ export function buildSolids(trees, rocks) {
       });
     }
   }
-  const L = WORLD.lighthouse;
-  const ly = terrainHeight(L.x, L.z) - 0.5;
-  solids.push({ kind: 'cyl', x: L.x, z: L.z, r: L.r, y0: ly, y1: ly + 0.5 + L.h });
+  for (const L of WORLD.lighthouses) {
+    const ly = terrainHeight(L.x, L.z) - 0.5;
+    solids.push({ kind: 'cyl', x: L.x, z: L.z, r: L.r, y0: ly, y1: ly + 0.5 + L.h });
+  }
+  const well = DUNGEON.crypts[1].entrance; // el brocal del pozo de Poniente
+  const wy = terrainHeight(well.x, well.z);
+  solids.push({ kind: 'cyl', x: well.x, z: well.z, r: 1.4, y0: wy - 1, y1: wy + 1 });
 
   // Casas: un bloque sólido entero (paredes + tejado)
   for (const h of WORLD.houses) {

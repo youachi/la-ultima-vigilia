@@ -16,6 +16,8 @@
 // que se abre queda abierto para siempre, los bloques vuelven a su sitio con la palanca, y las
 // flechas y bombas se recuperan solas.
 
+import { PONIENTE } from './poniente-data.js';
+
 export const DUNGEON = {
   name: 'Cripta del Vigía',
   minX: 1500,            // todo lo que esté más al este que esto es mazmorra
@@ -107,8 +109,26 @@ export const DUNGEON = {
 
   hearts: [{ x: 2008, z: -12 }, { x: 1992, z: -28 }, { x: 2028, z: -48 }, { x: 1972, z: -48 }, { x: 1972, z: -32 }],
 
-  boss: { x: 2000, z: -66, room: 'tragaluz', flag: 'jefe-vencido' },
+  boss: { type: 'boss', x: 2000, z: -66, room: 'tragaluz', flag: 'jefe-vencido' },
+  // braseros solo de adorno: alumbran la pelea con el jefe
+  fires: [[1986, -52], [2014, -52], [1986, -78], [2014, -78]],
 };
+
+// Las dos criptas: por dónde se entra, por dónde se sale, quién la guarda y qué ascua hay al final
+const D = DUNGEON;
+D.crypts = [
+  {
+    id: 'vigia', name: D.name, z0: -100, z1: 50, entrance: D.entrance, outside: D.outside, exit: D.exit, inside: D.inside, boss: D.boss,
+    enter: 'cripta', ember: 'luz', down: 'Bajar a la cripta', up: 'Subir a las ruinas', rooms: [...D.rooms],
+  },
+  PONIENTE,
+];
+// El pozo de Poniente usa el mismo sistema: sus salas, puertas, cofres... se suman a los de aquí
+for (const k of ['rooms', 'doors', 'pillars', 'chests', 'enemies', 'hearts', 'fires']) D[k] = [...D[k], ...PONIENTE[k]];
+D.clearRooms = { ...D.clearRooms, ...PONIENTE.clearRooms };
+
+// En qué cripta está algo que ya sabemos que está en la zona de criptas
+export const cryptAt = (z) => D.crypts.find((c) => z < c.z1) ?? D.crypts[0];
 
 export const inDungeon = (x) => x > DUNGEON.minX;
 

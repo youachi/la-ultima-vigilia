@@ -5,7 +5,7 @@
 
 import { BTN } from '../sim/player.js';
 
-export const PROTOCOL = 4;          // si cambia el formato, sube este número
+export const PROTOCOL = 5;          // si cambia el formato, sube este número
 export const MAX_PLAYERS = 4;
 export const SNAPSHOT_EVERY = 3;    // una foto cada 3 pasos = 20 por segundo
 export const SEND_EVERY = 2;        // el cliente envía órdenes 30 veces por segundo
@@ -89,7 +89,7 @@ export function applySelf(p, a) {
 
 // ---------------- Lo demás de la partida ----------------
 
-const TYPES = ['slime', 'crab', 'spitter', 'boss', 'vilano', 'rodapiedra', 'candelilla', 'carpa', 'lobo', 'ahogado', 'losero', 'loba', 'enlosador', 'yunque', 'luzverde', 'capitan'];
+const TYPES = ['slime', 'crab', 'spitter', 'boss', 'vilano', 'rodapiedra', 'candelilla', 'carpa', 'lobo', 'ahogado', 'losero', 'loba', 'enlosador', 'yunque', 'luzverde', 'capitan', 'sira'];
 const MODES = ['wander', 'chase', 'windup', 'pinch', 'idle', 'sleep', 'roar', 'slam', 'hover', 'aim', 'charge', 'dazed', 'blink', 'fallen'];
 const KINDS = ['coin', 'heart', 'light'];
 const SHOTS = ['arrow', 'mist', 'bomb'];

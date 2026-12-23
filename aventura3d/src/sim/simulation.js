@@ -14,14 +14,16 @@ import { NPCS } from './npcs-data.js';
 import { SIM_DT, PLAYER as P, ARROW, BOMB, ECHO, DAY_SECONDS, WATER_LEVEL } from './config.js';
 import { regionAt } from './terrain.js';
 import { safeSpot } from './physics.js';
-import { DUNGEON as D, inDungeon, roomAt } from './dungeon-data.js';
+import { DUNGEON as D, inDungeon, roomAt, cryptAt } from './dungeon-data.js';
 import { DungeonState } from './dungeon.js';
 import { PlayerState, stepPlayer, BTN, ITEMS } from './player.js';
 import { createEnemy } from './enemies.js';
 import './boss.js'; // registra al jefe como un enemigo más
+import './boss-sira.js'; // y a la del pozo de Poniente
+import { doPoniente, swordPoniente, arrowPoniente } from './poniente.js';
 import './enemies-island.js'; // y a los de los retos de la isla
 import './enemies-dark.js'; // y a los que rondan los lugares perdidos
-import { ELITES } from './elites-data.js';
+import { ELITES, isBoss } from './elites-data.js';
 import { ChallengeState, doChallenge } from './challenges.js';
 import { CHALLENGES } from './challenges-data.js';
 import { placeFoes } from './places-data.js';
@@ -105,7 +107,7 @@ export class Simulation {
   addPlayer({ name, look, pos = null, hp = null } = {}) {
     const p = new PlayerState(this.phys, this.nextId++, { name, look });
     p.maxHp = this.maxHp;
-    const at = pos ? this.landing(pos) : this.spawnPoint(p, false);
+    const at = pos ? this.landing(pos) : this.spawnPoint(p);
     p.respawn(at.x, at.z);
     if (hp) p.hp = Math.min(hp, p.maxHp);
     p.item = ITEMS.findIndex((it) => this.has(it));
@@ -118,19 +120,19 @@ export class Simulation {
 
   // Un sitio seguro cerca de pos (una partida antigua puede apuntar a una casa o a un lago)
   landing(pos) {
-    if (inDungeon(pos.x)) return D.inside;
+    if (inDungeon(pos.x)) return cryptAt(pos.z).inside;
     return safeSpot(this.phys, pos.x, pos.z) ?? WORLD.start;
   }
 
-  // Punto de salida: en la cripta, el vestíbulo; fuera, la plaza. Cada jugador un poco al lado.
-  spawnPoint(p, dungeon) {
-    const base = dungeon ? D.inside : WORLD.start;
+  // Punto de salida: en una cripta, su primera sala; fuera, la plaza. Cada jugador un poco al lado.
+  spawnPoint(p, crypt = null) {
+    const base = crypt ? crypt.inside : WORLD.start;
     const slot = this.players.has(p.id) ? [...this.players.keys()].indexOf(p.id) : this.players.size;
     return { x: base.x + [0, 1.3, -1.3, 2.6][slot % 4], z: base.z };
   }
 
   respawnPlayer(p) {
-    const at = this.spawnPoint(p, inDungeon(p.pos.x));
+    const at = this.spawnPoint(p, inDungeon(p.pos.x) ? cryptAt(p.pos.z) : null);
     p.maxHp = this.maxHp;
     p.respawn(at.x, at.z);
     this.refill(p);
@@ -246,7 +248,7 @@ export class Simulation {
 
   interact(p) {
     const it = interactionFor(p, this);
-    if (!it || doChallenge(this, p, it) || doPlace(this, p, it)) return;
+    if (!it || doChallenge(this, p, it) || doPlace(this, p, it) || doPoniente(this, p, it)) return;
     switch (it.kind) {
       case 'talk': {
         const npc = this.npcs.find((n) => n.id === it.id);
@@ -261,11 +263,16 @@ export class Simulation {
         this.emit({ t: 'note', p: p.id, id: it.id });
         break;
       case 'shop': this.emit({ t: 'shop', p: p.id }); break;
-      case 'enter': this.travel(p, D.inside, 0); this.setFlag('cripta'); break;
-      case 'exit': this.travel(p, D.outside, Math.PI); break;
+      case 'enter': {
+        const c = D.crypts.find((q) => q.id === it.id);
+        this.travel(p, c.inside, 0);
+        this.setFlag(c.enter);
+        break;
+      }
+      case 'exit': this.travel(p, cryptAt(p.pos.z).outside, Math.PI); break;
       case 'light':
-        if (this.setFlag('faro')) {
-          this.emit({ t: 'ending', p: p.id });
+        if (this.setFlag(it.id)) {
+          this.emit({ t: 'ending', p: p.id, flag: it.id });
           for (const q of this.players.values()) q.calm = 25; // nadie recibe daño mientras ve el final
         }
         break;
@@ -359,7 +366,7 @@ export class Simulation {
       p.hitThisSwing.add(e);
       this.hitEnemy(e, dmg, p.pos.x, p.pos.z, 'sword', p);
     }
-    if (inDungeon(p.pos.x)) return this.echo(p);
+    if (inDungeon(p.pos.x)) { swordPoniente(this, p, reach); return this.echo(p); }
     this.challenges.sword(this, p, reach);
     return this.echo(p);
   }
@@ -391,9 +398,10 @@ export class Simulation {
     this.emit({ t: 'kill', x: e.pos.x, y: e.pos.y, z: e.pos.z, kind: e.type });
     this.kills[e.type] = (this.kills[e.type] ?? 0) + 1;
     this.progress++;
-    if (e.type === 'boss') {
-      this.setFlag(D.boss.flag);
-      this.emit({ t: 'bossdead' });
+    const crypt = D.crypts.find((c) => c.boss.type === e.type);
+    if (crypt) {
+      this.setFlag(crypt.boss.flag);
+      this.emit({ t: 'bossdead', id: e.type });
       return;
     }
     const elite = ELITES[e.type];
@@ -526,6 +534,7 @@ export class Simulation {
           this.emit({ t: 'open', id: 'ojo', x: D.eye.x, y: F + D.eye.y, z: D.eye.z });
           return;
         }
+        if (arrowPoniente(this, pos, s.v)) { s.life = 0; return; }
       } else if (this.challenges.arrow(this, pos)) { s.life = 0; return; }
     }
     if (this.phys.blocked(pos.x, pos.y, pos.z)) {
@@ -591,6 +600,7 @@ export class Simulation {
 
   stepDungeon(dt) {
     const dun = this.dungeon;
+    dun.tide.step(dt);
     for (const b of dun.blocks) {
       if (b.tx === b.x && b.tz === b.z) continue;
       const s = 5 * dt;
@@ -616,16 +626,18 @@ export class Simulation {
       const c = D.chests.find((q) => q.need === flag);
       this.emit({ t: 'open', id: room, x: c.x, y: D.floor + 1, z: c.z });
     }
-    // el ascua del faro espera donde cayó el jefe hasta que alguien lo coja
-    if (this.has(D.boss.flag) && !this.has('luz') && !this.pickups.some((i) => i.kind === 'light')) {
-      this.addPickup('light', D.boss.x, D.floor, D.boss.z);
+    // el ascua de cada faro espera donde cayó su guardián hasta que alguien la coja
+    for (const c of D.crypts) {
+      if (this.has(c.boss.flag) && !this.has(c.ember) && !this.pickups.some((i) => i.flag === c.ember)) {
+        this.addPickup('light', c.boss.x, D.floor, c.boss.z, { flag: c.ember });
+      }
     }
   }
 
   // ---------------- Enemigos y objetos ----------------
 
-  addPickup(kind, x, y, z, { mapId = null, life = Infinity, renew = false } = {}) {
-    this.pickups.push({ id: this.nextThing++, kind, pos: { x, y, z }, mapId, life, pop: life < Infinity ? 0.4 : 0, renew, gone: 0 });
+  addPickup(kind, x, y, z, { mapId = null, life = Infinity, renew = false, flag = null } = {}) {
+    this.pickups.push({ id: this.nextThing++, kind, pos: { x, y, z }, mapId, life, pop: life < Infinity ? 0.4 : 0, renew, gone: 0, flag });
   }
 
   // (Re)pone enemigos y objetos. Los objetos del mapa ya recogidos no vuelven.
@@ -642,7 +654,7 @@ export class Simulation {
     this.challenges.reset();
     this.enemies = [];
     for (const s of this.spawns) if (!(s.room && this.has(D.clearRooms[s.room]))) this.spawn(s);
-    if (!this.has(D.boss.flag)) this.addEnemy('boss', D.boss.x, D.boss.z);
+    for (const { boss } of D.crypts) if (!this.has(boss.flag)) this.addEnemy(boss.type, boss.x, boss.z);
     // las criaturas fuertes de cada zona, si aún no han caído
     for (const [type, e] of Object.entries(ELITES)) if (!this.has(e.flag)) this.addEnemy(type, e.x, e.z);
     WORLD.items.forEach(([kind, x, z], i) => {
@@ -652,7 +664,7 @@ export class Simulation {
   }
 
   addEnemy(type, x, z) {
-    const e = createEnemy(type, this.phys, x, z, type === 'boss' ? 1 : this.difficulty());
+    const e = createEnemy(type, this.phys, x, z, isBoss(type) ? 1 : this.difficulty());
     e.id = this.nextThing++;
     this.enemies.push(e);
     return e;
@@ -696,8 +708,9 @@ export class Simulation {
       this.spawn(s);
     }
     // los ayudantes del jefe desaparecen con él
-    if (this.has(D.boss.flag) || !this.enemies.some((e) => e.type === 'boss' && e.mode !== 'sleep')) {
-      this.enemies = this.enemies.filter((e) => !e.summoned);
+    if (this.enemies.some((e) => e.summoned)) {
+      const awake = this.enemies.filter((e) => isBoss(e.type) && e.mode !== 'sleep').map((e) => e.room.id);
+      this.enemies = this.enemies.filter((e) => !e.summoned || awake.includes(e.summoned));
     }
     // los que vinieron por un fallo en un reto, cuando ya no queda nadie por allí
     this.enemies = this.enemies.filter((e) => !e.guest || this.playerNear(e.pos.x, e.pos.z, RESPAWN_CLEAR));
@@ -714,8 +727,8 @@ export class Simulation {
         if (it.kind === 'heart' && it.renew && p.hp >= p.maxHp) continue; // no lo desperdicies
         if (it.kind === 'coin') this.addCoins(1);
         else if (it.kind === 'heart') p.heal(2);
-        else if (it.kind === 'light') this.setFlag('luz');
-        this.emit({ t: 'pickup', p: p.id, kind: it.kind, x: it.pos.x, y: it.pos.y + 0.6, z: it.pos.z });
+        else if (it.kind === 'light') this.setFlag(it.flag);
+        this.emit({ t: 'pickup', p: p.id, kind: it.kind, ...(it.flag && { flag: it.flag }), x: it.pos.x, y: it.pos.y + 0.6, z: it.pos.z });
         if (it.mapId) {
           this.collected.add(it.mapId);
           this.progress++;
@@ -811,7 +824,7 @@ export class Simulation {
   }
 
   regionOf(p) {
-    if (inDungeon(p.pos.x)) return roomAt(p.pos.x, p.pos.z)?.name ?? D.name;
+    if (inDungeon(p.pos.x)) return roomAt(p.pos.x, p.pos.z)?.name ?? cryptAt(p.pos.z).name;
     return regionAt(p.pos.x, p.pos.z);
   }
 

@@ -46,6 +46,7 @@ export const WORLD = {
       { type: 'flat', x: -10, z: -70, radius: 16, height: 7 },  // Ruinas del Vigía
       { type: 'flat', x: 60, z: 90, radius: 9, height: 16 },    // cima de la Colina del Faro
       { type: 'flat', x: -260, z: 210, radius: 20, height: 9 }, // Círculo de los Juramentos
+      { type: 'flat', x: -452, z: 284, radius: 21, height: 5 }, // Faro de Poniente
     ],
   },
 
@@ -83,6 +84,7 @@ export const WORLD = {
     { name: 'Ruinas del Vigía', x: -10, z: -70, r: 22 },
     { name: 'Colina del Faro', x: 60, z: 90, r: 30 },
     { name: 'Santuario de las Campanas', x: 400, z: -60, r: 40 },
+    { name: 'Faro de Poniente', x: -452, z: 284, r: 30, hidden: 'dicho:poniente' }, // no sale en el mapa hasta esa marca
     { name: 'Meseta Yerma', x: 400, z: -40, r: 150 },
     { name: 'Torre de los Caídos', x: 120, z: 260, r: 28 },
     { name: 'Círculo de los Juramentos', x: -260, z: 210, r: 28 },
@@ -146,7 +148,10 @@ export const WORLD = {
   ],
 
   // El faro apagado (el objetivo de la aventura más adelante)
-  lighthouse: { x: 60, z: 90, r: 2.6, h: 14 },
+  lighthouse: { x: 60, z: 90, r: 2.6, h: 14, name: 'Colina del Faro', ember: 'luz', flag: 'faro', paint: '#7c3631' },
+  // Y su gemelo, en la costa oeste. ember: marca del ascua que pide; flag: marca de encendido
+  lighthouse2: { x: -452, z: 284, r: 2.6, h: 16, name: 'Faro de Poniente', ember: 'luz2', flag: 'poniente', paint: '#33505c' },
+  get lighthouses() { return [this.lighthouse, this.lighthouse2]; },
 
   // Caminos de tierra: listas de puntos [x, z] unidos por tramos rectos
   roadWidth: 2.4,
@@ -157,6 +162,7 @@ export const WORLD = {
     [[0, 30], [0, 70], [40, 150], [100, 230], [118, 252]],                // aldea -> Torre de los Caídos
     [[58, 86], [90, 125], [170, 175], [260, 205], [340, 190], [400, 175], [400, 60]], // -> Meseta
     [[-20, 25.5], [-80, 45], [-150, 95], [-210, 150], [-252, 200]],       // -> Círculo de los Juramentos
+    [[-252, 200], [-300, 205], [-360, 197], [-402, 207], [-440, 250], [-447, 272]], // -> Faro de Poniente
   ],
 
   // ---------------- Aldea de Halmar ----------------
