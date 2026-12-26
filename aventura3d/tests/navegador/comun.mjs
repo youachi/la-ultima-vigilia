@@ -40,7 +40,10 @@ export async function openBrowser({ uncapped = true, width = 1920, height = 1080
     '--enable-precise-memory-info', '--js-flags=--expose-gc',
   ];
   if (uncapped) args.push('--disable-frame-rate-limit', '--disable-gpu-vsync');
-  const launch = (channel) => chromium.launch({ channel, headless: false, args, ignoreDefaultArgs: ['--enable-unsafe-swiftshader'] });
+  // INVISIBLE=1: sin abrir ventanas en la pantalla (usa igualmente la tarjeta gráfica)
+  const headless = process.env.INVISIBLE === '1';
+  if (headless) args.push('--use-angle=d3d11');
+  const launch = (channel) => chromium.launch({ channel, headless, args, ignoreDefaultArgs: ['--enable-unsafe-swiftshader'] });
   try {
     return await launch('chrome');
   } catch {

@@ -26,7 +26,7 @@ aceleración gráfica encendida.
 - **En línea:** «Partida en línea» → «Crear una partida nueva» → «Copiar el enlace para invitar».
   Quien lo abra solo tiene que elegir nombre y ropa. También vale el código de 5 letras.
   - Con `npm start`, el servidor solo se ve desde tu propio ordenador (puedes probarlo con dos
-    ventanas). Para jugar con alguien de fuera hay que publicarlo: mira «Publicarlo en internet».
+    ventanas). Para jugar con alguien de fuera, usad la versión publicada: https://la-ultima-vigilia-le3v.onrender.com
   - Si a alguien se le corta la conexión, vuelve solo a su sitio. Tiene 60 segundos, aunque recargue.
   - El progreso del grupo se guarda en el navegador de cada persona. Otro día, cualquiera puede
     abrirlo con «Seguir la partida de grupo». Se recuerdan hasta 6 partidas distintas: empezar una
@@ -99,20 +99,28 @@ En grupo los enemigos aguantan más, y quien cae puede ser reanimado durante 30 
 
 ## Publicarlo en internet (gratis)
 
-Está preparado para [Render](https://render.com), con el archivo `render.yaml` de la raíz.
+**Ya está publicado: https://la-ultima-vigilia-le3v.onrender.com** (en [Render](https://render.com), plan gratuito).
+
+Cada `git push` a `main` publica la versión nueva sola, en un par de minutos. Al hacerlo se cierran las
+partidas en línea abiertas (el progreso queda guardado), así que mejor subir cuando no juegue nadie.
+
+Para publicarlo desde cero en otra cuenta, con el archivo `render.yaml` de la raíz:
 
 1. Crea una cuenta en GitHub y otra en Render.
 2. Sube este proyecto a un repositorio de GitHub.
 3. En Render: **New → Blueprint**, elige el repositorio y acepta. Render lo compila, crea la clave
    secreta de las partidas y te da una dirección `https://...onrender.com`.
-4. Compruébalo con `node tests/navegador/dos-ventanas.mjs https://tu-direccion.onrender.com`
+4. Compruébalo con `node tests/navegador/dos-ventanas.mjs https://tu-direccion.onrender.com` (dos
+   navegadores; con la variable `INVISIBLE=1` no abre ventanas) y con
+   `node tests/largas/publico.mjs https://tu-direccion.onrender.com 2` (ocho jugadores automáticos).
 
 Límites del plan gratuito (documentación de Render, consultada el 21-12-2026):
 
 - Se duerme tras 15 minutos sin nadie; la primera visita después tarda alrededor de un minuto.
   Mientras alguien juega no se duerme.
 - 0,1 CPU y 512 MB: por eso `render.yaml` limita a 2 salas a la vez. Un grupo de cuatro gasta alrededor del 5 % de
-  un procesador rápido de sobremesa. Los de ese plan son más lentos: con cuatro personas puede ir justo.
+  un procesador rápido de sobremesa. Medido en el servidor publicado el 27-12-2026: con las dos salas llenas
+  (ocho jugadores automáticos, 45 segundos) la partida va a su velocidad, sin cortes.
 - 5 GB de salida al mes. La primera visita descarga unos 9 MB, que quedan en el navegador. Jugar gasta
   unos 60 MB por persona y hora, así que dan para unas 20 horas al mes de un grupo de cuatro.
 - Render puede reiniciarlo en cualquier momento. La partida se cierra, pero el progreso está guardado.

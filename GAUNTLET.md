@@ -10,10 +10,10 @@ aspecto. Se avanza por puertas; cada una solo se cierra con pruebas.
 | 3. Online | CERRADA |
 | 4. Aventura completa | CERRADA |
 | 5. Sensación y aspecto | CERRADA |
-| 6. Publicarlo | preparado y ensayado en local; falta la cuenta y publicar (lo tiene que hacer el dueño) |
+| 6. Publicarlo | CERRADA: https://la-ultima-vigilia-le3v.onrender.com |
 | 7. Examen final | CERRADA |
 
-**Siguiente paso:** publicar (puerta 6). Hacen falta una cuenta de GitHub y otra de Render.
+**Siguiente paso:** que lo jueguen personas de verdad y corregir lo que salga.
 
 ## Cómo se prueba
 
@@ -103,8 +103,12 @@ más modesto irá más despacio (la calidad baja sola); no se ha probado en ning
 - `render.yaml` ensayado en una copia limpia del repositorio, con los mismos comandos y en modo
   producción: compila, arranca con 0,5 s de CPU y usa 80 MB.
 - Gasto medido aquí: 5 % de un núcleo con 4 jugadores; unos 230 MB de tráfico por hora los cuatro.
-- **Falta** (necesita al dueño): cuenta, publicar y la prueba con dos navegadores en la URL pública:
-  `node tests/navegador/dos-ventanas.mjs https://...`
+- **Publicado el 27-12-2026** en https://la-ultima-vigilia-le3v.onrender.com, plan gratuito. Comprobado allí:
+  - `dos-ventanas.mjs` (sin ventanas): crear, invitar por enlace, verse, recargar, salir; 0 errores de consola.
+  - `tests/largas/publico.mjs`: con 4 y con 8 jugadores automáticos (2 salas, el máximo), 60 pasos por
+    segundo y fotos cada 50 ms (99 %: menos de 80 ms; la peor, 166). 45 segundos, desde una sola conexión.
+  - Los archivos internos (`.env`, `.clave-partidas`, `server/`) no se sirven.
+  - Sin probar allí: partidas largas y el despertar del servidor dormido.
 
 ## Puerta 7 — Examen final
 

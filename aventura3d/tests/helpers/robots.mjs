@@ -59,7 +59,8 @@ export class Robot {
     this.log = [];
     this.events = [];
     this.save = null;
-    this.connection = new Connection(`ws://127.0.0.1:${server.port}/ws`, {
+    // server.ws: dirección de un servidor de fuera (el publicado); si no, el de la prueba
+    this.connection = new Connection(server.ws ?? `ws://127.0.0.1:${server.port}/ws`, {
       WebSocketClass: badSocket(network),
       onMessage: (m) => {
         if (m.k === 'save') this.save = { data: m.data, sig: m.sig };
