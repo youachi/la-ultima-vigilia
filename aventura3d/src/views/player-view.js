@@ -6,6 +6,9 @@ import { PLAYER as P } from '../sim/config.js';
 import { ITEMS } from '../sim/player.js';
 import { LOOKS } from '../looks.js';
 import { textSprite } from './text-sprite.js';
+import { SwordTrail } from './sword-trail.js';
+
+const READY = 5; // segundos que sigue con la espada en la mano después del último peligro
 
 // Arco: una curva de madera con su cuerda, en la mano izquierda
 function bowMesh() {
@@ -33,12 +36,16 @@ export class PlayerView {
     this.tag = null;
     this.tagText = '';
     this.hurtT = 0;
+    this.readyT = 0;     // con la espada en la mano hasta que llegue a 0
+    this.counterT = 0;   // acaba de hacer una esquiva perfecta: la estela sale dorada
+    this.trail = new SwordTrail(scene);
   }
 
   get root() { return this.model.root; }
 
   // offset: corrección suave de la predicción (ver net-session.js)
-  update(dt, p, offset = null) {
+  // danger: hay algún enemigo cerca que lo ha visto
+  update(dt, p, offset = null, danger = false) {
     const { root } = this;
     root.position.set(p.pos.x + (offset?.x ?? 0), p.pos.y + (offset?.y ?? 0), p.pos.z + (offset?.z ?? 0));
     root.rotation.set(0, p.facing, 0);
@@ -55,18 +62,26 @@ export class PlayerView {
     const useBow = p.useT > 0 && ITEMS[p.item] === 'arco';
     this.bow.visible = useBow || !!p.aiming;
     if (this.bow.visible) this.bow.position.set(-0.12, 1.35, -0.5);
-    if (this.model.sword) this.model.sword.visible = !this.bow.visible && !p.swimming;
+    // la espada: en la mano si hay pelea y, si no, a la espalda
+    this.readyT = attack >= 0 || danger || this.hurtT > 0 ? READY : Math.max(0, this.readyT - dt);
+    if (this.counterT > 0) this.counterT -= dt;
+    const armed = this.readyT > 0 && !this.bow.visible && !p.swimming;
+    if (this.model.sword) this.model.sword.visible = armed;
+    if (this.model.sheathed) this.model.sheathed.visible = !armed;
 
     this.model.animate(dt, {
       speed: p.speed, onGround: p.onGround, swimming: p.swimming, vy: p.vy,
       attack, combo: p.combo ?? 0, roll, hurt: this.hurtT > 0, dead: p.dead || p.down > 0,
-      aim: this.bow.visible, pushing: !!p.pushT && p.pushT > 0.05, talking: false,
+      armed, aim: this.bow.visible, pushing: !!p.pushT && p.pushT > 0.05, talking: false,
     });
     // la figura sencilla (sin esqueleto) se tumba girándola entera
     if (!this.model.realistic) {
       if (p.dead || p.down > 0) root.rotateX(Math.PI / 2 * 0.95);
       else if (roll >= 0) root.rotateX(-roll * Math.PI * 2);
     }
+
+    const cutting = attack > 0.12 && attack < 0.72;
+    this.trail.update(dt, this.model.sword, cutting && armed, this.counterT > 0 ? 'counter' : p.combo === 2 ? 'heavy' : 'normal');
 
     if (!this.own) this.updateTag(p);
   }
@@ -90,6 +105,7 @@ export class PlayerView {
 
   remove() {
     this.tag?.dispose();
+    this.trail.remove();
     this.root.removeFromParent();
   }
 }

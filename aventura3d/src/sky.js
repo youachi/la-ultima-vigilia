@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { SIN_FARO, CON_FARO, CLEAR_SECONDS, COLORS } from './mood.js';
+import { SIN_FARO, CON_FARO, CLEAR_SECONDS, COLORS, NIGHT } from './mood.js';
 
 const ENV_EVERY = 2.5;              // segundos entre recálculos de la luz ambiental
 
@@ -196,11 +196,11 @@ export function createSky(scene, renderer) {
     } else {
       state.lightDir.set(-s.x, Math.max(0.35, -s.y), -s.z).normalize();
       state.lightColor.copy(MOON_LIGHT);
-      sun.intensity = 0.95 * state.night;
+      sun.intensity = NIGHT.moon * state.night;
     }
     sun.color.copy(state.lightColor);
     // luz del cielo que llega también a la sombra: sin ella, bosques y noches serían negros
-    hemi.intensity = (1.1 + 0.2 * state.daylight) * mood.sky;
+    hemi.intensity = (1.1 + 0.2 * state.daylight) * (mood.sky + (NIGHT.sky - mood.sky) * state.night);
     hemi.color.setHSL(0.58, 0.18, 0.42 + 0.38 * state.daylight);
 
     // Bruma: gris de día, parda en el ocaso, casi negra de noche

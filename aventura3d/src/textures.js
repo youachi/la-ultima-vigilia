@@ -73,30 +73,47 @@ function drawLeaves(ctx, size) {
   }
 }
 
-// Rama de pino vista desde arriba: un tallo con agujas a ambos lados
+// Rama de abeto vista desde arriba: un tallo del que salen ramillas cada vez más cortas, todas
+// cubiertas de agujas. Lo de abajo del dibujo va pegado al tronco; lo de arriba es la punta.
 function drawNeedles(ctx, size) {
   const rand = rng(29);
   ctx.clearRect(0, 0, size, size);
-  for (let b = 0; b < 3; b++) {
-    const x0 = size * (0.25 + b * 0.25);
-    ctx.strokeStyle = 'rgb(70, 50, 32)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(x0, size);
-    ctx.lineTo(x0 + (rand() - 0.5) * 20, 4);
-    ctx.stroke();
-    for (let y = 8; y < size; y += 3) {
-      const t = y / size;
-      const spread = size * 0.13 * Math.sin(t * Math.PI) + 6;
+  ctx.lineCap = 'round';
+  const twig = (x0, y0, x1, y1, needle, dark) => {
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const ux = (x1 - x0) / len;
+    const uy = (y1 - y0) / len;
+    ctx.strokeStyle = 'rgb(58, 43, 30)';
+    ctx.lineWidth = size * 0.007;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    for (let d = 0; d < len; d += size * 0.0055) {
+      const t = d / len;
       for (const s of [-1, 1]) {
-        ctx.strokeStyle = `hsl(${120 + rand() * 25}, ${30 + rand() * 20}%, ${16 + rand() * 16}%)`;
-        ctx.lineWidth = 1.5;
+        const n = needle * (0.65 + rand() * 0.5) * (1 - 0.45 * t);
+        const lean = 0.55 + rand() * 0.35; // se inclinan hacia la punta
+        const light = (dark ? 13 : 19) + rand() * 13 + t * 9;
+        ctx.strokeStyle = `hsl(${112 + rand() * 38}, ${24 + rand() * 18}%, ${light}%)`;
+        ctx.lineWidth = size * (0.004 + rand() * 0.003);
         ctx.beginPath();
-        ctx.moveTo(x0, y);
-        ctx.lineTo(x0 + s * spread * (0.7 + rand() * 0.3), y - spread * 0.5);
+        ctx.moveTo(x0 + ux * d, y0 + uy * d);
+        ctx.lineTo(x0 + ux * (d + n * lean) - uy * s * n, y0 + uy * (d + n * lean) + ux * s * n);
         ctx.stroke();
       }
     }
+  };
+  const mid = size / 2;
+  // dos pasadas: las ramillas de debajo, más oscuras, tapan los huecos
+  for (const dark of [true, false]) {
+    for (let k = 0; k < 11; k++) {
+      const t = k / 11;
+      const y = size * (0.97 - t * 0.86) - (dark ? size * 0.035 : 0);
+      const reach = size * 0.44 * (0.5 + 0.5 * Math.sin((0.18 + t * 0.62) * Math.PI)) * (1 - t * 0.62);
+      for (const s of [-1, 1]) {
+        const r = reach * (0.75 + rand() * 0.35);
+        twig(mid, y, mid + s * r, y - r * (0.42 + rand() * 0.25), size * 0.035, dark);
+      }
+    }
+    twig(mid, size, mid + (rand() - 0.5) * size * 0.03, size * 0.03, size * 0.04, dark);
   }
 }
 
@@ -156,7 +173,7 @@ export function getTextures() {
   if (cache) return cache;
   cache = {
     leaves: toTexture(makeCanvas(512, drawLeaves)),
-    needles: toTexture(makeCanvas(256, drawNeedles)),
+    needles: toTexture(makeCanvas(512, drawNeedles)),
     grassBlades: toTexture(makeCanvas(256, drawGrassBlades)),
     crate: toTexture(makeCanvas(256, drawCrate), THREE.RepeatWrapping),
   };

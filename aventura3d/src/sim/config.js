@@ -35,6 +35,8 @@ export const PLAYER = {
   fallDamageSpeed: 17,   // caer más rápido que esto hace daño
   rollTime: 0.5,         // duración de la voltereta
   rollSafe: 0.36,        // parte de la voltereta en la que no te pueden golpear
+  perfectTime: 0.24,     // si el golpe llega en este principio de la voltereta, es una esquiva perfecta
+  counterTime: 2,        // segundos para devolverlo: el siguiente espadazo pega el doble
   rollSpeed: 10.5,       // velocidad al empezar la voltereta (m/s)
   rollCost: 18,          // resistencia que gasta
   useTime: 0.45,         // pausa entre flechas o bombas

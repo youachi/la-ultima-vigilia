@@ -84,6 +84,7 @@ export function buildWorld(scene, renderer, assets) {
       // el cielo va con la cámara: si no, desde la costa se veía un agujero al otro lado de la isla
       sky.dome.position.set(camera.position.x, 0, camera.position.z);
     },
+    extraFog: 1, // niebla de más (la usa la apertura, ver intro.js)
     // Animaciones del entorno: cielo, agua, viento, hierba y farolas
     update(time, dt, player, camera) {
       sky.update(dt);
@@ -91,7 +92,7 @@ export function buildWorld(scene, renderer, assets) {
       const { mood } = sky.state;
       // el aire de la cripta es denso y no se aclara con la altura; el de fuera depende del faro
       if (inside) atmosphere.uniforms.uFogParams.value.set(0.009, 0.0001, 0, 6500);
-      else atmosphere.uniforms.uFogParams.value.set(mood.fog, 0.010, 0, mood.far);
+      else atmosphere.uniforms.uFogParams.value.set(mood.fog * this.extraFog, 0.010, 0, mood.far);
       if (inside) {
         sky.hemi.intensity = 2.6; // penumbra azulada: se ve por dónde andas sin quitar protagonismo al fuego
         sky.hemi.color.copy(CAVE_LIGHT);

@@ -108,8 +108,17 @@ export class Effects {
   }
 
   // golpe: chispas rápidas y un destello
-  hit(x, y, z, heavy = false) {
+  // away: hacia dónde va el golpe (radianes); saltan chispas alargadas en esa dirección
+  hit(x, y, z, heavy = false, away = null) {
     this.spawn(x, y, z, { count: heavy ? 18 : 10, colors: ['#ffffff', '#ffe3a0', '#ff9a4a'], speed: heavy ? 7 : 5, size: heavy ? 0.15 : 0.1, life: 0.28, gravity: 5, up: 2 });
+    if (away !== null) {
+      const { parts } = this.pools.glow;
+      for (let i = 0; i < (heavy ? 14 : 7) && parts.length < MAX; i++) {
+        const a = away + (Math.random() - 0.5) * 1.3;
+        const s = (heavy ? 11 : 8) * (0.5 + Math.random() * 0.7);
+        parts.push({ x, y, z, vx: Math.sin(a) * s, vy: (Math.random() - 0.25) * s * 0.6, vz: Math.cos(a) * s, life: 0.22, maxLife: 0.22, size: 0.09, gravity: 9, drag: 5, color: color(i % 2 ? '#ffe3a0' : '#ff9a4a'), spin: 0 });
+      }
+    }
     if (heavy) this.ring(x, y - 0.1, z, 1.6, '#ffe3a0', 0.25);
   }
 

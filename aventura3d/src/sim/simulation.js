@@ -159,6 +159,7 @@ export class Simulation {
       if (t === 'bow') this.shootArrow(p, cmd);
       else if (t === 'bomb') this.dropBomb(p);
     }
+    if (p.counter > 0) p.counter -= SIM_DT;
     if (!inDungeon(p.pos.x)) for (const n of this.npcs) pushOutOfNpc(n.pos, p.pos, P.radius);
     p.lastCmd = cmd;
 
@@ -203,9 +204,20 @@ export class Simulation {
     return { player, dist };
   }
 
+  // Un golpe ha pasado de largo por la voltereta. Si llegó justo al empezarla, la esquiva es
+  // perfecta: devuelve la resistencia gastada y deja un momento para contraatacar
+  dodged(p) {
+    if (p.perfect || p.invuln > 0 || p.rollT > P.perfectTime) return;
+    p.perfect = true;
+    p.counter = P.counterTime;
+    p.stamina = Math.min(p.staminaMax, p.stamina + P.rollCost);
+    this.emit({ t: 'perfect', p: p.id, x: p.pos.x, y: p.pos.y, z: p.pos.z });
+  }
+
   // Daño a un jugador (en medios corazones) desde (fromX, fromZ)
   hurtPlayer(p, amount, fromX, fromZ, { push = true, force = false } = {}) {
     if (p.dead || p.down > 0 || p.away || p.talkingTo || p.calm > 0) return false;
+    if (!force && p.dodging) this.dodged(p);
     if (!force && (p.invuln > 0 || p.dodging)) return false;
     p.hp = Math.max(0, p.hp - amount);
     p.invuln = P.invulnTime;
@@ -351,7 +363,9 @@ export class Simulation {
 
   swordHits(p) {
     const f = p.forward;
-    const dmg = this.swordDamage * (p.combo === 2 ? 2 : 1); // el tercero encadenado pega doble
+    // el tercero encadenado pega doble, y el que sigue a una esquiva perfecta, también
+    const counter = p.counter > 0;
+    const dmg = this.swordDamage * (p.combo === 2 ? 2 : 1) * (counter ? 2 : 1);
     // ¿llega la espada a algo de radio r que está en (x, z)?
     const reach = (x, z, r) => {
       const dx = x - p.pos.x;
@@ -364,7 +378,7 @@ export class Simulation {
       if (e.dead || p.hitThisSwing.has(e)) continue;
       if (e.pos.y > p.pos.y + 1.6 || e.pos.y + e.body.height < p.pos.y - 0.6 || !reach(e.pos.x, e.pos.z, e.radius)) continue;
       p.hitThisSwing.add(e);
-      this.hitEnemy(e, dmg, p.pos.x, p.pos.z, 'sword', p);
+      if (this.hitEnemy(e, dmg, p.pos.x, p.pos.z, 'sword', p, counter)) p.counter = 0;
     }
     if (inDungeon(p.pos.x)) { swordPoniente(this, p, reach); return this.echo(p); }
     this.challenges.sword(this, p, reach);
@@ -383,13 +397,13 @@ export class Simulation {
     }
   }
 
-  hitEnemy(e, dmg, x, z, kind, by) {
+  hitEnemy(e, dmg, x, z, kind, by, counter = false) {
     const at = { x: e.pos.x, y: e.pos.y + Math.min(1.2, e.body.height * 0.6), z: e.pos.z };
     if (!e.hurt(dmg, x, z, kind)) {
       if (e.armored && e.flash <= 0) this.emit({ t: 'clink', ...at });
       return false;
     }
-    this.emit({ t: 'hit', p: by?.id, id: e.id, heavy: dmg > 1, ...at });
+    this.emit({ t: 'hit', p: by?.id, id: e.id, heavy: dmg > 1, ...(counter && { counter }), ...at });
     if (e.dead) this.killEnemy(e);
     return true;
   }
@@ -498,7 +512,7 @@ export class Simulation {
       for (const p of this.players.values()) {
         if (p.dead || p.down > 0 || p.away) continue;
         if (Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < 0.6 && pos.y > p.pos.y - 0.2 && pos.y < p.pos.y + 1.9) {
-          if (p.dodging) continue; // la voltereta la atraviesa
+          if (p.dodging) { this.dodged(p); continue; } // la voltereta la atraviesa
           this.hurtPlayer(p, s.damage, pos.x - s.v.x, pos.z - s.v.z);
           s.life = 0;
           this.emit({ t: 'pop', x: pos.x, y: pos.y, z: pos.z });

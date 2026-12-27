@@ -249,6 +249,7 @@ function addAccessories(model, look, materials, tails) {
   // lado izquierdo del personaje (el modelo mira hacia +Z en reposo)
   const leftSign = Math.sign(boneWorld(model, 'thigh_l').x) || 1;
   let sword = null;
+  let sheathed = null;
 
   if (look.scarf) {
     const g = new THREE.Group();
@@ -341,8 +342,25 @@ function addAccessories(model, look, materials, tails) {
     sword.position.copy(hand).lerp(middle, 0.6);
     sword.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     attachAt(model, 'hand_r', sword);
+
+    // La vaina, cruzada a la espalda, con la empuñadura asomando por el hombro derecho. "sheathed"
+    // es la espada guardada: se ve solo cuando no la lleva en la mano (ver views/player-view.js)
+    const back = new THREE.Group();
+    const leather = '#3b2a20';
+    const scabbard = mesh(new THREE.BoxGeometry(0.066, 0.74, 0.03), leather, { roughness: 0.7 });
+    scabbard.position.y = 0.47;
+    const throat = mesh(new THREE.BoxGeometry(0.075, 0.05, 0.038), '#c9a25a', { metalness: 0.8, roughness: 0.4 });
+    throat.position.y = 0.12;
+    const chape = mesh(new THREE.BoxGeometry(0.07, 0.07, 0.036), '#c9a25a', { metalness: 0.8, roughness: 0.4 });
+    chape.position.y = 0.82;
+    sheathed = new THREE.Group();
+    sheathed.add(...sword.children.filter((o) => o !== blade && o !== tip).map((o) => o.clone()));
+    back.add(scabbard, throat, chape, sheathed);
+    back.position.set(spine3.x - leftSign * 0.17, spine3.y + 0.2, spine3.z - (look.body === 'male' ? 0.2 : 0.165));
+    back.rotation.set(0.05, 0, Math.PI + leftSign * 0.62); // la punta, hacia abajo y a la izquierda
+    attachAt(model, 'spine_03', back);
   }
-  return sword;
+  return { sword, sheathed };
 }
 
 // Prendas con volumen: el faldón de la túnica o la falda del vestido. Es una "campana" de tela
@@ -562,7 +580,7 @@ export function createRealHuman(look) {
   if (look.hair) attachHair(model, look.hair, look.hairColor ?? '#5a3a22', materials);
   if (look.beard) attachHair(model, 'Hair_Beard', look.beard, materials);
   const tails = []; // puntas de la bufanda
-  const sword = addAccessories(model, look, materials, tails);
+  const { sword, sheathed } = addAccessories(model, look, materials, tails);
   addGarments(model, look, materials);
   if (look.dress) addBlouse(model, look, body, materials);
 
@@ -618,8 +636,8 @@ export function createRealHuman(look) {
       } else if (landT > 0 && s.speed < 1) {
         anim.play('Jump_Land', { once: true, fade: 0.08 });
       } else if (s.speed < 0.25) {
-        // quien lleva espada espera en guardia, con la espada bien sujeta
-        const idle = s.talking ? 'Idle_Talking_Loop' : look.sword ? 'Sword_Idle' : 'Idle_Loop';
+        // en guardia solo con la espada en la mano; si no, de pie y tranquila
+        const idle = s.talking ? 'Idle_Talking_Loop' : s.armed ? 'Sword_Idle' : 'Idle_Loop';
         anim.play(idle, { fade: 0.3 });
       } else if (s.speed < 3) {
         anim.play('Walk_Loop', { timeScale: Math.min(1.5, Math.max(0.7, s.speed / 1.5)) });
@@ -663,5 +681,5 @@ export function createRealHuman(look) {
     for (const m of materials) m.emissive?.set(color);
   }
 
-  return { root, animate, setTint, sword, realistic: true };
+  return { root, animate, setTint, sword, sheathed, realistic: true };
 }

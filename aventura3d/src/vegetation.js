@@ -29,7 +29,7 @@ const SEE_THROUGH = `
   {
     float side = length(vViewPosition.xy);
     float keepIt = max(smoothstep(0.8, 1.7, side), smoothstep(uCamGap - 1.0, uCamGap - 0.3, vViewPosition.z));
-    keepIt *= smoothstep(0.5, 1.8, length(vViewPosition));
+    keepIt *= smoothstep(2.0, 6.5, length(vViewPosition)); // y las ramas pegadas a la cámara, también
     float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     if (keepIt < dither) discard;
   }`;
@@ -112,29 +112,35 @@ function oakCanopyGeometry() {
   return geo;
 }
 
-// Copa de pino: pisos de ramas que salen del tronco inclinadas hacia abajo (altura 1, radio 1)
+// Copa de abeto: pisos de ramas que caen y levantan la punta (altura 1, radio 1). Cada rama son dos
+// tramos doblados, y los pisos no están a la misma altura ni miden lo mismo: así la silueta sale
+// irregular, con huecos por los que se ve el tronco.
 function pineCanopyGeometry() {
   const rand = rng(9);
   const parts = [];
-  const tiers = 11;
+  const tiers = 15;
   for (let k = 0; k < tiers; k++) {
-    const t = k / (tiers - 1);
-    const radius = 1 - t * 0.88;
-    const y = 0.06 + t * 0.92;
-    const branches = 8 - Math.floor(t * 4);
+    const t = 1 - (1 - k / (tiers - 1)) ** 1.35; // altura del piso: más juntos cuanto más arriba
+    const radius = (1 - t) ** 0.85 * 1.02 + 0.04;
+    const branches = 9 - Math.floor(t * 4);
     for (let j = 0; j < branches; j++) {
-      const len = radius * (0.85 + rand() * 0.3);
-      const g = new THREE.PlaneGeometry(0.06 + radius * 0.72, len); // estrecha arriba: sin puntas sueltas
+      const len = radius * (0.72 + rand() * 0.42);
+      const g = new THREE.PlaneGeometry(0.1 + radius * 0.62, len, 1, 2);
       g.rotateX(-Math.PI / 2);
       g.translate(0, 0, -len / 2);
-      g.rotateX(-0.42 - rand() * 0.2); // caen hacia abajo
-      g.rotateY((j / branches) * Math.PI * 2 + k * 0.7 + rand() * 0.3);
-      g.translate(0, y, 0);
+      const p = g.attributes.position;
+      const fall = 0.3 + rand() * 0.22 - t * 0.35; // abajo cuelgan; arriba, casi rectas
+      for (let i = 0; i < p.count; i++) {
+        const d = -p.getZ(i) / len; // 0 en el tronco, 1 en la punta
+        p.setY(i, (-fall * d + 0.16 * d * d) * len - Math.abs(p.getX(i)) * 0.22);
+      }
+      g.rotateY((j / branches) * Math.PI * 2 + k * 0.7 + rand() * 0.4);
+      g.translate(0, 0.05 + t * 0.9 + (rand() - 0.5) * 0.05, 0);
       parts.push(g);
     }
   }
-  // guía: el brote vertical del extremo (dos tarjetas cruzadas)
-  for (const r of [0, Math.PI / 2]) parts.push(new THREE.PlaneGeometry(0.16, 0.2).rotateY(r).translate(0, 0.98, 0));
+  // guía: el brote vertical del extremo (dos tarjetas cruzadas y estrechas)
+  for (const r of [0, Math.PI / 2]) parts.push(new THREE.PlaneGeometry(0.1, 0.13).rotateY(r).translate(0, 0.98, 0));
   const geo = mergeGeometries(parts);
   const pos = geo.attributes.position;
   const nor = geo.attributes.normal;
@@ -215,7 +221,7 @@ function addTreeChunk(scene, R, trees) {
 
   for (const t of trees) {
     const isOak = t.kind === 'oak';
-    const trunkH = isOak ? t.height * 0.55 : t.height * 0.88;
+    const trunkH = isOak ? t.height * 0.55 : t.height * 0.74; // el del pino acaba dentro de la copa
     const girth = 0.8 + t.height * 0.1;
     dummy.position.set(t.x, t.y - 0.3, t.z);
     dummy.rotation.set(0, t.rotation, 0);

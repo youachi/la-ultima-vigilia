@@ -1,7 +1,7 @@
 // Juega con un mando simulado y prueba las opciones y el cambio de teclas en un navegador real.
 //   node tests/navegador/mando.mjs
 
-import { startGameServer, openBrowser } from './comun.mjs';
+import { startGameServer, openBrowser, leaveMouseAlone } from './comun.mjs';
 
 const web = await startGameServer();
 const browser = await openBrowser({ uncapped: false, width: 1280, height: 720 });
@@ -12,6 +12,7 @@ await context.addInitScript(() => {
   navigator.getGamepads = () => [pad];
   window.__pad = pad;
 });
+await leaveMouseAlone(context);
 const page = await context.newPage();
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });

@@ -40,12 +40,12 @@ function flash(id, ms) {
 
 // ---------------- Pantallas ----------------
 
-const SCREENS = ['title', 'online', 'lobby', 'pause', 'options', 'map', 'shop', 'gameover', 'ending'];
+const SCREENS = ['title', 'online', 'lobby', 'pause', 'options', 'map', 'shop', 'gameover', 'ending', 'intro'];
 export const onScreen = (fn) => screenListeners.push(fn);
 
 export function showScreen(name, game) {
   for (const s of SCREENS) $(`${s}-screen`).hidden = s !== name;
-  $('hud').hidden = ['title', 'online', 'lobby', 'options', 'map', 'ending'].includes(name);
+  $('hud').hidden = ['title', 'online', 'lobby', 'options', 'map', 'ending', 'intro'].includes(name);
   $('dialog').hidden = name !== 'dialog';
   for (const fn of screenListeners) fn(name, game);
 }
@@ -233,6 +233,27 @@ export function updateHud(game, dt) {
 
   if (game.state === 'play' && helpT > 0) helpT -= dt;
   show('help', helpT > 0);
+}
+
+// Texto de la apertura
+export function showIntroText(t) { $('intro-text').textContent = t; flash('intro-text', 6500); }
+
+// Vida de un enemigo sobre su cabeza. foe: { x, y, z, part: 0..1 } o null
+export function setFoe(foe, camera) {
+  let on = !!foe;
+  if (on) {
+    const e = camera.matrixWorldInverse.elements;
+    const p = camera.projectionMatrix.elements;
+    const vz = e[2] * foe.x + e[6] * foe.y + e[10] * foe.z + e[14];
+    on = vz < -0.5;
+    if (on) {
+      const x = (p[0] * (e[0] * foe.x + e[4] * foe.y + e[8] * foe.z + e[12])) / -vz;
+      const y = (p[5] * (e[1] * foe.x + e[5] * foe.y + e[9] * foe.z + e[13])) / -vz;
+      $('foe').style.transform = `translate(${((x + 1) * 50).toFixed(2)}vw, ${((1 - y) * 50).toFixed(2)}vh)`;
+      set('foe-fill', Math.round(Math.max(0, foe.part) * 100), (v) => { $('foe-fill').style.width = `${v}%`; });
+    }
+  }
+  show('foe', on);
 }
 
 // Marca del objetivo: un rombo con la distancia. Si queda fuera de la pantalla, se pega al borde.

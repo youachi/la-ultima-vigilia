@@ -11,6 +11,8 @@ import { createEnemyView } from './enemy-view.js';
 import { PickupView, ShotView } from './thing-views.js';
 
 const HIDE_DISTANCE = 110; // más lejos, los enemigos ni se dibujan (medirían unos pocos píxeles)
+const CALM = new Set(['sleep', 'wander', 'idle']); // así están los enemigos que no han visto a nadie
+const DANGER = 15;         // un enemigo alerta a esta distancia: se saca la espada
 const SLEEP_DISTANCE = 70; // más lejos, no se animan
 
 export class SessionView {
@@ -87,7 +89,8 @@ export class SessionView {
       const v = this.players.get(id);
       v.own = p.id === s.me.id;
       const at = this.between('p' + id, p.pos, alpha);
-      v.update(dt, p, { x: at.x - p.pos.x + (v.own ? s.offset.x : 0), y: at.y - p.pos.y + (v.own ? s.offset.y : 0), z: at.z - p.pos.z + (v.own ? s.offset.z : 0) });
+      v.update(dt, p, { x: at.x - p.pos.x + (v.own ? s.offset.x : 0), y: at.y - p.pos.y + (v.own ? s.offset.y : 0), z: at.z - p.pos.z + (v.own ? s.offset.z : 0) },
+        s.enemies.some((e) => !CALM.has(e.mode) && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < DANGER));
     }
 
     this.sync(this.enemies, s.enemies, (e) => createEnemyView(e.type, this.scene));

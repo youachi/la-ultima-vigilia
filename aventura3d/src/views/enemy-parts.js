@@ -82,7 +82,8 @@ export class EnemyView {
     this.root = skipWhenHidden(new THREE.Group());
     this.flashing = []; // materiales que destellan al recibir un golpe
     this.t = Math.random() * 10;
-    this.flash = 0;
+    this.struck = false;  // ¿estaba ya destellando en el fotograma anterior?
+    this.hitT = 0;        // 1 al recibir el golpe y baja a 0: destello y encogimiento
     scene.add(this.root);
   }
 
@@ -92,8 +93,18 @@ export class EnemyView {
     this.root.position.set(e.pos.x, e.pos.y, e.pos.z);
     this.root.rotation.y = e.facing;
     this.pose(dt, e);
-    this.flash = e.flash > 0 ? e.flash : Math.max(0, this.flash - dt);
-    for (const f of this.flashing) f.m.emissive.copy(f.base).lerp(WHITE, this.flash > 0.12 ? 0.75 : 0);
+    // un fogonazo cálido y muy corto, y el cuerpo que se aplasta y vuelve a su sitio
+    const struck = e.flash > 0;
+    if (struck && !this.struck) this.hitT = 1;
+    this.struck = struck;
+    this.size ??= this.root.scale.x;
+    if (this.hitT <= 0 && !this.wasHit) return;
+    this.hitT = Math.max(0, this.hitT - dt * 6);
+    this.wasHit = this.hitT > 0;
+    const glow = Math.max(0, this.hitT - 0.45) * 0.9;
+    for (const f of this.flashing) f.m.emissive.copy(f.base).lerp(HOT, glow);
+    const squash = Math.sin(this.hitT * Math.PI) * 0.16;
+    this.root.scale.set(this.size * (1 + squash), this.size * (1 - squash), this.size * (1 + squash));
   }
 
   // registra un material para el destello blanco
@@ -110,4 +121,4 @@ export class EnemyView {
     });
   }
 }
-const WHITE = new THREE.Color('#ffffff');
+const HOT = new THREE.Color('#ffcf9a'); // color del fogonazo al recibir un golpe

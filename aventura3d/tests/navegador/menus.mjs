@@ -9,7 +9,7 @@ import { startGameServer, openBrowser, openPage, OUT } from './comun.mjs';
 const web = await startGameServer();
 const size = { width: 1000, height: 700 };
 const browser = await openBrowser({ uncapped: false, ...size });
-const { page, context, errors } = await openPage(browser, web.url, size);
+const { page, context, errors } = await openPage(browser, web.url, { ...size, raton: true });
 const ok = (text) => console.log('✔', text);
 const ready = (p = page) => p.waitForFunction(() => window.__game && !document.getElementById('loading'), null, { timeout: 60000 });
 const until = (fn, arg, p = page) => p.waitForFunction(fn, arg, { timeout: 15000 });

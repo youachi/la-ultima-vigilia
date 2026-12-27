@@ -2,11 +2,12 @@
 // tarda cada parte de la carga.
 //   node tests/navegador/primera-visita.mjs
 
-import { startGameServer, openBrowser } from './comun.mjs';
+import { startGameServer, openBrowser, leaveMouseAlone } from './comun.mjs';
 
 const web = await startGameServer();
 const browser = await openBrowser({ uncapped: false });
 const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+await leaveMouseAlone(context);
 const page = await context.newPage();
 const cdp = await context.newCDPSession(page);
 await cdp.send('Network.enable');

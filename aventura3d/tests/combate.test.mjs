@@ -175,3 +175,61 @@ test('diez minutos de paseo al azar sin salirse del mundo ni valores imposibles'
     assert.ok(Number.isFinite(x + y + z) && y > -10 && y < 300 && Math.hypot(x, z) <= 701, `posición ${x},${y},${z}`);
   }
 });
+
+// Un golpe que llega "at" segundos después de empezar la voltereta
+function rollInto(g, at) {
+  const p = g.game.player;
+  p.stamina = p.staminaMax;
+  g.press('roll');
+  g.run(at);
+  const hurt = g.sim.hurtPlayer(p, 2, p.pos.x + 1, p.pos.z);
+  return { p, hurt };
+}
+
+test('esquivar en el último momento devuelve la resistencia y deja contraatacar', () => {
+  const g = startedGame();
+  g.clearEnemies();
+  g.place(24, 34);
+  const { p, hurt } = rollInto(g, 0.1);
+  assert.equal(hurt, false);
+  assert.equal(p.hp, P.maxHp);
+  assert.ok(p.counter > P.counterTime - 0.1);
+  assert.ok(p.stamina > p.staminaMax - 1, `resistencia ${p.stamina}`);
+  g.run(P.counterTime + 0.2, null);
+  assert.ok(p.counter <= 0, 'la ocasión se pasa si no se aprovecha');
+});
+
+test('una voltereta empezada antes esquiva igual, pero no es perfecta', () => {
+  const g = startedGame();
+  g.clearEnemies();
+  g.place(24, 34);
+  const { p, hurt } = rollInto(g, P.perfectTime + 0.03);
+  assert.ok(p.dodging, 'aún está esquivando');
+  assert.equal(hurt, false);
+  assert.equal(p.counter, 0);
+});
+
+test('el contraataque pega el doble y se gasta con el primer golpe', () => {
+  const g = startedGame();
+  g.clearEnemies();
+  g.place(24, 34);
+  g.lookAt(24, 20);
+  const { p } = rollInto(g, 0.1);
+  g.run(0.8);
+  assert.ok(p.counter > 0);
+  const strike = () => {
+    const f = p.forward;
+    const e = addEnemy(g, 'crab', p.pos.x + f.x * 1.7, p.pos.z + f.z * 1.7);
+    const hp = e.hp;
+    p.combo = 0;
+    g.press('attack');
+    g.run(0.3);
+    const lost = hp - Math.max(0, e.hp);
+    g.sim.enemies = g.sim.enemies.filter((q) => q !== e);
+    g.run(0.8);
+    return lost;
+  };
+  assert.equal(strike(), 2);
+  assert.ok(p.counter <= 0);
+  assert.equal(strike(), 1);
+});

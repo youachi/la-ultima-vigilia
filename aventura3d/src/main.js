@@ -89,7 +89,8 @@ const online = new OnlineGame(game);
 const menus = setupMenus({ game, online, input, quality: { get: () => quality, set: (q) => applyQuality(q, true) } });
 game.onPad = menus.padMenu;
 // Esc suelta el ratón (lo hace el propio navegador): aprovechamos para abrir la pausa
-input.onUnlock = () => { if (game.state === 'play') game.setState('pause'); };
+input.onUnlock = () => { if (game.state === 'play') game.setState('pause'); else game.endIntro(); };
+game.skipIntro = debug && !new URLSearchParams(location.search).has('intro'); // las pruebas van directas a jugar
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat || !input.enabled || /^(INPUT|SELECT)$/.test(e.target?.tagName ?? '')) return;
@@ -185,7 +186,7 @@ function frame(now) {
     accumulator -= SIM_DT;
   }
   game.draw(dt, accumulator / SIM_DT);
-  world.update(now / 1000, dt, game.player.pos, camera);
+  world.update(now / 1000, dt, game.focus, camera);
   // por si algo creado durante la partida se ha quedado sin bruma
   patchTimer -= dt;
   if (patchTimer <= 0) {

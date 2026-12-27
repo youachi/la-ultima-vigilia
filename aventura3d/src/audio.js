@@ -119,6 +119,18 @@ export const sfx = {
   death: () => toll([146.8, 138.6, 110], 0.7, 0.2, 2.4),
 
   // ---- combate ----
+  // esquiva perfecta: el aire se corta y queda una nota de metal
+  perfect: (v = 1) => {
+    noise({ dur: 0.35, vol: 0.2 * v, freq: 5200, to: 700 });
+    tone({ freq: 1174.7, dur: 0.7, type: 'sine', vol: 0.13 * v, attack: 0.01 });
+    tone({ freq: 1760, dur: 0.45, type: 'sine', vol: 0.06 * v, delay: 0.05 });
+  },
+  counter: (v = 1) => {
+    tone({ freq: 90, to: 30, dur: 0.35, type: 'sine', vol: 0.5 * v });
+    noise({ dur: 0.22, vol: 0.42 * v, freq: 2600, to: 220 });
+    tone({ freq: 587.3, dur: 0.5, type: 'triangle', vol: 0.09 * v });
+  },
+  draw: (v = 1) => { noise({ dur: 0.22, vol: 0.1 * v, freq: 2600, to: 5200, q: 4 }); tone({ freq: 2900, to: 3300, dur: 0.18, type: 'sine', vol: 0.03 * v }); },
   hit: (v = 1) => {
     tone({ freq: vary(170), to: 70, dur: 0.11, type: 'sine', vol: 0.3 * v });
     noise({ dur: 0.07, vol: 0.32 * v, freq: 1500, to: 600 });

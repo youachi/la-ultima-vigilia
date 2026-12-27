@@ -58,6 +58,8 @@ export class PlayerState {
     this.swing = 0;            // número de espadazo (para golpear a cada enemigo una sola vez)
     this.hitThisSwing = new Set();
     this.rollT = -1;           // tiempo de voltereta (-1 = no)
+    this.perfect = false;      // esta voltereta ya ha sido perfecta
+    this.counter = 0;          // segundos que quedan para contraatacar (ver config.js)
     this.rollX = 0;
     this.rollZ = 0;
     this.airJumped = false;    // ya ha dado el segundo salto (Pluma del viento)
@@ -166,6 +168,7 @@ export function stepPlayer(p, cmd, dt, emit, hasItem) {
     if (p.rollT >= P.rollTime) p.rollT = -1;
   } else if ((btn & BTN.roll) && b.onGround && !b.swimming && !p.tired && p.attackT < P.attackTime * 0.3) {
     p.rollT = 0;
+    p.perfect = false;
     p.attackT = -1;
     const f = p.forward;
     const len = Math.hypot(mx, mz) || 1;

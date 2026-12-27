@@ -51,8 +51,13 @@ export async function openBrowser({ uncapped = true, width = 1920, height = 1080
   }
 }
 
-export async function openPage(browser, url, { width = 1920, height = 1080 } = {}) {
+// El juego captura el ratón al empezar, y en Windows eso se lo quita DE VERDAD a quien esté usando el
+// ordenador, aunque el navegador sea invisible. Las pruebas no lo capturan, salvo con raton: true.
+export const leaveMouseAlone = (context) => context.addInitScript(() => { Element.prototype.requestPointerLock = async () => {}; });
+
+export async function openPage(browser, url, { width = 1920, height = 1080, raton = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+  if (!raton) await leaveMouseAlone(context);
   const page = await context.newPage();
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /THREE\.|WebGL|shader/i.test(m.text()))) errors.push(`${m.type()}: ${m.text().slice(0, 400)}`); });

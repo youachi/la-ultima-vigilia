@@ -44,11 +44,13 @@ export class FakeInput {
   endStep() { this.pressed.clear(); this.released.clear(); }
 }
 
-export function makeGame({ keepSave = false } = {}) {
+// intro: true para que la partida nueva empiece con la apertura (las demás pruebas van directas a jugar)
+export function makeGame({ keepSave = false, intro = false } = {}) {
   if (!keepSave) localStorage.clear();
   const input = new FakeInput();
   const world = { phys: makePhysics(), follow() {}, setInside() {}, setHours() {}, setLighthouse() {} };
   const game = new Game({ scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), world, input, sfx: silentSfx });
+  game.skipIntro = !intro;
 
   let frames = 0;
   const api = {

@@ -4,6 +4,7 @@
 //
 // Estados (cada uno enseña su pantalla, ver ui.js):
 //   title, online, lobby   menús de antes de jugar
+//   intro                  apertura de una partida nueva (ver intro.js)
 //   play                   jugando
 //   dialog                 hablando con alguien
 //   pause, options, map    menús durante la partida
@@ -36,16 +37,22 @@ import { CameraRig } from './camera.js';
 import { Dialogue } from './dialogue.js';
 import { loadSave, writeSave, takeSolo, ownsSolo } from './save.js';
 import { settings } from './settings.js';
+import { Intro } from './intro.js';
 import * as ui from './ui.js';
 
 const AUTOSAVE_EVERY = 20;  // segundos
 const LOCK_RANGE = 20;      // distancia para fijar un objetivo
+const SLOW = 0.3;           // tras una esquiva perfecta, los enemigos van a esta velocidad...
+const SLOW_SECONDS = 0.9;   // ...durante este rato (solo en solitario)
+const FOE_BAR = 3.5;        // segundos que se ve la vida de un enemigo golpeado
 const HEAR = 14;            // a esta distancia los sonidos bajan a la mitad
 const MENUS = new Set(['title', 'online', 'lobby', 'pause', 'options', 'map', 'shop', 'gameover', 'ending']);
 const BEFORE_PLAYING = new Set(['title', 'online', 'lobby']);
 const OTHER_TAB = 'Has abierto esta partida en otra pestaña: sigue jugando allí.';
 const CANT_SAVE = 'No se puede guardar: el navegador no lo permite o no le queda sitio.';
 const SILENT_MUSIC = { setMood() {} };
+
+const awayFrom = (from, to) => (from ? Math.atan2(to.x - from.x, to.z - from.z) : null);
 
 export class Game {
   constructor({ scene, camera, world, input, sfx, music = SILENT_MUSIC }) {
@@ -64,6 +71,11 @@ export class Game {
     this.stateT = 0;
     this.saveTimer = AUTOSAVE_EVERY;
     this.saveWanted = false;
+    this.slowT = 0;         // segundos que quedan de enemigos lentos
+    this.foe = { id: null, t: 0 }; // último enemigo golpeado: se enseña su vida
+    this.taughtDodge = false;
+    this.skipIntro = false; // lo ponen las pruebas (main.js)
+    this.intro = new Intro();
     this.hitStop = 0;       // pausa brevísima al acertar un golpe: se nota el impacto
     this.inside = null;     // ¿estamos en la cripta?
     this.lockId = null;     // enemigo fijado
@@ -115,6 +127,8 @@ export class Game {
     this.cameraRig.phys = session.phys;
     this.cameraRig.smooth = null;
     this.lockId = null;
+    this.slowT = 0;
+    this.foe.id = null;
     this.inside = null;
     this.hints = new Hints();
     this.saveWanted = false;
@@ -152,7 +166,8 @@ export class Game {
     this.soloStarted = true;
     this.input.yaw = this.player.facing;
     this.sfx.start();
-    this.setState('play');
+    if (save || this.skipIntro) this.setState('play');
+    else { this.intro.restart(); this.setState('intro'); ui.showIntroText(this.intro.current.text); }
     if (!save) this.saveWanted = true;
   }
   newGame() { this.startSolo(null); }
@@ -220,6 +235,7 @@ export class Game {
     // el golpe se "clava" un instante (solo en solitario: en línea el tiempo es de todos)
     if (this.hitStop > 0 && !session.online && this.state === 'play') {
       this.hitStop -= dt;
+      this.view.remember(session); // quieto de verdad: sin esto temblaría entre los dos últimos pasos
       return;
     }
     this.time += dt;
@@ -230,7 +246,7 @@ export class Game {
     this.updateState(dt);
     if (this.session !== session) { input.endStep(); return; } // acaba de empezar otra partida
 
-    if (session.online || playing) session.update(dt, playing ? this.command(dt) : this.idleCommand());
+    if (session.online || playing) session.update(this.slowed(dt), playing ? this.command(dt) : this.idleCommand());
     else session.idle(dt);
     for (const e of session.takeEvents()) this.onEvent(e);
 
@@ -241,6 +257,27 @@ export class Game {
 
     if (playing) this.afterStep(dt);
     input.endStep();
+  }
+
+  // Tras una esquiva perfecta los enemigos van despacio y tú no. En línea el tiempo es de todos
+  slowed(dt) {
+    if (this.slowT <= 0 || this.session.online) return dt;
+    this.slowT -= dt;
+    return dt * SLOW;
+  }
+
+  updateIntro(dt) {
+    const skip = this.stateT > 0.4 && ['start', 'interact', 'attack', 'jump', 'menu'].some((a) => this.input.wasPressed(a));
+    const change = skip ? 'end' : this.intro.update(dt);
+    if (change === 'end') this.endIntro();
+    else if (change) { ui.fade(); ui.showIntroText(this.intro.current.text); }
+  }
+
+  endIntro() {
+    if (this.state !== 'intro') return;
+    if (this.intro.shot < 2) ui.fade(); // la han saltado: el corte no se ve
+    this.cameraRig.smooth = null;
+    this.setState('play');
   }
 
   updateState(dt) {
@@ -255,6 +292,9 @@ export class Game {
       case 'lobby':
         input.yaw += dt * 0.15;
         if (input.wasPressed('menu') && this.state === 'online') { this.cancelOnline(); this.setState('title'); }
+        break;
+      case 'intro':
+        this.updateIntro(dt);
         break;
       case 'play':
         if (input.wasPressed('menu')) this.setState('pause');
@@ -541,11 +581,31 @@ export class Game {
       case 'push': sfx.push(v); effects.dust(e.x, D.floor, e.z, 6); break;
       case 'travel': if (e.p === me.id) { sfx.stairs(); ui.fade(); this.cameraRig.smooth = null; this.lockId = null; } break;
       case 'hit':
-        (e.heavy ? sfx.heavy : sfx.hit)(v);
-        effects.hit(e.x, e.y, e.z, e.heavy);
-        if (e.p === me.id) { this.hitStop = e.heavy ? 0.07 : 0.035; this.cameraRig.shake(e.heavy ? 0.4 : 0.2); }
+        (e.counter ? sfx.counter : e.heavy ? sfx.heavy : sfx.hit)(v);
+        effects.hit(e.x, e.y, e.z, e.heavy, awayFrom(this.session.players.get(e.p)?.pos, e));
+        if (e.counter) {
+          effects.ring(e.x, e.y - 0.4, e.z, 2.6, '#ffb84a', 0.35, 0.9);
+          const view = this.view.players.get(e.p);
+          if (view) view.counterT = Math.min(view.counterT, 0.35); // ya lo ha gastado
+        }
+        if (e.p === me.id) {
+          this.hitStop = e.counter ? 0.11 : e.heavy ? 0.075 : 0.045;
+          this.cameraRig.shake(e.counter ? 0.6 : e.heavy ? 0.4 : 0.2);
+          this.foe = { id: e.id, t: FOE_BAR };
+        }
         this.fightT = 7;
         break;
+      case 'perfect': {
+        const view = this.view.players.get(e.p);
+        if (view) view.counterT = P.counterTime;
+        sfx.perfect(v);
+        effects.ring(e.x, e.y + 0.1, e.z, 2.2, '#ffd98a', 0.4, 0.8);
+        if (e.p !== me.id) break;
+        this.slowT = SLOW_SECONDS;
+        if (!this.taughtDodge) ui.toast('Esquiva perfecta: tu próximo golpe hace el doble de daño', 4500);
+        this.taughtDodge = true;
+        break;
+      }
       case 'clink': sfx.clink(v); effects.sparkle(e.x, e.y, e.z, '#cfd8de', 5); break;
       case 'kill': sfx.enemyDie(v); effects.puff(e.x, e.y, e.z); break;
       case 'bossdead': {
@@ -635,6 +695,9 @@ export class Game {
   draw(dt, alpha = 1) {
     const { session, input, player: p, world, cameraRig } = this;
     this.view.update(dt, session, alpha);
+    const armed = !!this.view.players.get(p.id)?.model.sword?.visible;
+    if (armed && !this.armed && this.state === 'play') this.sfx.draw(); // desenvaina
+    this.armed = armed;
     this.effects.update(dt);
     const at = this.view.players.get(p.id)?.root.position ?? p.pos;
 
@@ -649,7 +712,7 @@ export class Game {
       world.challenges?.update(dt, this.time, session, p.pos);
       world.places?.update(dt, session, p.pos);
     }
-    world.setHours(session.hours);
+    world.setHours(this.state === 'intro' ? this.intro.hours : session.hours);
     world.setLighthouse(session.flags.has('faro'), session.flags.has('poniente'));
 
     if (this.state === 'ending') this.endingCamera();
@@ -657,7 +720,10 @@ export class Game {
       const zoom = BEFORE_PLAYING.has(this.state) || (this.state === 'options' && BEFORE_PLAYING.has(this.optionsFrom)) ? 9 : input.zoom;
       cameraRig.update(dt, at, input.yaw, input.pitch, zoom, !!p.aiming);
     }
-    world.follow(this.state === 'ending' ? this.endingLight : at, this.camera);
+    if (this.state === 'intro') this.intro.place(this.camera, cameraRig.look);
+    world.extraFog = this.state === 'intro' ? this.intro.current.fog ?? 1 : 1;
+    this.focus = this.state === 'intro' ? this.camera.position : p.pos; // lo que rodea la hierba nítida
+    world.follow(this.state === 'ending' ? this.endingLight : this.state === 'intro' ? this.intro.at : at, this.camera);
 
     const target = this.lockId === null ? null : this.enemies.find((e) => e.id === this.lockId);
     this.lockMark.visible = !!target;
@@ -672,6 +738,7 @@ export class Game {
   drawHud(dt) {
     const { session, player: p } = this;
     ui.updateHud(this, dt);
+    this.drawFoe(dt);
     ui.showPrompt(this.state === 'play' ? interactionFor(p, session) : null, session);
 
     // ¿qué música toca?
@@ -691,6 +758,15 @@ export class Game {
       ui.setChallenge(this.inside ? null : challengeStatus(p.pos, session, hints.challengeHelping));
     }
     ui.setMarker(this.state === 'play' && settings.marker ? this.goal : null, this.camera, p.pos);
+  }
+
+  // La vida del enemigo fijado o del último golpeado, sobre su cabeza (los grandes tienen su barra)
+  drawFoe(dt) {
+    this.foe.t = Math.max(0, this.foe.t - dt);
+    const id = this.lockId ?? (this.foe.t > 0 ? this.foe.id : null);
+    const e = id === null || this.state !== 'play' ? null : this.enemies.find((q) => q.id === id);
+    const at = e && !isBoss(e.type) && !(e.type in ELITES) && this.view.enemies.get(id)?.root.position;
+    ui.setFoe(at ? { x: at.x, y: at.y + 0.75 + sizeOf(e.type) + (e.type === 'ahogado' ? 0.7 : 0), z: at.z, part: e.hp / e.maxHp } : null, this.camera);
   }
 
   // Dónde está el siguiente objetivo. Si está al otro lado de la escalera, se señala la escalera.
