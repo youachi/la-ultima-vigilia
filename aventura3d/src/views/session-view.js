@@ -13,6 +13,7 @@ import { PickupView, ShotView } from './thing-views.js';
 const HIDE_DISTANCE = 110; // más lejos, los enemigos ni se dibujan (medirían unos pocos píxeles)
 export const CALM = new Set(['sleep', 'wander', 'idle']); // así están los enemigos que no han visto a nadie
 const DANGER = 15;         // un enemigo alerta a esta distancia: se saca la espada
+const CLOSE = 35;          // un vecino a menos de esto se dibuja ya; los demás, de uno en uno
 const SLEEP_DISTANCE = 70; // más lejos, no se animan
 
 export class SessionView {
@@ -24,7 +25,7 @@ export class SessionView {
     this.enemies = new Map();
     this.shots = new Map();
     this.pickups = new Map();
-    this.npcs = npcDefs.map((def) => new NpcView(scene, def));
+    this.npcs = npcDefs.map((def) => (def.town ? null : new NpcView(scene, def))); // los de los caseríos, al acercarse
     this.before = new Map(); // id de cosa -> posición en el paso anterior
     this.point = { x: 0, y: 0, z: 0 };
   }
@@ -127,9 +128,16 @@ export class SessionView {
 
   updateNpcs(dt, s) {
     const me = s.me.pos;
+    let made = false;
     s.npcs.forEach((n, i) => {
       const d = Math.hypot(n.pos.x - me.x, n.pos.z - me.z);
       const near = d < HIDE_DISTANCE;
+      if (!this.npcs[i]) {
+        if (!near || (made && d > CLOSE)) return;
+        made = true;
+        this.npcs[i] = new NpcView(this.scene, n.def);
+        this.onNew(this.npcs[i].model.root);
+      }
       this.npcs[i].model.root.visible = near;
       const t = near && this.turn(this.npcs[i], dt, d);
       if (t) this.npcs[i].update(t, n);

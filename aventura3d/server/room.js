@@ -145,6 +145,7 @@ export class Room {
         break;
       case 'item': this.sim.selectItem(m.player, msg.i); break;
       case 'buy': if (typeof msg.id === 'string') this.sim.buy(m.player, msg.id); break;
+      case 'eat': if (this.started) this.sim.eat(m.player); break;
       case 'journey': if (typeof msg.id === 'string') this.sim.journey(m.player, msg.id); break;
       case 'rest': this.sim.rest(m.player, msg.to); break;
       case 'mark': this.setMark(m, msg.at); break;
@@ -280,6 +281,7 @@ export class Room {
       e: sim.enemies.filter(near).map(encodeEnemy),
       h: Math.round(sim.hours * 1000) / 1000, c: sim.coins,
     };
+    if (sim.meat > 0) msg.x = sim.meat;
     if (sim.weather.level > 0) msg.w = Math.round(sim.weather.level * 100) / 100; // la lluvia
     if (sim.candles > 0 && Math.hypot(x, z - 30) < 130) msg.v = sim.candles; // las velas de la plaza
     const shots = sim.shots.filter(near);

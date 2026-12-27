@@ -100,10 +100,11 @@ test('al empezar a llover van andando a cubierto, y al escampar vuelven', () => 
           assert.ok(Math.hypot(n.pos.x - b.x, n.pos.z - b.z) < 0.5, `${n.name} se atasca en (${b.x.toFixed(1)}, ${b.z.toFixed(1)}) a las ${hours}${rain ? ', lloviendo' : ''}`);
           before.set(n.id, { ...n.pos });
         }
-        return sim.npcs.every((n) => !n.route.length);
+        return sim.npcs.every((n) => !n.route.length || n.spot.path); // los caminantes no paran, llueva o no
       });
       for (const n of sim.npcs) {
         const spot = spotAt(n.def, hours, rain);
+        if (spot.path) continue;
         assert.ok(Math.hypot(n.pos.x - spot.at[0], n.pos.z - spot.at[1]) < 0.6 + (spot.wander ?? 0), `${n.name} no llega a las ${hours}`);
       }
     };

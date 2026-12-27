@@ -1,6 +1,7 @@
 // La aldea como DATOS: casas (con sus muebles), huertos, vallas, embarcadero y objetos sueltos.
 // Los dibuja src/village.js; con lo que se choca lo calcula src/sim/village.js.
 
+import { build } from './house-kinds.js';
 import { HAMLET_HOUSES, HAMLET_GARDENS, HAMLET_YARD } from './hamlets-data.js';
 
 // Casas. x, z: centro; w (ancho en X), d (fondo en Z), h (altura del techo por dentro)
@@ -80,6 +81,9 @@ export const HOUSES = [
     inside: [['hogar', -2.45, 0.2, 1], ['cama', -1.9, -1.75, 1], ['mesa', 0.8, 1.7, 0], ['banqueta', -0.3, 1.6, 0], ['cajon', 1.6, -1.9, 0], ['alfombra', -0.4, 0, 0, '#3f5560']],
     late: true,
   },
+  build('matilde', 'Casa de Matilde', 'recia', 14, 54, 'w', 'cal', '#5d3a4a', { late: true }),
+  build('teodoro', 'Casa de Teodoro', 'chica', -22.8, 41.4, 'e', 'gris', '#6b4a33', { late: true }),
+  build('leandro', 'Casa de Leandro', 'chica', -9.4, 60, 'e', 'piedra', '#3d4a3a', { late: true }),
   ...HAMLET_HOUSES,
 ];
 

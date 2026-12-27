@@ -9,21 +9,15 @@
 
 import * as THREE from 'three';
 import { WORLD } from './sim/world-data.js';
-import { LANES } from './sim/hamlets-data.js';
+import { PATH_FAR } from './terrain-grid.js';
 import { VOLCANO as V } from './sim/volcano.js';
 import { lavaGlow } from './views/volcano-view.js';
 
 // Ojo: WebGL admite como mucho 16 texturas por material y este va casi al límite. Por eso la nieve
 // comparte relieve con la arena, y las sombras de montaña (tTerrainShade) las pone atmosphere.js.
 // soaked: { value } cuánta agua tiene el suelo, de 0 a 1 (views/rain-view.js): se oscurece y en los caminos hay charcos
-// groundTex: qué crece en cada sitio (hierba, flores, sequedad), ver terrain-grid.js
+// groundTex: qué crece en cada sitio (hierba, flores, sequedad) y a cuánto queda el camino, ver terrain-grid.js
 export function createTerrainMaterial(sets, groundTex, soaked) {
-  // segmentos de camino como vec4 (ax, az, bx, bz)
-  const segs = [];
-  for (const road of [...WORLD.roads, ...LANES]) {
-    for (let i = 0; i < road.length - 1; i++) segs.push(new THREE.Vector4(road[i][0], road[i][1], road[i + 1][0], road[i + 1][1]));
-  }
-  const MAX_SEGS = segs.length;
   const trail = V.trail.map(([x, z]) => new THREE.Vector2(x, z));
 
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
@@ -37,7 +31,6 @@ export function createTerrainMaterial(sets, groundTex, soaked) {
     tGround: { value: groundTex },
     uSoaked: soaked,
     uShadeWorldT: { value: 1440 },
-    roadSegs: { value: segs },
     trail: { value: trail },
     uLava: lavaGlow,
     roadHalf: { value: WORLD.roadWidth / 2 },
@@ -61,7 +54,6 @@ export function createTerrainMaterial(sets, groundTex, soaked) {
       .replace('#include <common>', `#include <common>
         uniform sampler2D tMeadow, tMeadowN, tForest, tForestN, tSand, tSandN, tSnow, tCliff, tCliffN, tDirt, tGround;
         uniform float uShadeWorldT, uSoaked;
-        uniform vec4 roadSegs[${MAX_SEGS}];
         uniform float roadHalf, uLava;
         uniform vec2 trail[${trail.length}];
         const vec2 CRATER = vec2(${V.x.toFixed(1)}, ${V.z.toFixed(1)});
@@ -73,15 +65,6 @@ export function createTerrainMaterial(sets, groundTex, soaked) {
           vec2 i = floor(p), f = fract(p);
           f = f * f * (3.0 - 2.0 * f);
           return mix(mix(tHash(i), tHash(i + vec2(1, 0)), f.x), mix(tHash(i + vec2(0, 1)), tHash(i + vec2(1, 1)), f.x), f.y);
-        }
-        float roadDist(vec2 p) {
-          float d = 1e5;
-          for (int i = 0; i < ${MAX_SEGS}; i++) {
-            vec2 a = roadSegs[i].xy, b = roadSegs[i].zw, ab = b - a;
-            float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
-            d = min(d, length(p - (a + ab * t)));
-          }
-          return d;
         }
         float trailDist(vec2 p) { // el sendero del volcán
           float d = 1e5;
@@ -108,7 +91,8 @@ export function createTerrainMaterial(sets, groundTex, soaked) {
         // roca en las pendientes, con el borde roto por ruido
         gCliff = smoothstep(0.30, 0.46, 1.0 - tN.y + (n1 - 0.5) * 0.14 + (n2 - 0.5) * 0.05);
         // camino: bordes irregulares y una franja de hierba gastada
-        float rd = roadDist(uv) + (n2 - 0.5) * 0.7 + (n1 - 0.5) * 0.5;
+        vec4 gt = texture2D(tGround, uv / uShadeWorldT + 0.5); // su canal A: metros al camino más cercano
+        float rd = gt.a * ${PATH_FAR.toFixed(1)} - 0.25 + (n2 - 0.5) * 0.7 + (n1 - 0.5) * 0.5;
         gDirt = 1.0 - smoothstep(roadHalf - 0.35, roadHalf + 0.45, rd);
         float worn = 1.0 - smoothstep(roadHalf, roadHalf + 2.2, rd);
 
@@ -121,7 +105,6 @@ export function createTerrainMaterial(sets, groundTex, soaked) {
                  + texture2D(tSnow, uv * 0.18).rgb * gSplat.w;
         // Las briznas solo existen cerca de la cámara; más allá pintamos el suelo del mismo verde
         // para que el campo no parezca un desierto y no se note dónde acaban
-        vec4 gt = texture2D(tGround, uv / uShadeWorldT + 0.5);
         float camD = distance(vTPos, cameraPosition);
         vec3 lush = mix(vec3(0.13, 0.30, 0.05), vec3(0.28, 0.46, 0.09), n1);
         vec3 grassCol = mix(lush, vec3(0.52, 0.48, 0.20), gt.b * 0.85) * 0.62;

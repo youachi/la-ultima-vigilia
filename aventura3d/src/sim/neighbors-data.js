@@ -1,9 +1,11 @@
-// Los vecinos que llegaron después: tres en Halmar y los de los caseríos (hamlets-data.js).
+// Los vecinos que llegaron después: tres en Halmar y los de los caseríos (hamlets-data.js). La segunda tanda, más larga, está en
+// neighbors-more-data.js.
 // El formato es el de npcs-data.js, que explica cada campo. Además:
 //   late: no reserva sitio al repartir los árboles (movería todos los de la isla)
 //   town: su caserío. Los de fuera de Halmar ni se esconden en los asaltos ni salen a velar
 // En los caseríos los sitios van en metros desde el centro: at(x, z). Todo camino pasa por el centro.
 
+import { MORE_NEIGHBORS } from './neighbors-more-data.js';
 import { hamlet } from './hamlets-data.js';
 
 const N = 0; // hacia dónde mira
@@ -28,14 +30,14 @@ const HALMAR = [
     talk: [
       'Vega. Curo lo que se puede curar. Lo demás, lo acompaño.',
       'Si vienes con frío del lago, caldo. Si vienes con un tajo, aguja. La niebla no la sé tratar.',
-      'Los que viven fuera de la aldea también enferman. En Los Rediles, en Tala Honda, en Las Albarradas y en La Vaguada queda gente. Si pasas, mira si siguen bien.',
+      'Los que viven fuera de la aldea también enferman. Quedan dieciséis caseríos con gente, y yo tengo dos piernas. Si pasas por alguno, mira si siguen bien.',
     ],
     again: ['¿Has pasado por los caseríos? No pido noticias buenas. Pido noticias.'],
     end: ['Esta semana solo he cosido una red. Me ha temblado la mano de no estar acostumbrada.'],
     daily: [
       { text: 'La miel cierra una herida mejor que el fuego. Bram no me cree, y así tiene los brazos.' },
       { text: 'Edda duerme cuatro horas. Dice que le sobran tres.' },
-      { text: 'La carne del monte alimenta el doble que la harina. Si cazas, no la dejes en el suelo.' },
+      { text: 'La carne del monte alimenta el doble que la harina. Si cazas, llévatela en la mochila y come antes de caerte, no después.' },
     ],
     rainy: 'Con lluvia bajan menos cosas del monte. Y se me llena la casa de toses.',
     scared: ['Entra o corre, pero no te quedes en la puerta. Vendas tengo. Tiempo, no.'],
@@ -354,4 +356,4 @@ const HAMLET_FOLK = [
   }),
 ];
 
-export const NEIGHBORS = [...HALMAR, ...HAMLET_FOLK].map((n) => ({ ...n, late: true }));
+export const NEIGHBORS = [...HALMAR, ...HAMLET_FOLK, ...MORE_NEIGHBORS].map((n) => ({ ...n, late: true }));

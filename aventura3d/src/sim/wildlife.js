@@ -156,7 +156,7 @@ export class WildlifeState {
       if (deep(x + dx, z + dz)) { pos.x += dx; pos.z += dz; }
       const lift = a.mode === 'huye' ? 1.6 : 0; // asustado, vuela a ras del agua
       pos.y += (lift - FLOAT - pos.y) * Math.min(1, dt * 4);
-    } else moveBody(this.phys, a.body, dx, dz, dt, { avoidWater: true });
+    } else moveBody(this.phys, a.body, dx, dz, dt, { avoidWater: true, slides: false });
     const { pen } = a.head;
     if (pen && x >= pen.x0 && x <= pen.x1 && z >= pen.z0 && z <= pen.z1) { pos.x = Math.max(pen.x0, Math.min(pen.x1, pos.x)); pos.z = Math.max(pen.z0, Math.min(pen.z1, pos.z)); }
     const moved = Math.hypot(pos.x - x, pos.z - z);

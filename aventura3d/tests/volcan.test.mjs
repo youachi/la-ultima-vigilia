@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startedGame } from './helpers/harness.mjs';
 import { VOLCANO as V, inLava, craterDistance } from '../src/sim/volcano.js';
-import { terrainHeight, reliefHeight } from '../src/sim/terrain.js';
+import { terrainHeight, reliefHeight, seaCut } from '../src/sim/terrain.js';
 import { hamletHeight } from '../src/sim/hamlets-data.js';
 import { WORLD } from '../src/sim/world-data.js';
 import { LESSONS } from '../src/lessons.js';
@@ -66,6 +66,6 @@ test('lo que hay dentro está en la repisa, fuera de la lava, y las partidas ant
 
 test('el volcán solo cambia el relieve de su sitio', () => {
   for (let x = -600; x <= 600; x += 23) for (let z = -600; z <= 600; z += 23) {
-    if (craterDistance(x, z) > 165) assert.equal(terrainHeight(x, z), hamletHeight(x, z, reliefHeight(x, z))); // los caseríos aplanan el suyo
+    if (craterDistance(x, z) > 165 && seaCut(x, z) === 0) assert.equal(terrainHeight(x, z), hamletHeight(x, z, reliefHeight(x, z))); // los caseríos aplanan el suyo
   }
 });

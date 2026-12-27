@@ -2,6 +2,7 @@
 // Los datos están en village-data.js. No usa Three.js.
 
 import { HOUSES, FURNITURE, GARDENS, YARD, PIER } from './village-data.js';
+import { BRIDGE } from './hamlets-more-data.js';
 import { terrainHeight } from './terrain.js';
 
 export const WALL = 0.22;       // grosor de las paredes
@@ -87,6 +88,7 @@ export function villageSolids() {
   }
   // la pasarela: por debajo se puede nadar
   out.push(box((PIER.x0 + PIER.x1) / 2, PIER.z, PIER.x1 - PIER.x0, PIER.width, PIER.top - 0.3, PIER.top));
+  out.push(box((BRIDGE.x0 + BRIDGE.x1) / 2, BRIDGE.z, BRIDGE.x1 - BRIDGE.x0, BRIDGE.width, BRIDGE.top - 0.35, BRIDGE.top));
   for (const [x, z] of PIER.lamps) out.push({ kind: 'cyl', x, z, r: 0.12, y0: -4, y1: PIER.top + 2.4 });
   for (const b of PIER.boats) out.push(box(b.x, b.z, b.len * 0.86, b.beam * 0.86, -0.6, 0.55)); // todas van de este a oeste
   for (const [type, x, z] of PIER.goods) {
@@ -102,5 +104,6 @@ export function onVillage(x, z, margin = 0) {
   return HOUSES.some((h) => h.late && inside(h, h.w + 2, h.d + 2))
     || GARDENS.some((g) => inside(g, g.w, g.d))
     || YARD.some((p) => inside(p, p.w, p.d))
+    || inside({ x: (BRIDGE.x0 + BRIDGE.x1) / 2, z: BRIDGE.z }, BRIDGE.x1 - BRIDGE.x0, BRIDGE.width)
     || inside({ x: -51, z: -16 }, 22, 11);
 }

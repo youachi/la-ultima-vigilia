@@ -47,7 +47,7 @@ function run(sim, p, seconds, cmd = NO_CMD, each = null) {
 const press = (sim, p) => sim.interact(p);
 
 test('todos viven en un sitio que les va: en tierra firme los de tierra y en el agua los patos', () => {
-  assert.ok(HEADS.length > 80 && HEADS.length < 160, `${HEADS.length} animales`);
+  assert.ok(HEADS.length > 150 && HEADS.length < 230, `${HEADS.length} animales`);
   for (const h of HEADS) {
     const y = terrainHeight(h.x, h.z);
     if (ANIMALS[h.type].swims) assert.ok(y < -0.7, `${h.type} en seco: ${h.x.toFixed(0)}, ${h.z.toFixed(0)}`);
@@ -95,7 +95,7 @@ test('si te quedas quieta, el del monte se fía, viene y se deja acariciar; la p
   }
 });
 
-test('se caza con la espada, con el arco y con la bomba, deja carne y la carne cura', () => {
+test('se caza con la espada, con el arco y con la bomba, y la carne va a la mochila', () => {
   const { sim, p, a } = meet('conejo', 1.1);
   p.hp = 2;
   p.facing = 0;
@@ -106,7 +106,12 @@ test('se caza con la espada, con el arco y con la bomba, deja carne y la carne c
   assert.ok(meat, 'no deja carne');
   sim.moveTo(p, meat.pos.x, meat.pos.z, 0);
   run(sim, p, 1);
-  assert.ok(p.hp >= 4, 'la carne no cura');
+  assert.equal(sim.meat, 1, 'no se guarda');
+  assert.equal(p.hp, 2, 'se come sola');
+  assert.ok(sim.eat(p));
+  assert.equal(p.hp, 3, 'no da medio corazón');
+  assert.equal(sim.meat, 0);
+  assert.ok(!sim.eat(p), 'come sin tener');
   run(sim, p, 6);
   assert.ok(!a.shown, 'el cuerpo no desaparece');
 
@@ -122,6 +127,20 @@ test('se caza con la espada, con el arco y con la bomba, deja carne y la carne c
   const boom = meet('zorro', 8);
   boom.sim.explode({ pos: { ...boom.a.pos }, by: boom.p.id });
   assert.ok(boom.a.dead, 'la bomba no le hace nada');
+});
+
+test('la carne no se malgasta con toda la vida y se guarda en la partida', () => {
+  const { sim, p } = meet('conejo', 5);
+  sim.meat = 3;
+  assert.ok(!sim.eat(p), 'come con toda la vida');
+  p.hp = 2;
+  assert.ok(sim.eat(p));
+  assert.ok(sim.eat(p));
+  assert.equal(p.hp, 4);
+  const save = cleanSave({ version: 2, ...sim.toSave(p) });
+  assert.equal(save.meat, 1);
+  assert.equal(new Simulation({ phys: makePhysics(), save }).meat, 1);
+  assert.equal(cleanSave({ version: 1, meat: 'x' }).meat, undefined);
 });
 
 test('el cazado vuelve al cabo de un rato, pero no delante de nadie', () => {
@@ -253,5 +272,11 @@ test('en línea: los dos ven los mismos animales y a los vecinos de los caserío
   assert.ok(await b.until(() => interactionFor(b.session.me, b.session)?.kind === 'pet', 4000), 'no sale el aviso');
   sim.interact(pb);
   assert.ok(await a.until(() => a.session.flags.has('caricia:vaca'), 4000));
+  // la carne es de los dos: la recoge uno y se la come el otro
+  sim.meat = 2;
+  pa.hp = 1;
+  assert.ok(await a.until(() => a.session.meat === 2 && b.session.meat === 2, 4000), 'no se ve la carne del grupo');
+  a.session.eat();
+  assert.ok(await a.until(() => a.session.me.hp === 2 && b.session.meat === 1, 4000), 'no se puede comer en línea');
   stop();
 });

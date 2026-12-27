@@ -2,6 +2,7 @@
 // misión, compañeros, vida del jefe, avisos y diálogos. Los menús con botones están en menus.js.
 
 import { ITEMS } from './sim/player.js';
+import { eatState } from './sim/bag.js';
 import { GOODS, goodState } from './sim/shop-data.js';
 import { clock } from './sim/memory.js';
 import { mainStep, leftToDo, lastStep } from './sim/quests-data.js';
@@ -44,7 +45,7 @@ function flash(id, ms) {
 
 // ---------------- Pantallas ----------------
 
-const SCREENS = ['title', 'online', 'lobby', 'pause', 'options', 'map', 'shop', 'rest', 'gameover', 'ending', 'chart', 'intro'];
+const SCREENS = ['title', 'online', 'lobby', 'pause', 'options', 'map', 'shop', 'bag', 'rest', 'gameover', 'ending', 'chart', 'intro'];
 export const onScreen = (fn) => screenListeners.push(fn);
 
 export function showScreen(name, game) {
@@ -128,7 +129,7 @@ export function drawKeyNames() {
   const walk = ['forward', 'left', 'back', 'right'].map(actionName);
   const help = [
     [pad ? 'Stick' : walk.join(walk.every((k) => k?.length === 1) ? '' : ' '), 'moverse'], [pad ? 'Stick derecho' : 'Ratón', 'mirar'], [actionName('sprint'), 'correr'], [actionName('jump'), 'saltar'],
-    [pad ? actionName('attack') : 'Clic', 'espada'], [actionName('roll'), 'voltereta'], [actionName('lock'), 'fijar enemigo'], [actionName('map'), 'mapa'], [actionName('menu'), 'pausa'],
+    [pad ? actionName('attack') : 'Clic', 'espada'], [actionName('roll'), 'voltereta'], [actionName('lock'), 'fijar enemigo'], [actionName('map'), 'mapa'], ...(pad ? [] : [[actionName('bag'), 'mochila']]), [actionName('menu'), 'pausa'],
     ...(grouped ? [[actionName('call'), 'avisar al grupo']] : []),
   ];
   $('help').replaceChildren(...help.flatMap(([key, what], i) => {
@@ -138,8 +139,8 @@ export function drawKeyNames() {
   }));
   $('dialog-next').textContent = `▼ ${actionName('interact')}`;
   $('intro-skip').textContent = pad ? `${actionName('jump')} para saltar` : 'Cualquier tecla para saltar';
-  const pads = ['jump', 'roll', 'attack', 'interact', 'item', 'use', 'lock', 'sprint', 'call'];
-  const what = ['saltar', 'voltereta', 'espada', 'hablar', 'cambiar objeto', 'usar', 'fijar', 'correr', 'avisar al grupo'];
+  const pads = ['jump', 'roll', 'attack', 'interact', 'item', 'use', 'lock', 'sprint', 'call', 'eat'];
+  const what = ['saltar', 'voltereta', 'espada', 'hablar', 'cambiar objeto', 'usar', 'fijar', 'correr', 'avisar al grupo', 'comer carne'];
   if (pad) $('online-pad-note').textContent = `${actionName('jump')} en el nombre o en el código: escribir`;
   if (pad) $('pad-note').textContent = `Con mando: ${pads.map((a, i) => `${actionName(a)} ${what[i]}`).join(' · ')}`;
 }
@@ -210,6 +211,41 @@ export function drawShop(session, onBuy) {
   });
 }
 
+// La mochila: lo que lleva Maren. La carne se come desde aquí (o con su tecla); lo demás solo se mira
+export function drawBag(game, onEat) {
+  const { session, player: p } = game;
+  const has = (f) => session.flags.has(f);
+  const state = eatState(p, session);
+  const rows = [
+    { id: 'carne', name: 'Carne asada', count: session.meat, text: { vale: 'Pulsa para comer una: medio corazón', lleno: 'Medio corazón cada una. Ahora tienes toda la vida', vacia: 'La dejan los animales al cazarlos', 'ahora-no': 'Ahora no puedes comer' }[state], use: state === 'vale' },
+    { id: 'monedas', name: 'Monedas', count: session.coins, text: 'Bram vende cosas útiles en su banco' },
+    { id: 'espada', name: 'Espada del abuelo', text: has('mejora:filo') ? 'Con filo de dos temples' : 'La que no volvió a salir con él' },
+    ...(has('arco') ? [{ id: 'arco', name: 'Arco', count: p.arrows, text: has('mejora:puntas') ? 'Flechas con punta de acero' : 'Las flechas se recuperan solas' }] : []),
+    ...(has('bombas') ? [{ id: 'bombas', name: 'Pólvora', count: p.bombs, text: 'Las cargas se recuperan solas' }] : []),
+    ...GOODS.filter((g) => has(g.flag) && !['filo', 'puntas', 'candelero'].includes(g.id)).map((g) => ({ id: g.id, name: g.name, text: g.text })),
+  ];
+  set('bag', JSON.stringify(rows), () => {
+    const chosen = document.activeElement?.dataset?.bag;
+    $('bag-hearts').innerHTML = hearts(p.hp, p.maxHp, true);
+    $('bag-list').replaceChildren(...rows.map((r) => {
+      const b = document.createElement(r.id === 'carne' ? 'button' : 'div');
+      const icon = document.createElement('i');
+      const name = document.createElement('b');
+      const count = document.createElement('span');
+      const note = document.createElement('small');
+      icon.className = `bag-icon ${r.id}`;
+      name.textContent = r.name;
+      count.textContent = r.count === undefined ? '' : `×${r.count}`;
+      note.textContent = r.text;
+      b.className = `bag-row${r.use === false ? ' off' : ''}`;
+      b.append(icon, name, count, note);
+      if (r.id === 'carne') { b.dataset.bag = r.id; b.setAttribute('aria-disabled', String(!r.use)); b.addEventListener('click', onEat); }
+      return b;
+    }));
+    if (chosen) $('bag-list').querySelector(`[data-bag="${chosen}"]`)?.focus();
+  });
+}
+
 // ---------------- En cada fotograma ----------------
 
 function hearts(hp, maxHp, small = false) {
@@ -229,6 +265,9 @@ export function updateHud(game, dt) {
     $('hearts').classList.toggle('low', p.hp <= 2);
   });
   text('coin-count', session.coins);
+  show('meat', session.meat > 0);
+  text('meat-count', session.meat);
+  text('meat-key', actionName('eat'));
 
   // Rueda de resistencia: aparece al gastarla y se esconde un rato después de llenarse
   const frac = p.stamina / p.staminaMax;

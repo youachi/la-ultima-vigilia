@@ -7,6 +7,7 @@
 //  day:    su día. Cada fila dice desde qué hora está en un sitio (y ahí sigue hasta la siguiente fila):
 //          from: hora · at: [x, z] · via: por dónde va desde la plaza · face: hacia dónde mira allí
 //          (radianes, 0 = norte) · wander · meet: corrillo al que se une (gossip-data.js) ·
+//          path: un camino [[x, z], ...] que anda de ida y vuelta (los caminantes; empieza en "at") ·
 //          wet: dónde se pone a cubierto si llueve a esa hora (como una fila, sin "from"; si no lo tiene, sigue donde estaba). La fila de las 9:30 tiene que ser su sitio de siempre (x, z)
 //  voice:  tono de su murmullo cuando habla con otro vecino (Hz)
 //  talk:   lo que dice la PRIMERA vez que hablas con él (una frase por cuadro)

@@ -252,6 +252,20 @@ button.quiet { background: transparent; border-color: rgba(255, 255, 255, 0.2); 
 .quest-item button { margin-top: 8px; font-size: 13px; padding: 4px 12px; }
 .quest-item.followed { box-shadow: inset 3px 0 0 #9fc4c9; }
 
+/* La mochila */
+#meat { font-size: 20px; display: flex; align-items: center; gap: 7px; }
+#meat kbd { font-size: 12px; }
+.bag-icon { width: 30px; height: 30px; flex: none; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23f4e6c4' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M8 12h16l2 16H6zM11 12V8a5 5 0 0110 0v4'/%3E%3C/svg%3E"); }
+.bag-icon.carne { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M18 18l7 7' stroke='%23e6dcc6' stroke-width='3.4' stroke-linecap='round'/%3E%3Ccircle cx='27' cy='24.6' r='2.5' fill='%23e6dcc6'/%3E%3Ccircle cx='24.6' cy='27' r='2.5' fill='%23e6dcc6'/%3E%3Cpath d='M5 6c5-5 14-3 16 3 2 5-1 11-5 12-6 1-9-1-11-5S3 8 5 6z' fill='%23a1552f'/%3E%3Cpath d='M8 9c2-3 6-3 8-2' stroke='%23d99a63' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.bag-icon.espada { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23f4e6c4' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M27 5L12 20M8 17l7 7M10 22l-5 5'/%3E%3C/svg%3E"); }
+.bag-icon.monedas { width: 22px; height: 22px; margin: 4px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #e9d6a4, var(--gold) 45%, #8a6428); }
+#bag-list { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.bag-row { display: grid; grid-template-columns: 34px 1fr auto; gap: 1px 12px; align-items: center; text-align: left; padding: 7px 14px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
+.bag-row .bag-icon { grid-row: 1 / 3; }
+.bag-row span { color: var(--gold); font: 15px system-ui, sans-serif; }
+.bag-row small { grid-column: 2 / -1; }
+.bag-row.off { opacity: 0.6; }
+
 /* La fragua de Bram */
 #shop-list { width: 100%; }
 .good { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; text-align: left; }
@@ -306,8 +320,8 @@ button.quiet { background: transparent; border-color: rgba(255, 255, 255, 0.2); 
 
 /* Dibujos del objeto en la mano: sencillos y de un solo color */
 #item-icon { width: 34px; height: 34px; background: center / contain no-repeat; }
-#item-icon.arco { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23f4e6c4' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M9 3c13 3 13 23 0 26M9 3v26' /%3E%3Cpath d='M4 16h24m-5-4 5 4-5 4' stroke='%23ffcd75'/%3E%3C/svg%3E"); }
-#item-icon.bombas { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23f4e6c4' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='8' y='11' width='16' height='17' rx='3'/%3E%3Cpath d='M8 17h16M8 23h16'/%3E%3Cpath d='M16 11c0-5 4-3 6-7' stroke='%23ffcd75'/%3E%3C/svg%3E"); }
+#item-icon.arco, .bag-icon.arco { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23f4e6c4' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M9 3c13 3 13 23 0 26M9 3v26' /%3E%3Cpath d='M4 16h24m-5-4 5 4-5 4' stroke='%23ffcd75'/%3E%3C/svg%3E"); }
+#item-icon.bombas, .bag-icon.bombas { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23f4e6c4' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='8' y='11' width='16' height='17' rx='3'/%3E%3Cpath d='M8 17h16M8 23h16'/%3E%3Cpath d='M16 11c0-5 4-3 6-7' stroke='%23ffcd75'/%3E%3C/svg%3E"); }
 
 /* quien prefiere menos movimiento (ajuste del sistema) */
 @media (prefers-reduced-motion: reduce) { .title > *, .title h1, #intro-text span { animation-duration: 0.01s; animation-delay: 0s; animation-iteration-count: 1; } }

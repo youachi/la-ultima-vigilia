@@ -35,6 +35,7 @@ import { GossipState } from './gossip.js';
 import { SerenoState, doSereno } from './sereno.js';
 import { RaidState } from './raid.js';
 import { FlockState, doFlock } from './flock.js';
+import { eat, MAX_MEAT } from './bag.js';
 import { WildlifeState, doPet } from './wildlife.js';
 import { RamState } from './ram.js';
 import { WeatherState } from './weather.js';
@@ -69,6 +70,7 @@ export class Simulation {
     this.nextId = 1;
     this.events = [];
     this.coins = save?.coins ?? 0;
+    this.meat = save?.meat ?? 0; // la carne de la mochila (bag.js)
     this.collected = new Set(save?.collected);
     this.talked = new Set(save?.talked);
     this.flags = new Set(save?.flags);
@@ -385,6 +387,7 @@ export class Simulation {
   }
 
   // Hogueras: viajar a una y descansar (las reglas, en campfires.js)
+  eat(p) { return eat(this, p); }
   journey(p, id) { return journey(this, p, id); }
   rest(p, to) { return rest(this, p, to); }
 
@@ -864,8 +867,9 @@ export class Simulation {
         if (!p.active) continue;
         if (Math.hypot(p.pos.x - it.pos.x, p.pos.z - it.pos.z) > 1 || p.pos.y < it.pos.y - 1 || p.pos.y > it.pos.y + 1.6) continue;
         if (it.kind === 'heart' && it.renew && p.hp >= p.maxHp) continue; // no lo desperdicies
+        if (it.kind === 'meat' && this.meat >= MAX_MEAT) continue; // no cabe más
         if (it.kind === 'coin') this.addCoins(1);
-        else if (it.kind === 'heart' || it.kind === 'meat') p.heal(2);
+        else if (it.kind === 'meat') { this.meat++; this.progress++; } else if (it.kind === 'heart') p.heal(2);
         else if (it.kind === 'light') this.setFlag(it.flag);
         this.emit({ t: 'pickup', p: p.id, kind: it.kind, ...(it.flag && { flag: it.flag }), x: it.pos.x, y: it.pos.y + 0.6, z: it.pos.z });
         if (it.mapId) {
@@ -985,6 +989,7 @@ export class Simulation {
     return {
       ...(p && { pos: { x: p.lastSafe.x, z: p.lastSafe.z }, hp: Math.max(2, p.hp), region: this.regionOf(p) }),
       coins: this.coins,
+      ...(this.meat > 0 && { meat: this.meat }),
       collected: [...this.collected],
       talked: [...this.talked],
       flags: [...this.flags],

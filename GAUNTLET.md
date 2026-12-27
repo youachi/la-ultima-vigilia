@@ -193,3 +193,14 @@ prueba). `npm test`: 86 de 86.
   acaba de dibujarse el mapa) · campos 4,6 y 4,3 · bosque 4,0 y 4,0 · Los Rediles 3,6 y 5,3 · La Vaguada 3,2 y 3,9.
   En la aldea, los animales cuestan unos 0,3 ms y los vecinos nuevos unos 0,8.
 - Sin probar: cómo suenan los animales de oído, y un ordenador modesto.
+
+## Isla más pequeña y mucho más poblada, y mochila (27-12-2026)
+
+- Tierra: de 0,99 a 0,81 km² (un 18 % menos), casi todo de la trasera de la cordillera. Nada de lo que había ha cambiado de sitio.
+- Casas: de 20 a 71. Caseríos: de 4 a 16. Vecinos: de 18 a 62. Animales: de 117 a 198.
+- La carne va a la mochila (I) y se come con X: medio corazón. `PROTOCOL` 24. Las partidas antiguas cargan.
+- `npm test`: 379 de 379.
+- Rendimiento (media por fotograma, 1080p, alta, navegador invisible, antes y después, el mismo rato): aldea 8,2 y 7,0 ms ·
+  campos 4,2 y 4,7 · bosque 3,9 y 3,7 · Los Rediles 5,1 y 5,1 · La Vaguada 3,7 y 3,9 · Las Eras 3,7 y 5,5 · Los Salgueros
+  3,8 y 6,4 · El Portazgo 4,2 y 4,2. Carga: de 6,0 a 5,2 s.
+- Sin probar: un ordenador modesto, y personas de verdad jugando con la mochila.

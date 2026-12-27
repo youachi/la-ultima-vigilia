@@ -1,7 +1,8 @@
 // Habitantes, conversaciones y guardado (incluidas partidas antiguas o estropeadas).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startedGame, makeGame, text } from './helpers/harness.mjs';
+import { startedGame, makeGame, makePhysics, text } from './helpers/harness.mjs';
+import { NpcState } from '../src/sim/npc.js';
 import { terrainHeight } from '../src/sim/terrain.js';
 import { NPCS } from '../src/sim/npcs-data.js';
 
@@ -34,12 +35,23 @@ test('se puede hablar con todos y la segunda vez dicen otra cosa', () => {
   }
 });
 
+// Metros de un punto a un camino [[x, z], ...]
+const offPath = (path, { x, z }) => Math.min(...path.slice(1).map(([bx, bz], i) => {
+  const [ax, az] = path[i];
+  const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+  return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t);
+}));
+
 test('los habitantes no se alejan de su sitio en 3 minutos', () => {
   const g = startedGame();
   g.clearEnemies();
   g.place(60, 60);
   g.run(180);
   for (const n of g.game.npcs) {
+    if (n.spot?.path) { // los caminantes van y vienen: lo suyo es no salirse del camino
+      assert.ok(offPath(n.spot.path, n.pos) < 1.5, `${n.name} se sale del camino`);
+      continue;
+    }
     const d = Math.hypot(n.pos.x - n.home.x, n.pos.z - n.home.z);
     assert.ok(d <= n.def.wander + 1.5, `${n.name} a ${d.toFixed(1)} m`);
   }
@@ -109,5 +121,29 @@ test('datos guardados corruptos no rompen el juego', () => {
     assert.ok(Number.isFinite(p.pos.x + p.pos.y + p.pos.z), `posición rota con ${raw}`);
     assert.ok(p.hp > 0 && p.hp <= p.maxHp, `vida ${p.hp} con ${raw}`);
     assert.ok(Number.isSafeInteger(g.game.coins) && g.game.coins >= 0, `monedas ${g.game.coins} con ${raw}`);
+  }
+});
+
+test('los caminantes recorren su camino entero, se los vea o no, y a la noche están en su casa', () => {
+  const phys = makePhysics();
+  const DT = 1 / 60;
+  const walkers = NPCS.filter((n) => n.day.some((d) => d.path));
+  assert.ok(walkers.length >= 4);
+  for (const def of walkers) for (const seen of [true, false]) {
+    const n = new NpcState(phys, def);
+    const { path } = def.day.find((d) => d.path);
+    const eye = { pos: { x: 0, y: 5, z: 0 } };
+    const players = new Map([['a', eye]]);
+    let far = Infinity;
+    for (let t = 0; t < 400 && far > 1; t += DT) {
+      Object.assign(eye.pos, { x: n.pos.x + (seen ? 30 : 300), z: n.pos.z + 20 });
+      n.update(DT, players, 12);
+      far = Math.hypot(n.pos.x - path.at(-1)[0], n.pos.z - path.at(-1)[1]);
+      assert.ok(offPath(path, n.pos) < 1.5, `${def.name} se sale del camino`);
+    }
+    assert.ok(far <= 1, `${def.name} no llega al final`);
+    for (let t = 0; t < 300; t += DT) n.update(DT, players, 22);
+    const [x, z] = def.day.at(-1).at;
+    assert.ok(Math.hypot(n.pos.x - x, n.pos.z - z) < 0.6, `${def.name} no vuelve a casa`);
   }
 });

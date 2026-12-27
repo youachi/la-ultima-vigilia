@@ -16,6 +16,8 @@ export const ACTIONS = {
   item: { label: 'Cambiar de objeto', keys: ['KeyQ'] },
   lock: { label: 'Fijar objetivo (o botón central)', keys: ['KeyR'] },
   interact: { label: 'Hablar, abrir, reanimar', keys: ['KeyE'] },
+  eat: { label: 'Comer carne', keys: ['KeyX'] },
+  bag: { label: 'Mochila', keys: ['KeyI', 'KeyB'] },
   call: { label: 'Avisar al grupo (en línea)', keys: ['KeyV'] },
   map: { label: 'Mapa y misiones', keys: ['KeyM', 'Tab'] },
   menu: { label: 'Pausa', keys: ['Escape', 'KeyP'] },

@@ -14,11 +14,13 @@
 // DAILY: de qué hablan cuando ya no hay nada nuevo que contar, para que la aldea no se quede muda. Tienen la misma
 // forma, pero se repiten: siempre toca una de las que hace más que no se oyen. No se guardan.
 
+import { MORE_MEETINGS, MORE_DAILY } from './gossip-more-data.js'; // las de los caseríos nuevos
 import { ELITES } from './elites-data.js';
 
 export const MEETINGS = {
   camino: { who: ['mirta', 'odon'] },           // a la salida norte, por donde se va a las Ruinas
   lumbre: { who: ['nilo', 'ilen', 'brisa'] },   // junto a la hoguera de la plaza, al caer la tarde
+  ...MORE_MEETINGS,
 };
 
 const fallen = (id) => [{ flag: ELITES[id].flag }];
@@ -327,6 +329,7 @@ export const CHATS = [
 ];
 
 export const DAILY = [
+  ...MORE_DAILY,
   // ---- Edda y Bram ----
   { id: 'd-clavos', meet: 'camino', not: [{ flag: 'faro' }], lines: [['odon', 'He contado los clavos que me quedan.'], ['mirta', '¿Y?'], ['odon', 'Más que puertas. Menos que noches.']] },
   { id: 'd-rodilla', meet: 'camino', not: [{ flag: 'poniente' }], lines: [['mirta', 'Me duele la rodilla. Mañana, más niebla.'], ['odon', 'Ayer te dolía la otra.'], ['mirta', 'Y hoy ha habido niebla.']] },

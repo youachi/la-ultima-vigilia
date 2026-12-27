@@ -15,7 +15,7 @@ import { getTextures } from './textures.js';
 import { Batch } from './batch.js';
 import { buildHouse } from './village-house.js';
 import { BUILD, STOCK } from './village-furniture.js';
-import { addYard, addPier, buildBoat } from './village-yard.js';
+import { addYard, addPier, addBridge, buildBoat } from './village-yard.js';
 import { createSmoke } from './smoke.js';
 import { skipWhenHidden, still } from './views/asleep.js';
 import { createWallChart } from './views/wall-chart.js';
@@ -23,6 +23,7 @@ import { createWallChart } from './views/wall-chart.js';
 const INSIDE_SEEN = 26;  // los muebles se dibujan a esta distancia de la casa, si la puerta deja verlos
 // Sacos del granero según las marcas del grupo: lo que queda de harina se ve
 export const flourLeft = (flags) => (flags.has('barco:hablado') ? 'lleno' : flags.has('aldea:saqueada') ? 'falta' : 'poco');
+const DOOR_SEEN = 180;   // la hoja de una puerta, más lejos, no llega a verse
 const HAMLET_SEEN = 520; // un caserío más lejos que esto no se dibuja: la bruma ya se lo ha tragado
 const DOOR_OPENS = 2.6;  // la puerta se abre al acercarse alguien
 
@@ -68,22 +69,32 @@ export function addVillage(scene, sets) {
   const towns = new Map(HAMLETS.map((t) => [t.id, skipWhenHidden(still(new THREE.Group()))]));
   for (const g of towns.values()) scene.add(g);
   const placeOf = (o) => towns.get(o.town) ?? scene;
+  // Lo de fuera de un caserío (sus casas y su patio) va junto en unas pocas mallas, una por material: suelto costaría cuatro
+  // veces más dibujarlo. Por eso las paredes y los tejados del mismo color comparten material
+  const shells = new Map(HAMLETS.map((t) => [t.id, new Batch(M.paint)]));
+  const shared = new Map();
+  const same = (kind, [type, color], make) => {
+    const k = `${kind} ${type} ${color}`;
+    if (!shared.has(k)) shared.set(k, make());
+    return shared.get(k);
+  };
 
   // ---------------- Casas ----------------
   const houses = HOUSES.map((h) => {
     const y = houseBase(h);
     const scene = placeOf(h);
-    const W = metric(WALLS[h.wall[0]][0], WALLS[h.wall[0]][1], { color: tint(WALLS[h.wall[0]][0], h.wall[1]) });
+    const shell = shells.get(h.town) ?? outside;
+    const W = same('pared', h.wall, () => metric(WALLS[h.wall[0]][0], WALLS[h.wall[0]][1], { color: tint(WALLS[h.wall[0]][0], h.wall[1]) }));
     const [set, meters, extra] = ROOFS[h.roof[0]];
-    const R = metric(set, meters, { color: tint(set, h.roof[1]), roughness: 1, ...extra });
-    chimneys.push(...buildHouse(outside, inside, h, M, W, R, y));
+    const R = same('tejado', h.roof, () => metric(set, meters, { color: tint(set, h.roof[1]), roughness: 1, ...extra }));
+    chimneys.push(...buildHouse(shell, inside, h, M, W, R, y));
     const furnish = ([type, x, z, turn, color]) => {
       inside.at(h.x + x, y + FLOOR, h.z + z, (turn * Math.PI) / 2);
       BUILD[type](inside, M, h.h - FLOOR, color);
     };
     const drafts = h.id === WALL_CHART.house ? h.inside.filter(([t]) => t === 'mapa') : []; // va aparte: se quita al final
     h.inside.filter((f) => !drafts.includes(f)).forEach(furnish);
-    scene.add(still(outside.build()));
+    if (shell === outside) scene.add(still(outside.build()));
     const rooms = skipWhenHidden(still(inside.build({ shadow: false })));
     scene.add(rooms);
     if (drafts.length) {
@@ -109,10 +120,11 @@ export function addVillage(scene, sets) {
   const spots = addYard(outside, M);
   scene.add(still(outside.build()));
   const hamletLamps = HAMLETS.flatMap((t) => {
-    const lights = addYard(outside, M, t.id);
-    towns.get(t.id).add(still(outside.build()));
+    const lights = addYard(shells.get(t.id), M, t.id);
+    towns.get(t.id).add(still(shells.get(t.id).build()));
     return lights;
   });
+  addBridge(outside, M);
   const pierLamps = addPier(outside, M);
   scene.add(still(outside.build()));
   const boats = PIER.boats.map((B, i) => {
@@ -150,7 +162,7 @@ export function addVillage(scene, sets) {
       M.glass.emissiveIntensity = 0.12 + n * 1.6;
       M.pane.emissiveIntensity = 0.95 - n * 0.9;
     },
-    showAll() { for (const g of towns.values()) g.visible = true; for (const s of houses) s.rooms.visible = true; for (const g of Object.values(stock)) g.visible = true; wallChart.showAll(); },
+    showAll() { for (const g of towns.values()) g.visible = true; for (const s of houses) s.rooms.visible = s.door.frame.visible = true; for (const g of Object.values(stock)) g.visible = true; wallChart.showAll(); },
     // people: posiciones de quienes abren puertas (jugadores y vecinos). session: la partida. rain: ¿caen gotas?
     update(dt, time, me, people, session, rain = false) {
       const left = flourLeft(session.flags);
@@ -163,6 +175,7 @@ export function addVillage(scene, sets) {
         const d = Math.hypot(me.x - s.h.x, me.z - s.h.z);
         if (d < bestD) { best = s; bestD = d; }
         if (d < 80) s.door.update(dt, people);
+        s.door.frame.visible = d < DOOR_SEEN;
         // las ventanas son opacas desde fuera: con la puerta cerrada, dentro no hay nada que ver
         if (s.h.id === WALL_CHART.house) wallChart.update(dt, session, d < INSIDE_SEEN);
         s.rooms.visible = d < INSIDE_SEEN && (s.door.open > 0.001 || houseAt(me.x, me.z) === s.h);
@@ -210,8 +223,8 @@ function addDoor(scene, h, y, M) {
   for (const s of [-1, 1]) b.ball(0.05, '#c9a25a', w - 0.12, 1, s * 0.09);
   hinge.add(b.build());
   frame.add(hinge);
-  scene.add(frame);
-  const door = { open: 0 };
+  scene.add(skipWhenHidden(frame));
+  const door = { open: 0, frame };
   door.update = (dt, people) => {
     const near = people.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < DOOR_OPENS);
     if (!near && door.open < 0.001) return;

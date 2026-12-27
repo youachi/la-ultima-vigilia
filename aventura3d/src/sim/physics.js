@@ -176,7 +176,7 @@ export class Physics {
 // Mueve un cuerpo (dx, dz) en horizontal y aplica gravedad, suelo y agua.
 // Opciones: canSwim (Maren sí; los enemigos no) y avoidWater (los enemigos no se meten).
 // Devuelve la velocidad vertical al aterrizar (negativa) o 0 si no ha aterrizado.
-export function moveBody(phys, b, dx, dz, dt, { canSwim = false, avoidWater = false } = {}) {
+export function moveBody(phys, b, dx, dz, dt, { canSwim = false, avoidWater = false, slides = true } = {}) {
   const p = b.pos;
 
   // 1) Horizontal, eje por eje, sin subir laderas demasiado empinadas
@@ -236,8 +236,8 @@ export function moveBody(phys, b, dx, dz, dt, { canSwim = false, avoidWater = fa
     }
   }
 
-  // 3) En una ladera demasiado empinada no te puedes quedar: resbalas hacia abajo
-  if (b.onGround && p.y - terrainHeight(p.x, p.z) < 0.05) {
+  // 3) En una ladera demasiado empinada no te puedes quedar: resbalas hacia abajo (vecinos y animales no se meten en ellas: slides false ahorra mirarlo)
+  if (slides && b.onGround && p.y - terrainHeight(p.x, p.z) < 0.05) {
     const s = slopeAt(p.x, p.z);
     if (s.mag > MAX_SLOPE * 1.05) {
       p.x -= (s.dx / s.mag) * 5 * dt;

@@ -53,6 +53,7 @@ export class NetSession {
     this.collected = new Set();
     this.kills = {};
     this.coins = 0;
+    this.meat = 0;
     this.hours = 9.5;
     this.rain = 0;       // ver sim/weather.js
     this.candles = 0;    // ver sim/vigil.js
@@ -162,6 +163,7 @@ export class NetSession {
     if (this.buffer.length > 40) this.buffer.shift();
     if (s.i) this.pickups = s.i.map(decodePickup);
     this.coins = s.c;
+    this.meat = s.x ?? 0;
     this.hours = s.h;
     this.rain = s.w ?? 0;
     this.candles = s.v ?? 0;
@@ -310,6 +312,7 @@ export class NetSession {
   call(aim) { this.connection.send({ k: 'call', aim }); } // avisar al grupo (sim/call.js)
   journey(id) { this.connection.send({ k: 'journey', id }); }
   rest(to) { this.connection.send({ k: 'rest', ...(to && { to }) }); }
+  eat() { this.connection.send({ k: 'eat' }); }
   buy(id) { this.connection.send({ k: 'buy', id }); }
   respawn() {}            // en línea lo decide el servidor
   start() { this.connection.send({ k: 'start' }); }

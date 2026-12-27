@@ -35,6 +35,7 @@ export class LocalSession {
   get collected() { return this.sim.collected; }
   get kills() { return this.sim.kills; }
   get coins() { return this.sim.coins; }
+  get meat() { return this.sim.meat; }
   get hours() { return this.sim.hours; }
   get rain() { return this.sim.weather.level; }
   get candles() { return this.sim.candles; }
@@ -55,6 +56,7 @@ export class LocalSession {
   journey(id) { return this.sim.journey(this.me, id); }
   rest(to) { return this.sim.rest(this.me, to); }
   buy(id) { this.sim.buy(this.me, id); }
+  eat() { return this.sim.eat(this.me); }
   setMark(at) { if (at) this.marks.set(this.id, at); else this.marks.delete(this.id); }
   endTalk(cancel) { this.sim.endTalk(this.me, cancel); }
 

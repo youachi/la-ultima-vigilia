@@ -29,12 +29,14 @@ after(() => server?.close());
 
 const spots = (meet) => MEETINGS[meet].who.map((id) => NPCS.find((n) => n.id === id).day.find((d) => d.meet === meet));
 const hourOf = (meet) => Math.max(...spots(meet).map((d) => d.from)) + 0.6; // ya han llegado todos
+// en los caseríos, a un paso de los dos
+const standBy = (meet) => beside[meet] ?? [spots(meet)[0].at[0] + 1.1, spots(meet)[0].at[1] + 2];
 const beside = { camino: [3.6, 25.4], lumbre: [7.4, 31.5] };
 
 // Partida con Maren junto a un corrillo, a su hora
 function near(meet, flags = [], save = null) {
   const sim = new Simulation({ phys: makePhysics(), save });
-  const p = sim.addPlayer({ name: 'Maren', pos: { x: beside[meet][0], z: beside[meet][1] } });
+  const p = sim.addPlayer({ name: 'Maren', pos: { x: standBy(meet)[0], z: standBy(meet)[1] } });
   for (const f of flags) sim.setFlag(f);
   sim.hours = hourOf(meet);
   sim.timeSpeed = 0; // que no se vayan a casa a mitad de la prueba
@@ -122,10 +124,10 @@ test('hablan de lo que ha pasado de verdad', () => {
 });
 
 test('sin noticias la aldea no se queda muda: hablan de lo de diario y no repiten hasta haberlo contado todo', () => {
-  for (const [meet, flags] of [['camino', []], ['lumbre', []], ['camino', ['faro', 'poniente']], ['lumbre', ['faro', 'poniente']]]) {
+  for (const [meet, flags] of [['camino', []], ['lumbre', []], ['portazgo', []], ['tejos', []], ['camino', ['faro', 'poniente']], ['lumbre', ['faro', 'poniente']]]) {
     const { sim } = near(meet, [...flags, ...CHATS.map(heardFlag)]);
     const ready = DAILY.filter((c) => c.meet === meet && !(c.needs ?? []).some((q) => !flags.includes(q.flag)) && !(c.not ?? []).some((q) => flags.includes(q.flag)));
-    assert.ok(ready.length >= 4, `${meet}: solo hay ${ready.length} charlas`);
+    assert.ok(ready.length >= (meet in beside ? 4 : 3), `${meet}: solo hay ${ready.length} charlas`);
     const heard = listen(sim, ready.length * 2 * 40).filter((e) => e.endsWith(':0')).map((e) => e.slice(0, -2));
     const round = heard.slice(0, ready.length);
     assert.deepEqual([...round].sort(), ready.map((c) => c.id).sort(), `${meet}: repiten antes de contarlo todo`);

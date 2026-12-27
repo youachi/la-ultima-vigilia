@@ -1,4 +1,4 @@
-// Los caseríos: cuatro aldeas pequeñas repartidas por la isla, como DATOS. Se juntan con Halmar en village-data.js, así que
+// Los caseríos: aldeas pequeñas repartidas por la isla, como DATOS. Aquí, los cuatro primeros; el resto, en hamlets-more-data.js. Se juntan con Halmar en village-data.js, así que
 // casas, huertos y objetos funcionan igual que allí. Sus vecinos: neighbors-data.js. Sus animales: wildlife-data.js.
 //
 //   x, z:   el centro, un claro donde no hay nada (los vecinos pasan por él para ir de un sitio a otro)
@@ -8,6 +8,8 @@
 //   pens:   corrales (como un huerto, pero sin sembrar)
 //
 // Para añadir otro: copia uno y busca un sitio llano. Los árboles y las rocas que estorben se quitan solos.
+
+import { MORE_HAMLETS } from './hamlets-more-data.js';
 
 export const HAMLETS = [
   { // pastores
@@ -130,6 +132,7 @@ export const HAMLETS = [
     ],
     props: [{ type: 'lamp', x: 5, z: -8.6 }, { type: 'sign', x: -18, z: -1.6 }, { type: 'barrel', x: 7.4, z: -11 }],
   },
+  ...MORE_HAMLETS,
 ];
 
 // De metros desde el centro a metros de la isla
@@ -140,29 +143,33 @@ export const HAMLET_HOUSES = all('houses');
 export const HAMLET_GARDENS = [...all('gardens'), ...all('pens', { pen: true })];
 export const HAMLET_YARD = all('yard');
 export const HAMLET_PROPS = HAMLETS.flatMap((h) => move(h, h.props).map((p) => (p.type === 'sign' ? { ...p, text: h.name } : p)));
-export const LANES = HAMLETS.map((h) => h.lane);
+export const LANES = HAMLETS.map((h) => h.lane).filter((l) => l.length); // los que están al pie de un camino no lo necesitan
 export const LANE_WIDTH = 2.2;
 
 export const hamlet = (id) => HAMLETS.find((h) => h.id === id);
 
-// Distancia (m) al caminito más cercano
-export function laneDistance(x, z) {
+// Distancia (m) al caminito más cercano. Con "far", los tramos que estén más lejos ni se miran (es mucho más rápido)
+const PIECES = LANES.flatMap((lane) => lane.slice(1).map(([bx, bz], i) => {
+  const [ax, az] = lane[i];
+  return { ax, az, dx: bx - ax, dz: bz - az, len2: (bx - ax) ** 2 + (bz - az) ** 2, x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) };
+}));
+export function laneDistance(x, z, far = Infinity) {
   let best = Infinity;
-  for (const lane of LANES) {
-    for (let i = 1; i < lane.length; i++) {
-      const [ax, az] = lane[i - 1];
-      const dx = lane[i][0] - ax;
-      const dz = lane[i][1] - az;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-      best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
-    }
+  for (const p of PIECES) {
+    if (x < p.x0 - far || x > p.x1 + far || z < p.z0 - far || z > p.z1 + far) continue;
+    const t = Math.max(0, Math.min(1, ((x - p.ax) * p.dx + (z - p.az) * p.dz) / p.len2));
+    best = Math.min(best, Math.hypot(x - p.ax - p.dx * t, z - p.az - p.dz * t));
   }
   return best;
 }
 
+// Rellanos sueltos para las casas nuevas de Halmar, que caen donde empieza la cuesta
+const TERRACES = [{ x: -22.8, z: 41.4, y: 4.5, flat: 5, edge: 11 }, { x: 14, z: 54, y: 4.45, flat: 4.6, edge: 9 }, { x: -9.4, z: 60, y: 3.95, flat: 4.4, edge: 7.6 }];
+const LEVEL = [...HAMLETS, ...TERRACES];
+
 // Altura del suelo en (x, z) una vez aplanados los caseríos; h: la que había
 export function hamletHeight(x, z, h) {
-  for (const p of HAMLETS) {
+  for (const p of LEVEL) {
     const dx = x - p.x;
     const dz = z - p.z;
     if (Math.abs(dx) > p.edge || Math.abs(dz) > p.edge) continue;
@@ -173,4 +180,4 @@ export function hamletHeight(x, z, h) {
 }
 
 // ¿Está (x, z) en el llano de un caserío o en su caminito? Ahí no quedan árboles ni rocas
-export const onHamlet = (x, z, margin = 0) => HAMLETS.some((h) => Math.hypot(x - h.x, z - h.z) < h.flat + margin) || laneDistance(x, z) < LANE_WIDTH / 2 + 1 + margin;
+export const onHamlet = (x, z, margin = 0) => HAMLETS.some((h) => Math.hypot(x - h.x, z - h.z) < h.flat + margin) || laneDistance(x, z, LANE_WIDTH / 2 + 1 + margin) < LANE_WIDTH / 2 + 1 + margin;

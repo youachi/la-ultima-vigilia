@@ -25,7 +25,8 @@ export const isDark = (hours) => hours >= DUSK || hours < DAWN;
 
 // Dónde se pone cada vecino: en arco delante del candelero, dejando el centro a quien juega. [metros, grados, por dónde va]
 const PLACES = { odon: [3, -82], mirta: [2.9, -46], brisa: [2.5, 30], ilen: [3.1, 54], nilo: [3, 86, [[-3, 33.5]]],
-  vega: [4.4, -30], marcial: [4.5, 20], baltasar: [4.4, 72] }; // y detrás, los que llegaron después
+  vega: [4.4, -30], marcial: [4.5, 20], baltasar: [4.4, 72],
+  matilde: [5.6, -18], teodoro: [5.8, 7], leandro: [5.6, 38], adela: [5.8, 57] }; // y detrás, los que llegaron después
 export const WATCH = Object.fromEntries(Object.entries(PLACES).map(([id, [r, deg, via = []]]) => {
   const a = (deg * Math.PI) / 180;
   const [dx, dz] = [Math.cos(a) * r, Math.sin(a) * r];

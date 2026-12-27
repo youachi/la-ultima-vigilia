@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { WORLD } from './sim/world-data.js';
 import { GARDENS, YARD, PIER } from './sim/village-data.js';
+import { BRIDGE } from './sim/hamlets-more-data.js';
 import { gardenFences } from './sim/village.js';
 import { terrainHeight } from './sim/terrain.js';
 
@@ -121,6 +122,41 @@ const THINGS = {
   wool(b, M) { // sacas de lana
     for (const [x, y, z, r] of [[-0.42, 0.34, 0, 0.44], [0.42, 0.34, 0.08, 0.42], [0, 0.75, 0.02, 0.36]]) b.ball(r, '#c9c1ad', x, y, z, [1, 0.82, 1.05]).cyl(0.07, 0.1, 0.12, '#a99f88', x, y + r * 0.82, z, null, 8);
   },
+  kiln(b, M) { // carbonera (u horno de barro): una loma de tierra tapada, con la boca negra
+    b.ball(1.5, '#4a3f33', 0, 0.12, 0, [1, 1.05, 1]).cyl(0.3, 0.36, 0.4, '#3a3129', 0, 1.68, 0, null, 10);
+    b.cyl(0.36, 0.36, 0.3, '#14100d', 0, 0.42, 1.36, [Q - 0.25, 0, 0], 12);
+    for (let i = 0; i < 16; i++) b.add(new THREE.IcosahedronGeometry(0.17, 0), i % 3 ? M.stone : '#5a4c3c', Math.cos(i * 0.393) * 1.5, 0.08, Math.sin(i * 0.393) * 1.5, [i, i * 2, 0]);
+    for (let i = 0; i < 6; i++) b.cyl(0.06, 0.08, 1.5, M.bark, Math.cos(i * 1.05 + 0.5) * 1.05, 0.95, Math.sin(i * 1.05 + 0.5) * 1.05, [-Math.sin(i * 1.05 + 0.5) * 0.75, 0, Math.cos(i * 1.05 + 0.5) * 0.75], 6);
+  },
+  salt(b, M) { // sal amontonada sobre unas tablas
+    b.box(2.6, 0.08, 1.6, M.planks, 0, 0.05, 0);
+    for (const [x, z, r] of [[-0.62, 0.1, 0.66], [0.62, -0.12, 0.6]]) b.add(new THREE.ConeGeometry(r, r * 1.15, 14), '#d6d3cb', x, 0.08 + r * 0.57, z);
+    b.box(0.05, 1.3, 0.05, M.wood, 1.15, 0.66, 0.45, [0.3, 0, 0.1]).box(0.26, 0.05, 0.3, M.wood, 1.2, 0.12, 0.62, [0.5, 0, 0]);
+  },
+  stall(b, M) { // un puesto con toldo
+    b.box(2.4, 0.08, 0.9, M.wood, 0, 0.86, 0.1).box(2.3, 0.5, 0.05, M.planks, 0, 0.58, 0.52);
+    for (const x of [-1.2, 1.2]) for (const z of [-0.55, 0.55]) b.box(0.08, z < 0 ? 2.3 : 2, 0.08, M.darkWood, x, z < 0 ? 1.15 : 1, z);
+    for (let i = 0; i < 6; i++) b.box(0.44, 0.03, 1.5, i % 2 ? '#8a8069' : '#5f3f38', -1.1 + i * 0.44, 2.18, 0.05, [0.22, 0, 0]);
+    for (let i = 0; i < 7; i++) b.ball(0.1, ['#7a5a34', '#5f7a4a', '#8a4b2c'][i % 3], -0.95 + i * 0.3, 0.98, 0.1 + (i % 2) * 0.2, [1, 0.8, 1]);
+    b.box(0.5, 0.3, 0.4, M.wood, -0.6, 0.16, -0.2);
+  },
+  pots(b) { // cacharros puestos a secar
+    const clay = ['#8a5a3c', '#7a4a30', '#9a6a48'];
+    for (let i = 0; i < 9; i++) {
+      const s = 0.8 + ((i * 5) % 4) * 0.12;
+      const [x, z] = [-0.7 + (i % 5) * 0.36, i < 5 ? -0.24 : 0.24];
+      b.cyl(0.14 * s, 0.09 * s, 0.2 * s, clay[i % 3], x, 0.1 * s, z).cyl(0.09 * s, 0.15 * s, 0.18 * s, clay[i % 3], x, 0.29 * s, z).cyl(0.11 * s, 0.08 * s, 0.06 * s, clay[(i + 1) % 3], x, 0.4 * s, z);
+    }
+  },
+  stones(b, M) { // sillares recién cortados
+    for (const [x, y, z, r] of [[-0.6, 0.23, -0.3, 0.05], [0.5, 0.23, -0.28, -0.06], [-0.1, 0.23, 0.4, 0.1], [-0.15, 0.68, -0.2, 0.2]]) b.box(0.95, 0.45, 0.6, M.stone, x, y, z, [0, r, 0]);
+    b.box(0.05, 1.1, 0.05, M.wood, 0.98, 0.52, 0.35, [0, 0, 0.3]).box(0.24, 0.13, 0.13, M.iron, 0.82, 1.06, 0.35, [0, 0, 0.3]);
+  },
+  scarecrow(b, M) {
+    b.box(0.07, 1.8, 0.07, M.darkWood, 0, 0.9, 0).box(1.4, 0.06, 0.06, M.darkWood, 0, 1.32, 0);
+    b.cyl(0.17, 0.3, 0.75, '#5a5044', 0, 1.05, 0, null, 8).box(0.5, 0.14, 0.12, '#5a5044', -0.42, 1.3, 0).box(0.5, 0.14, 0.12, '#5a5044', 0.42, 1.3, 0);
+    b.ball(0.16, '#a3916a', 0, 1.62, 0).cyl(0.28, 0.3, 0.03, '#6d5c3a', 0, 1.73, 0, null, 12).cyl(0.12, 0.17, 0.16, '#6d5c3a', 0, 1.82, 0, null, 10);
+  },
   beached(b, M) {
     b.add(hull(4.2, 1.6, 0.62), M.hull, 0, 0.82, 0, [Math.PI, 0, 0]);
     for (const z of [-1, 1]) b.box(1.9, 0.12, 0.14, M.darkWood, 0, 0.25, z);
@@ -235,6 +271,19 @@ export function addYard(b, M, town) {
   for (const p of YARD.filter(mine)) { b.at(p.x, terrainHeight(p.x, p.z), p.z); THINGS[p.type](b, M); }
   for (const g of GARDENS.filter(mine)) { garden(b, M, g); for (const f of gardenFences(g)) fence(b, M, f); }
   return lamps;
+}
+
+// La pasarela del río alto: tablas, vigas, patas y pasamanos de cuerda
+export function addBridge(b, M) {
+  const { x0, x1, z, width, top } = BRIDGE;
+  for (let x = x0 + 0.15, i = 0; x < x1; x += 0.3, i++) b.at(x, top - 0.04, z).box(0.27, 0.07, width + ((i * 7) % 5) * 0.035, M.planks, 0, 0, ((i * 3) % 4) * 0.02 - 0.03, [0, ((i * 5) % 3) * 0.01, 0]);
+  b.at((x0 + x1) / 2, top - 0.17, z);
+  for (const s of [-1, 1]) b.box(x1 - x0, 0.18, 0.16, M.darkWood, 0, 0, s * (width / 2 - 0.25));
+  for (let x = x0 + 0.3; x < x1 + 0.1; x += 3.54) for (const s of [-1, 1]) {
+    const foot = Math.min(top - 0.3, terrainHeight(x, z + s * width / 2)) - 0.5;
+    b.at(x, 0, z + s * (width / 2 + 0.06)).cyl(0.09, 0.11, top + 1.05 - foot, M.darkWood, 0, (top + 1.05 + foot) / 2, 0, null, 8);
+    if (x + 3.54 < x1 + 0.1) for (const h of [0.55, 0.95]) for (const k of [0, 1]) b.cyl(0.025, 0.025, 1.79, '#8a7a58', 0.885 + k * 1.77, top + h - 0.05, 0, [0, 0, Q + (k ? 0.06 : -0.06)], 5);
+  }
 }
 
 export function addPier(b, M) {

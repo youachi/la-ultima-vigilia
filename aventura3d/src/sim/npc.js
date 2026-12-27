@@ -8,6 +8,8 @@ import { shortestAngle } from './player.js';
 const LOOK_AT_DISTANCE = 5; // a esta distancia se giran para mirarte
 const SEEN = 120;           // más lejos no los ve nadie: no hace falta que anden
 const WELL = { x: 0, z: 30, r: 1.9 }; // el pozo de la plaza: hay que rodearlo
+const REST = 14;            // segundos que descansa un caminante en cada punta
+const IDLE_CHECK = 12;      // quieto, su sitio solo se repasa uno de cada tantos pasos
 const HURRY = 1.9;         // cuánto más deprisa van a esconderse, o a ponerse a cubierto
 const STUCK = 2.5;          // segundos sin avanzar antes de saltarse un punto del camino
 
@@ -60,6 +62,9 @@ export class NpcState {
     this.spot = null;     // fila de su día en la que está (o hacia la que va)
     this.route = [];      // puntos que le quedan para llegar
     this.stuckT = 0;
+    this.idle = 0;        // pasos que lleva quieto
+    this.pause = 4;       // caminantes: lo que descansa antes de dar la vuelta (spot.path)
+    this.back = false;    // ...y si ahora le toca volver
     this.target = null;   // punto al que camina paseando
     this.waitT = Math.random() * 3;
     this.speed = 0;
@@ -84,7 +89,40 @@ export class NpcState {
     if (this.spot.face !== undefined) this.facing = this.spot.face;
     this.home = { x, z };
     this.route = [];
+    this.back = false;
     this.target = null;
+  }
+
+  // Un caminante emprende el camino, o la vuelta
+  stroll(dt) {
+    this.pause -= dt;
+    if (this.pause > 0) return;
+    const { path } = this.spot;
+    this.route = (this.back ? [...path].reverse() : path).slice(1).map(([x, z]) => ({ x, z }));
+    this.back = !this.back;
+    this.pause = REST;
+  }
+
+  // Lo mismo sin que nadie mire: avanza en línea recta, sin chocar con nada
+  strollUnseen(dt) {
+    let far = (this.def.speed ?? 1.4) * dt;
+    while (far > 0 && this.route.length) {
+      const [p] = this.route;
+      const d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z);
+      if (d <= far) { Object.assign(this.pos, { x: p.x, z: p.z }); this.route.shift(); } else {
+        this.pos.x += ((p.x - this.pos.x) / d) * far;
+        this.pos.z += ((p.z - this.pos.z) / d) * far;
+      }
+      far -= d;
+    }
+    this.pos.y = this.phys.standAt(this.pos.x, this.pos.z);
+  }
+
+  // De donde esté en su camino, de vuelta al principio
+  wayBack(path) {
+    let near = 0;
+    path.forEach(([x, z], i) => { if (Math.hypot(x - this.pos.x, z - this.pos.z) < Math.hypot(path[near][0] - this.pos.x, path[near][1] - this.pos.z)) near = i; });
+    return path.slice(0, near + 1).reverse().map(([x, z]) => ({ x, z }));
   }
 
   update(dt, players, hours, rain = false) {
@@ -101,17 +139,22 @@ export class NpcState {
     this.hurry = this.alarm || (rain && !spot.from && !this.vigil);
     if (spot !== this.spot) {
       const first = !this.spot;
-      if (!first) this.route = routeBetween({ at: [this.pos.x, this.pos.z], via: this.route.length ? [] : this.spot.via }, spot);
+      const from = this.spot;
+      if (!first && from.path) this.route = [...this.wayBack(from.path), ...routeBetween(from, spot)];
+      else if (!first) this.route = routeBetween({ at: [this.pos.x, this.pos.z], via: this.route.length ? [] : this.spot.via }, spot);
       this.spot = spot;
       this.home = { x: spot.at[0], z: spot.at[1] };
       this.target = null;
       if (first) this.settle();
     }
     if (dist > SEEN) {
-      if (this.route.length) this.settle();
+      if (spot.path) { // un caminante sigue su camino aunque nadie lo vea
+        if (!this.route.length) this.stroll(dt); else this.strollUnseen(dt);
+      } else if (this.route.length) this.settle();
       this.speed = 0;
       return;
     }
+    if (spot.path && !this.route.length && !this.talking) this.stroll(dt);
     let vx = 0;
     let vz = 0;
 
@@ -144,9 +187,13 @@ export class NpcState {
       }
     } else if (this.spot.face !== undefined) this.turnTowards(this.spot.face, dt, 3);
 
+    // Quieto y en el suelo no hay nada que calcular; de vez en cuando se comprueba que siga bien puesto
+    this.idle = vx || vz ? 0 : this.idle + 1;
+    if (this.idle % IDLE_CHECK && this.body.onGround) { this.speed = 0; return; }
+
     const bx = this.pos.x;
     const bz = this.pos.z;
-    moveBody(this.phys, this.body, vx * dt, vz * dt, dt, { avoidWater: true });
+    moveBody(this.phys, this.body, vx * dt, vz * dt, dt, { avoidWater: true, slides: false });
     const moved = Math.hypot(this.pos.x - bx, this.pos.z - bz);
     if (this.target && moved < Math.hypot(vx, vz) * dt * 0.3) {
       this.target = null; // atascado (con el pozo, una casa...): elige otro sitio

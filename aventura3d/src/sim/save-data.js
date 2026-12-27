@@ -2,6 +2,7 @@
 // (partida de grupo). Nunca nos fiamos de lo guardado: puede ser de una versión antigua del
 // mapa o estar estropeado. Se repara lo que se pueda y se descarta lo que no tenga sentido.
 
+import { MAX_MEAT } from './bag.js';
 import { GAME } from './wildlife-data.js';
 import { WORLD } from './world-data.js';
 import { PLAYER as P, MAX_NAMES } from './config.js';
@@ -67,6 +68,7 @@ export function cleanSave(data) {
     pos: okPos ? { x, z } : { ...WORLD.start },
     hp: int(data.hp, 2, P.maxHp + 2 * hearts, P.maxHp),
     coins: int(data.coins, 0, 9999, 0),
+    ...(int(data.meat, 0, MAX_MEAT, 0) > 0 && { meat: int(data.meat, 0, MAX_MEAT, 0) }),
     collected: strings(data.collected),
     talked: strings(data.talked),
     flags,

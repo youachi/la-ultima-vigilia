@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { makePhysics } from './helpers/harness.mjs';
 import { HOUSES, GARDENS, PIER, FURNITURE, FIRES } from '../src/sim/village-data.js';
 import { doorPoint, houseAt, houseBase, FLOOR } from '../src/sim/village.js';
+import { terrainHeight } from '../src/sim/terrain.js';
 import { NPCS } from '../src/sim/npcs-data.js';
 import { NpcState, spotAt } from '../src/sim/npc.js';
 import { moveBody, safeSpot } from '../src/sim/physics.js';
@@ -34,6 +35,13 @@ test('se puede entrar en todas las casas y volver a salir', () => {
     assert.equal(houseAt(body.pos.x, body.pos.z), h);
     assert.ok(Math.abs(body.pos.y - houseBase(h) - FLOOR) < 0.05, `${h.id}: no pisa el suelo de la casa (${body.pos.y})`);
     assert.ok(walk(body, doorPoint(h, 1.5)) < 0.3, `${h.id}: no se puede salir`);
+  }
+});
+
+test('el terreno no asoma por el suelo de ninguna casa ni la deja en el aire', () => {
+  for (const h of HOUSES) for (const a of [-0.5, 0, 0.5]) for (const b of [-0.5, 0, 0.5]) {
+    const up = terrainHeight(h.x + a * h.w, h.z + b * h.d) - houseBase(h);
+    assert.ok(up < FLOOR + 0.02 && up > -0.7, `${h.id}: el suelo está a ${up.toFixed(2)} m`);
   }
 });
 

@@ -25,6 +25,7 @@
       <div id="team" hidden></div>
       <div id="top-right">
         <div id="coins"><span class="coin-icon"></span><span id="coin-count">0</span></div>
+        <div id="meat" hidden><i class="bag-icon carne"></i><span id="meat-count">0</span><kbd id="meat-key">X</kbd></div>
         <div id="quest"><b>Objetivo</b><span id="quest-text"></span><small id="quest-help" hidden></small><small id="quest-mark" hidden></small></div>
         <div id="challenge" hidden><b id="challenge-name"></b><span id="challenge-text"></span></div>
         <div id="ping" hidden></div>
@@ -140,6 +141,7 @@
         <p id="pause-note"></p>
         <button id="btn-resume" class="main">Seguir jugando</button>
         <button id="btn-pause-map">Mapa y misiones</button>
+        <button id="btn-pause-bag">Mochila</button>
         <button id="btn-pause-options">Opciones</button>
         <button id="btn-pause-copy" hidden>Copiar el enlace para invitar</button>
         <button id="btn-leave" class="quiet">Guardar y salir al título</button>
@@ -205,6 +207,15 @@
         <div id="rest-list" class="buttons"></div>
         <button id="btn-rest-travel">Viajar a otra hoguera</button>
         <button id="btn-rest-close" class="main">Levantarse</button>
+      </div>
+    </div>
+
+    <div id="bag-screen" class="overlay menu" hidden>
+      <div class="panel">
+        <h3>Mochila</h3>
+        <div id="bag-hearts"></div>
+        <div id="bag-list"></div>
+        <button id="btn-bag-close" class="main">Cerrar</button>
       </div>
     </div>
 

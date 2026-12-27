@@ -9,15 +9,15 @@ export const PAD = {
   12: 'menuUp', 13: 'menuDown', 14: 'menuLeft', 15: 'menuRight',
 };
 const NAMES = {
-  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', '↑'],
-  play: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', '↑'],
+  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', '↑', '↓'],
+  play: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', '↑', '↓'],
 };
 
 // Los de PlayStation se conocen por el fabricante (054c) o por el nombre; el resto se rotula como Xbox
 export const padKind = (id = '') => (/054c|dualsense|dualshock|playstation/i.test(id) ? 'play' : 'xbox');
 
 // Lo que hace un botón de los menús mientras se juega
-export const PLAYING = { menuUp: 'call' };
+export const PLAYING = { menuUp: 'call', menuDown: 'eat' };
 
 let using = null; // 'xbox', 'play' o null (teclado y ratón)
 export const usingPad = () => using !== null;

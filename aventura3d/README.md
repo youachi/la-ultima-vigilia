@@ -145,11 +145,21 @@ menos si lo robaron, lleno desde que se habla con la patrona del barco. Mientras
 y los cuervos giran encima. Si los vences y te acercas, te sigue: llévala andando a la aldea. No pasa junto a enemigos ni viaja por
 las hogueras. Son tres; en la aldea, cada una cura del todo una vez al día. Datos y reglas en [src/sim/flock.js](src/sim/flock.js).
 
-**Los caseríos.** Cuatro grupos de casas fuera de Halmar, con su camino, su corral y su gente: Los Rediles (ovejas), Tala Honda
-(leña), Las Albarradas (cerdos) y La Vaguada (vacas y gallinas). Casas en [src/sim/hamlets-data.js](src/sim/hamlets-data.js),
-vecinos en [src/sim/neighbors-data.js](src/sim/neighbors-data.js). Para añadir otro, basta con copiar uno de los que hay.
+**Los caseríos.** Dieciséis grupos de casas fuera de Halmar, con su camino, su oficio, sus animales y su gente. Los cuatro
+primeros (Los Rediles, Tala Honda, Las Albarradas y La Vaguada) están en [src/sim/hamlets-data.js](src/sim/hamlets-data.js) y
+[src/sim/neighbors-data.js](src/sim/neighbors-data.js). Los otros doce, en [src/sim/hamlets-more-data.js](src/sim/hamlets-more-data.js),
+con casas hechas a partir de unos pocos modelos ([src/sim/house-kinds.js](src/sim/house-kinds.js)); sus vecinos, en
+[src/sim/neighbors-more-data.js](src/sim/neighbors-more-data.js). Al caer la tarde, dos de cada caserío se juntan a hablar
+([src/sim/gossip-more-data.js](src/sim/gossip-more-data.js)). Hay cuatro caminantes que van y vienen por los caminos (`path` en su
+día). Para añadir otro caserío, basta con copiar uno de los que hay.
 
-**Los animales.** Con E se acarician; con la espada, el arco o las bombas se cazan, y dejan carne que cura. Los del monte (ciervo,
+**La costa.** La isla era mayor: se le quitaron las zonas vacías sin mover nada de lo demás. Hasta dónde llega la tierra en cada
+dirección es la tabla `REACH` de [src/sim/coast-data.js](src/sim/coast-data.js); `tests/costa.test.mjs` avisa si algo se queda sin suelo.
+
+**La mochila.** I (o B) la abre: carne, monedas y lo que lleva Maren. La carne de los animales se guarda, hasta 99 piezas, y se come
+con X o desde la mochila: medio corazón cada una. La lleva todo el grupo y va en la partida guardada. Reglas en [src/sim/bag.js](src/sim/bag.js).
+
+**Los animales.** Con E se acarician; con la espada, el arco o las bombas se cazan, y dejan carne para la mochila. Los del monte (ciervo,
 conejo, zorro, pato) huyen: corriendo te notan de lejos, andando de más cerca y con lluvia menos. Si te quedas quieta un rato, se
 fían y vienen ellos. El jabalí rasca el suelo y embiste recto. Los de granja tienen dueño: matarlos se paga. A los perros y gatos
 no se les puede hacer daño, y un perro acariciado te sigue. Dos vecinas dan encargos: Rufina (tres jabalíes) y Nerea (acariciar

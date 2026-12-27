@@ -28,6 +28,7 @@ import { actionName } from './pad.js';
 import { LOOKS } from './looks.js';
 import { LESSONS } from './lessons.js';
 import { ELITES, BOSSES, isBoss, sizeOf } from './sim/elites-data.js';
+import { eatState } from './sim/bag.js';
 import { ANIMALS, pettedKinds } from './sim/wildlife-data.js';
 import { WAVE_TIME } from './sim/enemies.js';
 import { PLACES, place } from './sim/places-data.js';
@@ -72,7 +73,7 @@ const SLOW_SECONDS = 0.9;   // ...durante este rato (solo en solitario)
 const FOUND = 12;           // a esta distancia (m) de un compañero, quien llega tarde ya lo ha encontrado
 const FOE_BAR = 3.5;        // segundos que se ve la vida de un enemigo golpeado
 const HEAR = 14;            // a esta distancia los sonidos bajan a la mitad
-const MENUS = new Set(['title', 'online', 'lobby', 'pause', 'options', 'map', 'shop', 'rest', 'gameover', 'ending', 'chart']);
+const MENUS = new Set(['title', 'online', 'lobby', 'pause', 'options', 'map', 'shop', 'bag', 'rest', 'gameover', 'ending', 'chart']);
 const BEFORE_PLAYING = new Set(['title', 'online', 'lobby']);
 const OTHER_TAB = 'Has abierto esta partida en otra pestaña: sigue jugando allí.';
 const CANT_SAVE = 'No se puede guardar: el navegador no lo permite o no le queda sitio.';
@@ -121,6 +122,7 @@ export class Game {
     this.fightT = 0;        // segundos que quedan de música de combate
     this.onLeave = () => {}; // lo usa la partida en línea para despedirse
     this.cancelOnline = () => {}; // lo usa la partida en línea: olvida la entrada que esté en curso
+    this.onBag = () => {};   // y esto, la mochila
     this.onShop = () => {};  // lo usan los menús: enseña lo que vende Bram
     this.onPad = () => {};   // lo usan los menús para moverse con el mando
     this.cheats = new Cheats(this);
@@ -396,6 +398,8 @@ export class Game {
       case 'play':
         if (input.wasPressed('menu')) this.setState('pause');
         else if (input.wasPressed('map')) this.setState('map');
+        else if (input.wasPressed('bag')) this.setState('bag');
+        else if (input.wasPressed('eat')) this.eat();
         break;
       case 'pause':
         if (input.wasPressed('menu') || accept) this.setState('play');
@@ -406,6 +410,11 @@ export class Game {
       case 'shop':
         if (input.wasPressed('menu') || input.wasPressed('interact')) this.setState('play');
         else this.onShop();
+        break;
+      case 'bag':
+        if (input.wasPressed('menu') || input.wasPressed('bag')) this.setState('play');
+        else if (input.wasPressed('eat')) this.eat();
+        this.onBag();
         break;
       case 'rest':
         if (input.wasPressed('menu') || input.wasPressed('interact')) this.setState('play');
@@ -452,6 +461,12 @@ export class Game {
     if (block) { this.sfx.locked(); ui.toast(block); return; }
     this.setState('play');
     this.session.journey(id);
+  }
+
+  // Una pieza de carne de la mochila (sim/bag.js)
+  eat() {
+    const why = { vacia: 'No llevas carne. La dejan los animales al cazarlos.', lleno: 'No te hace falta: tienes toda la vida.' }[eatState(this.player, this.session)];
+    if (why) { this.sfx.locked(); ui.toast(why, 3000); } else this.session.eat();
   }
 
   // to: hasta cuándo (REST_TIMES), o null para curarse sin que pase el tiempo
@@ -667,7 +682,7 @@ export class Game {
         const i = this.npcs.findIndex((n) => n.id === e.npc);
         const { name, def } = this.npcs[i];
         this.startTalk(name, e.lines);
-        this.talkCamera.start(this.view.npcs[i].model.root.position, def.look.scale);
+        this.talkCamera.start(this.view.npcs[i]?.model.root.position ?? this.npcs[i].pos, def.look.scale);
       }
         break;
       case 'gossip': { // unos vecinos hablan entre ellos: se oye al pasar
@@ -925,6 +940,7 @@ export class Game {
       case 'snort': sfx.animal('jabali', Math.max(v, 0.3)); effects.dust(e.x, e.y, e.z, 7); break;
       case 'bark': sfx.animal('perro', v); break;
       case 'yelp': sfx.yelp(v); if (mine) ui.toast(e.kind === 'perro' ? 'El perro se aparta y te mira desde lejos.' : 'El gato bufa y se va.', 3500); break;
+      case 'eat': sfx.meat(v); if (mine) effects.sparkle(e.x, e.y, e.z, '#e0a070', 8); break;
       case 'slain': {
         const { owner, price } = ANIMALS[e.kind];
         sfx.enemyDie(v * 0.5);
@@ -989,6 +1005,7 @@ export class Game {
         const kind = e.kind;
         sfx[kind](v);
         effects.sparkle(e.x, e.y, e.z, { coin: '#ffcd75', heart: '#e0435a', light: '#fff2c0', meat: '#e0a070' }[kind], kind === 'light' ? 40 : 9);
+        if (kind === 'meat' && mine && !this.toldMeat) { this.toldMeat = true; ui.toast(`Carne a la mochila. ${actionName('eat')} para comer: medio corazón cada una.`, 5000); }
         if (kind === 'light') ui.showCard(...(e.flag === 'luz2'
           ? ['El ascua de Poniente', 'Tiembla cuando te acercas a la puerta, como si oyera a la otra. Su faro está justo encima.']
           : ['El ascua del faro', 'Arde sin consumirse. Hay que llevarla al faro de la colina.']));

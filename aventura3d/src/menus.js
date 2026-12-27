@@ -155,6 +155,9 @@ export function setupMenus({ game, online, input, quality }) {
   // ---------------- Pausa ----------------
   click('btn-resume', () => game.setState('play'));
   click('btn-pause-map', () => game.setState('map'));
+  click('btn-pause-bag', () => game.setState('bag'));
+  click('btn-bag-close', () => game.setState('play'));
+  game.onBag = () => ui.drawBag(game, () => game.eat());
   click('btn-pause-options', () => game.openOptions());
   click('btn-leave', () => game.leave());
   click('btn-map-close', () => game.setState('play'));
@@ -305,7 +308,7 @@ export function setupMenus({ game, online, input, quality }) {
   click('btn-options-back', () => game.closeOptions());
 
   // ---------------- Al cambiar de pantalla ----------------
-  const FIRST = { title: 'btn-new', online: 'online-name', lobby: 'btn-start', pause: 'btn-resume', options: 'btn-options-back', map: 'btn-map-close', shop: 'btn-shop-close', rest: 'btn-rest-close', gameover: 'btn-retry', ending: 'btn-ending', chart: 'btn-chart-close' };
+  const FIRST = { title: 'btn-new', online: 'online-name', lobby: 'btn-start', pause: 'btn-resume', options: 'btn-options-back', map: 'btn-map-close', shop: 'btn-shop-close', bag: 'btn-bag-close', rest: 'btn-rest-close', gameover: 'btn-retry', ending: 'btn-ending', chart: 'btn-chart-close' };
   ui.onScreen((name) => {
     stopListening();
     held.dir = null;
@@ -328,6 +331,7 @@ export function setupMenus({ game, online, input, quality }) {
     if (name === 'map') { $('btn-map-chart').hidden = !game.session.flags.has(CHART); forgetFires(); pointFire(null); hideCursor(); walking = true; showMap(); }
     if (name === 'rest') drawRest(game);
     if (name === 'shop') game.onShop();
+    if (name === 'bag') game.onBag();
     $(FIRST[name])?.focus();
   });
   setInterval(() => { if (game.state === 'map') showMap(); }, 500);
@@ -341,7 +345,7 @@ export function setupMenus({ game, online, input, quality }) {
 
   // ---------------- Mando ----------------
   // La cruceta (o el stick) salta de botón en botón; si se mantiene, sigue. A lo pulsa y B vuelve atrás.
-  const BACK = { online: 'btn-online-back', pause: 'btn-resume', options: 'btn-options-back', map: 'btn-map-close', shop: 'btn-shop-close', rest: 'btn-rest-close', chart: 'btn-chart-close' };
+  const BACK = { online: 'btn-online-back', pause: 'btn-resume', options: 'btn-options-back', map: 'btn-map-close', shop: 'btn-shop-close', bag: 'btn-bag-close', rest: 'btn-rest-close', chart: 'btn-chart-close' };
   const REPEAT_AFTER = 400; // ms
   const REPEAT_EVERY = 90;
   const held = { dir: null, next: 0 };

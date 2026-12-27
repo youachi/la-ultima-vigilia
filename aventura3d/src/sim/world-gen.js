@@ -13,7 +13,7 @@ import { ELITES } from './elites-data.js';
 import { villageSolids, onVillage } from './village.js';
 import { trailAt, volcanoHeight } from './volcano.js';
 import { onHamlet, hamletHeight } from './hamlets-data.js';
-import { terrainHeight, reliefHeight, slopeAt, fbm, roadDistance, riverDistance } from './terrain.js';
+import { terrainHeight, reliefHeight, seaCut, slopeAt, fbm, roadDistance, riverDistance } from './terrain.js';
 
 // Generador pseudoaleatorio con semilla (mulberry32)
 export function rng(seed) {
@@ -57,6 +57,7 @@ const inPlace = ({ x, z }, margin) => PLACES.some((p) => Math.abs(x - p.x) < 20 
   || onVillage(x, z, margin)
   || onHamlet(x, z, margin)
   || Object.values(ELITES).some((e) => Math.hypot(x - e.x, z - e.z) < 7 + margin); // y sitio para pelear con las criaturas fuertes
+const drowned = ({ x, z }) => seaCut(x, z) > 0.01; // lo que se llevó el mar
 const nearLight2 = ({ x, z }) => Math.hypot(x - WORLD.lighthouse2.x, z - WORLD.lighthouse2.z) < 15;
 // donde el volcán ha cambiado el suelo, o en su sendero
 const onVolcano = ({ x, z }) => Math.abs(volcanoHeight(x, z, reliefHeight(x, z)) - reliefHeight(x, z)) > 0.02 || trailAt(x, z).d < 4;
@@ -117,7 +118,7 @@ export function generateTrees() {
     if (!grid.has(k)) grid.set(k, []);
     grid.get(k).push(tree);
   }
-  return trees.filter((t) => !inPlace(t, 1.5) && !nearLight2(t) && !onVolcano(t)).map(settle);
+  return trees.filter((t) => !inPlace(t, 1.5) && !nearLight2(t) && !onVolcano(t) && !drowned(t)).map(settle);
 }
 
 // Alrededor de un caserío el suelo ha cambiado un poco: lo que queda se apoya en el de ahora
@@ -144,7 +145,7 @@ export function generateRocks() {
     rocks.push({ x, z, y, size, rotation: rand() * Math.PI * 2 });
   }
   // en una pared casi vertical se quedarían pegadas, con la base al aire. Se quitan al final para que las demás no cambien de sitio
-  return rocks.filter((r) => !inPlace(r, r.size * 0.8) && !nearLight2(r) && !onVolcano(r) && slopeAt(r.x, r.z).mag < STUCK).map(settle);
+  return rocks.filter((r) => !inPlace(r, r.size * 0.8) && !nearLight2(r) && !onVolcano(r) && !drowned(r) && slopeAt(r.x, r.z).mag < STUCK).map(settle);
 }
 
 // Altura inferior y superior de una pieza de ruina. Las que apoyan en el suelo se hunden

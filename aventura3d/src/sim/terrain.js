@@ -6,6 +6,7 @@ import { WORLD } from './world-data.js';
 import { DUNGEON } from './dungeon-data.js';
 import { PLACES, PAD } from './places-data.js';
 import { volcanoHeight } from './volcano.js';
+import { cutAt, reachAt, SHORE } from './coast-data.js';
 import { hamletHeight } from './hamlets-data.js';
 
 const SEED = WORLD.seed;
@@ -98,13 +99,24 @@ const pads = PLACES.map((p) => ({ x: p.x, z: p.z, y: null }));
 // Altura del terreno en (x, z)
 export function terrainHeight(x, z) {
   if (x > DUNGEON.minX) return DUNGEON.floor; // la cripta es una zona aparte con el suelo liso
+  const cut = seaCut(x, z);
+  if (cut === 1) return -9; // mar abierto: más de la mitad del cuadrado que se calcula al cargar
   let h = volcanoHeight(x, z, reliefHeight(x, z));
   // Hoyos rellenos hasta donde ya se puede salir de ellos
   for (const [fx, fz, r, y] of WORLD.fills) if (h < y && Math.hypot(x - fx, z - fz) < r) h = y;
-  return hamletHeight(x, z, h);
+  return hamletHeight(x, z, cut > 0 ? Math.min(h, lerp(h, -9, cut)) : h);
 }
 
-// Lo mismo sin el volcán ni los caseríos, que llegaron después: con esta altura se reparten los árboles y las rocas (world-gen.js),
+// Cuánto se ha comido el mar en (x, z): 0 nada, 1 todo (ver coast-data.js)
+export function seaCut(x, z) {
+  const d2 = x * x + z * z;
+  if (d2 < 90000) return 0;
+  const over = Math.sqrt(d2) - reachAt(x, z); // el ruido de la orilla solo hace falta en la propia orilla
+  if (over <= 0) return 0;
+  return over >= SHORE + 20 ? 1 : cutAt(x, z, fbm(x / 45 + 3, z / 45 - 8, 3));
+}
+
+// Lo mismo sin el volcán, los caseríos ni el recorte de la costa, que llegaron después: con esta altura se reparten los árboles y las rocas (world-gen.js),
 // para que siguieran todos en su sitio
 export function reliefHeight(x, z) {
   const h = naturalHeight(x, z);
@@ -176,7 +188,7 @@ function naturalHeight(x, z) {
 
   // Los caminos pasan siempre en seco: si cruzan una orilla o una charca, van por un terraplén
   if (h < 1.1) {
-    const rd = roadDistance(x, z);
+    const rd = roadDistance(x, z, 8);
     if (rd < 8) h = lerp(h, 1.1, 1 - smoothstep(2, 8, rd));
   }
 
@@ -196,10 +208,14 @@ export function slopeAt(x, z, height = terrainHeight) {
   return { dx, dz, mag: Math.hypot(dx, dz) };
 }
 
-// Distancia (m) desde (x, z) al camino más cercano
-export function roadDistance(x, z) {
+// Distancia (m) desde (x, z) al camino más cercano. Con "far", los que estén más lejos ni se miran (es mucho más rápido)
+const roadBoxes = WORLD.roads.map((road) => ({ road, x0: Math.min(...road.map((p) => p[0])), x1: Math.max(...road.map((p) => p[0])), z0: Math.min(...road.map((p) => p[1])), z1: Math.max(...road.map((p) => p[1])) }));
+export function roadDistance(x, z, far = Infinity) {
   let best = Infinity;
-  for (const road of WORLD.roads) best = Math.min(best, polylineDistance(road, x, z));
+  for (const { road, x0, x1, z0, z1 } of roadBoxes) {
+    if (x < x0 - far || x > x1 + far || z < z0 - far || z > z1 + far) continue;
+    best = Math.min(best, polylineDistance(road, x, z));
+  }
   return best;
 }
 
@@ -216,6 +232,6 @@ export function regionAt(x, z) {
     if (Math.hypot(x - r.x, z - r.z) < r.r) return r.name;
   }
   if (riverDistance(x, z) < 20) return 'Río Arlan';
-  if (Math.hypot(x, z) > WORLD.terrain.islandRadius * 0.82) return 'Costa de Halmar';
+  if (Math.hypot(x, z) > Math.min(WORLD.terrain.islandRadius * 0.82, reachAt(x, z) - 25)) return 'Costa de Halmar';
   return WORLD.defaultRegion;
 }
