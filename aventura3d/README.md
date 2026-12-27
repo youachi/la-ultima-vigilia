@@ -70,6 +70,9 @@ La luz de la noche es `NIGHT`, en el mismo archivo.
 segundos y por dónde va la cámara. **La esquiva perfecta** se ajusta en [src/sim/config.js](src/sim/config.js)
 (`perfectTime`, `counterTime`), y la estela de la espada en [src/views/sword-trail.js](src/views/sword-trail.js).
 
+**El volcán** (El Fogón, al norte): su forma, su sendero y su lava son datos de [src/sim/volcano.js](src/sim/volcano.js); el humo, las brasas y el
+resplandor, [src/views/volcano-view.js](src/views/volcano-view.js). Prueba: `tests/volcan.test.mjs`. Fotos de noche: `HORA=23` delante de `isla.mjs`.
+
 **El menú de trucos** (F2, solo en solitario) está en [src/cheats.js](src/cheats.js): volar, viajar por los sitios, quitar la niebla.
 Con trucos la partida deja de guardarse hasta volver al título. Prueba: `node tests/navegador/trucos.mjs`.
 

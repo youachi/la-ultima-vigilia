@@ -28,6 +28,8 @@ import { createPlacesView } from './views/places-view.js';
 import { createVigilView } from './views/vigil-view.js';
 import { createFiresView } from './views/fires-view.js';
 import { updateMantles } from './views/mantle-view.js';
+import { createVolcanoView } from './views/volcano-view.js';
+import { VOLCANO, craterDistance } from './sim/volcano.js';
 import { createBoatView } from './views/boat-view.js';
 import { createShipView } from './views/ship-view.js';
 import { createGulls } from './views/gulls-view.js';
@@ -60,6 +62,7 @@ export function buildWorld(scene, renderer, assets) {
   const fires = createFiresView(outside, village.hearth);
   const sereno = createSerenoView(outside, village.hearth);
   const vigil = createVigilView(outside, village.hearth);
+  const volcano = createVolcanoView(outside, village.hearth, atmosphere.uniforms);
   const boat = createBoatView(outside, village.hearth, sky.state.fogColor);
   const ship = createShipView(outside);
   const gulls = createGulls(outside);
@@ -86,6 +89,7 @@ export function buildWorld(scene, renderer, assets) {
     fires,
     sereno,
     vigil,
+    volcano,
     ship,
     gulls,
     flock,
@@ -180,7 +184,8 @@ function addTerrain(scene, sets, groundTex, soaked) {
       forest = Math.max(forest, Math.min(1, Math.max(0, (f.r - d) / 15)) * 0.9);
     }
     const sand = Math.min(1, Math.max(0, (1.6 - y) / 1.0));
-    const snow = Math.min(1, Math.max(0, (y - 75 - fbm(x / 40, z / 40) * 15) / 10));
+    const warm = Math.min(1, Math.max(0, (VOLCANO.edge - craterDistance(x, z)) / 30)); // en el volcán la nieve se funde
+    const snow = Math.min(1, Math.max(0, (y - 75 - fbm(x / 40, z / 40) * 15) / 10)) * (1 - warm);
     const meadow = 1;
     splat.set([meadow * (1 - forest), forest, sand * 3, snow * 4], i * 4);
   }

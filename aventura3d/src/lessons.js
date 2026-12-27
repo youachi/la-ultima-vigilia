@@ -27,5 +27,6 @@ export const LESSONS = {
   sira: { by: 'La Celadora', tip: 'La onda del agua se salta, y a veces viene otra detrás. La {roll} atraviesa la onda y la niebla.' },
   caida: { by: 'la caída', tip: 'Desde muy alto, el suelo hiere. Busca una bajada más suave.' },
   agua: { by: 'el agua helada', tip: 'Nadar gasta el aliento. Vuelve a la orilla antes de que se acabe la rueda.' },
+  lava: { by: 'la lava', tip: 'La lava quema en cuanto la pisas, y rodar no la atraviesa. Rodea el lago pegado a la pared.' },
   polvora: { by: 'tu propia pólvora', tip: 'La carga tarda un momento en estallar. Aléjate en cuanto la sueltes.' },
 };

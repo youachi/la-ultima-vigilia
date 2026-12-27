@@ -243,6 +243,9 @@ export const sfx = {
   push: (v = 1) => noise({ dur: 0.45, vol: 0.4 * v, freq: 260, to: 180, type: 'lowpass' }),
   // hoguera: chasquidos sueltos de la leña, y el golpe de aire al prender
   crackle: (v = 1) => noise({ dur: 0.02 + Math.random() * 0.05, vol: (0.03 + Math.random() * 0.09) * v, freq: 1200 + Math.random() * 3200, to: 700, q: 2 }),
+  // el volcán: un ronquido largo (cada uno pisa el final del anterior) y burbujas espesas
+  rumble: (v = 1) => noise({ dur: 2.6, vol: 0.5 * v, freq: vary(95), to: 60, type: 'lowpass' }),
+  lavaBubble: (v = 1) => { const f = vary(85); tone({ freq: f, to: f * 1.9, dur: 0.16, type: 'sine', vol: 0.16 * v }); noise({ dur: 0.12, vol: 0.07 * v, freq: 420, to: 160, type: 'lowpass' }); },
   kindle: () => {
     noise({ dur: 1.4, vol: 0.32, freq: 260, to: 1300, type: 'lowpass' });
     toll([146.8, 220, 293.7], 0.3, 0.11, 2.4);

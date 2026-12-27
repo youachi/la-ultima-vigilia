@@ -5,6 +5,7 @@
 import { PLACES } from './sim/places-data.js';
 import { CAMPFIRES } from './sim/campfires.js';
 import { WORLD } from './sim/world-data.js';
+import { VOLCANO } from './sim/volcano.js';
 import { WATER_LEVEL } from './sim/config.js';
 import { terrainHeight } from './sim/terrain.js';
 import { DUNGEON, inDungeon } from './sim/dungeon-data.js';
@@ -17,6 +18,7 @@ const STOPS = [
   { name: 'Aldea de Halmar', ...WORLD.start },
   ...WORLD.lighthouses.map((l) => ({ name: l.name ?? 'Faro', x: l.x, z: l.z + 12 })),
   ...CAMPFIRES.map((f) => ({ name: f.name, x: f.x, z: f.z + 3 })),
+  { name: VOLCANO.name, x: VOLCANO.x, z: VOLCANO.z + VOLCANO.lavaR + 5 },
   ...PLACES.map((p) => ({ name: p.name, x: p.x, z: p.z + 4 })),
 ];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

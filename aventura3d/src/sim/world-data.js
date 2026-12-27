@@ -5,6 +5,7 @@
 // La isla mide unos 1,2 km de lado a lado. La aldea está cerca del centro.
 
 import { HOUSES } from './village-data.js';
+import { VOLCANO } from './volcano.js';
 
 export const WORLD = {
   name: 'Isla de Halmar',
@@ -58,10 +59,8 @@ export const WORLD = {
     { name: 'Río Arlan', points: [[-70, -30], [-112, -14], [-200, 6], [-330, -8], [-470, 38], [-660, 60]], halfWidth: 7, bank: 14, depth: -2.6 },
   ],
 
-  // Desfiladeros: cortes en la roca para que se pueda salir de una hondonada. Puntos [x, z, altura del suelo]
-  passes: [
-    { points: [[71, -411, 138.5], [71, -374, 132]], halfWidth: 2.5, bank: 6 }, // Cordillera Blanca
-  ],
+  // Hoyos sin salida, rellenos de piedra suelta: [x, z, radio, altura]. Los dos, detrás del volcán
+  fills: [[-1, -481, 8, 150.7], [-3.5, -470, 5, 151.2]],
 
   start: { x: 0, z: 34 }, // en la plaza de la aldea, junto al pozo
 
@@ -103,6 +102,7 @@ export const WORLD = {
     { name: 'Riscos Quebrados', x: 150, z: -50, r: 55 },
     { name: 'Bosque Viejo', x: -160, z: 50, r: 60 },
     { name: 'Bosque de Umbría', x: -300, z: 140, r: 175 },
+    { name: VOLCANO.name, x: VOLCANO.x, z: VOLCANO.z, r: 48 },
     { name: 'Cordillera Blanca', x: 40, z: -430, r: 340 },
     { name: 'Colinas Pardas', x: 110, z: 330, r: 240 },
   ],
@@ -227,5 +227,7 @@ export const WORLD = {
     ['coin', -260, 210], ['heart', -266.4, 203.6], ['coin', -320, 120], ['coin', -380, 60],
     // Lago de los Ahogados, río y costa
     ['coin', 180, 150], ['coin', -150, 30], ['coin', -420, 60], ['heart', 300, 120],
+    // El Fogón: por la repisa que rodea la lava, y el corazón al fondo
+    ['coin', 54.5, -409], ['coin', 59, -421], ['heart', 71, -426], ['coin', 83, -421], ['coin', 87.5, -409],
   ],
 };

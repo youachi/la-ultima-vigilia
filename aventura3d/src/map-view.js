@@ -7,6 +7,7 @@ import { NOTES, ISLAND_NOTES, notesRead } from './sim/notes-data.js';
 import { PLACES, placeFlag, placeChestFlag } from './sim/places-data.js';
 import { placesFound, cachesOpen } from './sim/places.js';
 import { terrainHeight, slopeAt, regionAt } from './sim/terrain.js';
+import { VOLCANO, craterDistance } from './sim/volcano.js';
 import { DUNGEON as D, inDungeon, cryptAt } from './sim/dungeon-data.js';
 import { MEMORIES, MEMORY_IDS, MEMORY_NEEDS, clock } from './sim/memory.js';
 import { mainStep, lastStep, SIDE_QUESTS, sideState, sideProgress } from './sim/quests-data.js';
@@ -40,7 +41,10 @@ function* paperRows() {
       } else {
         const s = slopeAt(x, z);
         const light = 1 + Math.max(-0.45, Math.min(0.35, (s.dx * -0.6 + s.dz * -0.6) * 0.45)); // luz desde el noroeste
-        if (h > 80) [r, g, b] = [206, 204, 198];           // nieve
+        const crater = craterDistance(x, z);
+        if (crater < VOLCANO.lavaR + 2) [r, g, b] = [206, 84, 34]; // la lava
+        else if (crater < 70) [r, g, b] = [118, 106, 96];  // roca quemada
+        else if (h > 80) [r, g, b] = [206, 204, 198];      // nieve
         else if (WORLD.forests.some((f) => Math.hypot(x - f.x, z - f.z) < f.r)) [r, g, b] = [124, 126, 98];
         r *= light; g *= light; b *= light;
       }
@@ -317,7 +321,7 @@ function drawLand(ctx, size) {
   ctx.strokeStyle = 'rgba(110, 74, 42, 0.75)';
   ctx.lineWidth = 2;
   ctx.setLineDash([7, 5]);
-  for (const road of WORLD.roads) {
+  for (const road of [...WORLD.roads, VOLCANO.trail]) {
     ctx.beginPath();
     for (const [x, z] of road) ctx.lineTo(...at(x, z));
     ctx.stroke();

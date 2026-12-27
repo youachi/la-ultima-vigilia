@@ -9,6 +9,8 @@
 
 import * as THREE from 'three';
 import { WORLD } from './sim/world-data.js';
+import { VOLCANO as V } from './sim/volcano.js';
+import { lavaGlow } from './views/volcano-view.js';
 
 // Ojo: WebGL admite como mucho 16 texturas por material y este va casi al límite. Por eso la nieve
 // comparte relieve con la arena, y las sombras de montaña (tTerrainShade) las pone atmosphere.js.
@@ -20,8 +22,8 @@ export function createTerrainMaterial(sets, groundTex, soaked) {
   for (const road of WORLD.roads) {
     for (let i = 0; i < road.length - 1; i++) segs.push(new THREE.Vector4(road[i][0], road[i][1], road[i + 1][0], road[i + 1][1]));
   }
-  const MAX_SEGS = 32;
-  while (segs.length < MAX_SEGS) segs.push(new THREE.Vector4(1e5, 1e5, 1e5, 1e5));
+  const MAX_SEGS = segs.length;
+  const trail = V.trail.map(([x, z]) => new THREE.Vector2(x, z));
 
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   const uniforms = {
@@ -34,7 +36,9 @@ export function createTerrainMaterial(sets, groundTex, soaked) {
     tGround: { value: groundTex },
     uSoaked: soaked,
     uShadeWorldT: { value: 1440 },
-    roadSegs: { value: segs.slice(0, MAX_SEGS) },
+    roadSegs: { value: segs },
+    trail: { value: trail },
+    uLava: lavaGlow,
     roadHalf: { value: WORLD.roadWidth / 2 },
   };
 
@@ -57,7 +61,9 @@ export function createTerrainMaterial(sets, groundTex, soaked) {
         uniform sampler2D tMeadow, tMeadowN, tForest, tForestN, tSand, tSandN, tSnow, tCliff, tCliffN, tDirt, tGround;
         uniform float uShadeWorldT, uSoaked;
         uniform vec4 roadSegs[${MAX_SEGS}];
-        uniform float roadHalf;
+        uniform float roadHalf, uLava;
+        uniform vec2 trail[${trail.length}];
+        const vec2 CRATER = vec2(${V.x.toFixed(1)}, ${V.z.toFixed(1)});
         varying vec4 vSplat;
         varying vec3 vTPos;
         varying vec3 vTNormal;
@@ -73,6 +79,14 @@ export function createTerrainMaterial(sets, groundTex, soaked) {
             vec2 a = roadSegs[i].xy, b = roadSegs[i].zw, ab = b - a;
             float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
             d = min(d, length(p - (a + ab * t)));
+          }
+          return d;
+        }
+        float trailDist(vec2 p) { // el sendero del volcán
+          float d = 1e5;
+          for (int i = 1; i < ${trail.length}; i++) {
+            vec2 a = trail[i - 1], ab = trail[i] - a;
+            d = min(d, length(p - (a + ab * clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0))));
           }
           return d;
         }
@@ -120,6 +134,14 @@ export function createTerrainMaterial(sets, groundTex, soaked) {
         // la foto es rojiza: le quitamos casi todo el color para que parezca roca gris
         cliff = mix(vec3(dot(cliff, vec3(0.3, 0.59, 0.11))), cliff, 0.25) * vec3(0.95, 0.95, 0.97);
         col = mix(col, cliff, gCliff);
+        // el volcán: roca quemada y ceniza, con el sendero más claro
+        float crater = distance(uv, CRATER);
+        if (crater < 170.0) { // el sendero empieza a 151 m
+          float burnt = 1.0 - smoothstep(${(V.edge - 40).toFixed(1)}, ${V.edge.toFixed(1)}, crater + (n1 - 0.5) * 30.0);
+          col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(0.40, 0.36, 0.35) * (0.75 + 0.5 * n2), burnt * 0.92);
+          float path = 1.0 - smoothstep(0.9, 1.9, trailDist(uv) + (n2 - 0.5) * 0.9);
+          col = mix(col, texture2D(tDirt, uv * 0.33).rgb * mix(vec3(1.0), vec3(0.62, 0.58, 0.56), burnt), path * 0.8);
+        }
         gPuddle = uSoaked * gDirt * (1.0 - gCliff) * smoothstep(0.97, 0.995, tN.y) * smoothstep(1.62 - 0.32 * uSoaked, 1.72 - 0.32 * uSoaked, n2 + n1 + tNoise(uv * 1.1) * 0.35);
         col *= 1.0 - uSoaked * (0.28 + 0.3 * gPuddle);
         diffuseColor.rgb *= col;`)
@@ -127,6 +149,15 @@ export function createTerrainMaterial(sets, groundTex, soaked) {
       .replace('#include <roughnessmap_fragment>', `
         float roughnessFactor = roughness - 0.25 * gSplat.w - 0.1 * gSplat.z * (1.0 - smoothstep(0.0, 1.2, vTPos.y));
         roughnessFactor = mix(roughnessFactor - 0.22 * uSoaked * (0.4 + gDirt), 0.06, gPuddle);`)
+      // ---- la lava alumbra las paredes del cráter ----
+      .replace('#include <emissivemap_fragment>', `
+        float lavaD = distance(vTPos, vec3(CRATER.x, ${V.lava.toFixed(1)}, CRATER.y));
+        if (lavaD < 100.0) {
+          float open = 1.0 - smoothstep(${(V.rim - 1).toFixed(1)}, ${(V.rim + 5).toFixed(1)}, distance(vTPos.xz, CRATER));
+          float shore = (1.0 - smoothstep(0.0, 0.55, abs(vTPos.y - ${V.lava.toFixed(1)}))) * step(crater, ${(V.lavaR + 3).toFixed(1)});
+          totalEmissiveRadiance += vec3(1.0, 0.2, 0.03) * open * uLava * (diffuseColor.rgb * 9.0 + 0.03) * exp(-max(0.0, lavaD - ${V.lavaR.toFixed(1)}) / 26.0);
+          totalEmissiveRadiance += vec3(1.3, 0.25, 0.03) * open * shore * (0.4 + 0.6 * n2);
+        }`)
       // ---- relieve (normal map) ----
       .replace('#include <normal_fragment_maps>', `
         vec2 uvN = vTPos.xz;

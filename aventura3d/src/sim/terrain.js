@@ -5,6 +5,7 @@
 import { WORLD } from './world-data.js';
 import { DUNGEON } from './dungeon-data.js';
 import { PLACES, PAD } from './places-data.js';
+import { volcanoHeight } from './volcano.js';
 
 const SEED = WORLD.seed;
 
@@ -96,6 +97,15 @@ const pads = PLACES.map((p) => ({ x: p.x, z: p.z, y: null }));
 // Altura del terreno en (x, z)
 export function terrainHeight(x, z) {
   if (x > DUNGEON.minX) return DUNGEON.floor; // la cripta es una zona aparte con el suelo liso
+  let h = volcanoHeight(x, z, reliefHeight(x, z));
+  // Hoyos rellenos hasta donde ya se puede salir de ellos
+  for (const [fx, fz, r, y] of WORLD.fills) if (h < y && Math.hypot(x - fx, z - fz) < r) h = y;
+  return h;
+}
+
+// Lo mismo sin el volcán, que llegó después: con esta altura se reparten los árboles y las rocas (world-gen.js),
+// para que siguieran todos en su sitio
+export function reliefHeight(x, z) {
   const h = naturalHeight(x, z);
   for (const p of pads) {
     const dx = x - p.x;
@@ -163,14 +173,6 @@ function naturalHeight(x, z) {
     h = Math.min(h, lerp(h, r.depth, w));
   }
 
-  // Desfiladeros: como un cauce, pero en alto y con el suelo en cuesta
-  for (const p of WORLD.passes) {
-    const [[ax, az, ay], [bx, bz, by]] = p.points;
-    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
-    const d = Math.hypot(x - lerp(ax, bx, t), z - lerp(az, bz, t));
-    if (d < p.halfWidth + p.bank) h = Math.min(h, lerp(h, lerp(ay, by, t), 1 - smoothstep(p.halfWidth, p.halfWidth + p.bank, d)));
-  }
-
   // Los caminos pasan siempre en seco: si cruzan una orilla o una charca, van por un terraplén
   if (h < 1.1) {
     const rd = roadDistance(x, z);
@@ -186,10 +188,10 @@ function naturalHeight(x, z) {
 }
 
 // Pendiente en (x, z): cuánto sube el terreno por metro en cada eje
-export function slopeAt(x, z) {
+export function slopeAt(x, z, height = terrainHeight) {
   const e = 0.5;
-  const dx = (terrainHeight(x + e, z) - terrainHeight(x - e, z)) / (2 * e);
-  const dz = (terrainHeight(x, z + e) - terrainHeight(x, z - e)) / (2 * e);
+  const dx = (height(x + e, z) - height(x - e, z)) / (2 * e);
+  const dz = (height(x, z + e) - height(x, z - e)) / (2 * e);
   return { dx, dz, mag: Math.hypot(dx, dz) };
 }
 

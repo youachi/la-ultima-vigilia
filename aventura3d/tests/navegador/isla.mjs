@@ -1,6 +1,7 @@
 // Repaso de la isla entera: fotos desde el aire (en cuadrícula) y a pie de cada lugar. Navegador INVISIBLE.
 //   node tests/navegador/isla.mjs aire|suelo     -> tests/salida/isla-*.jpg (hojas de 3 x 3)
 //   node tests/navegador/isla.mjs nombre "x,alto,z,mirax,miraalto,miraz" ...   sitios sueltos (alturas sobre el suelo)
+//   HORA=23 delante: a esa hora del día en vez de a las 12
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { startGameServer, openPage, OUT } from './comun.mjs';
@@ -26,14 +27,14 @@ const web = await startGameServer();
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=d3d11'], ignoreDefaultArgs: ['--enable-unsafe-swiftshader'] });
 const { page, errors } = await openPage(browser, web.url, { width: 640, height: 400, quality: 'media' });
 await page.click('#btn-new'); await page.waitForTimeout(500);
-await page.evaluate(async () => {
+await page.evaluate(async (hours) => {
   const g = window.__game;
-  g.session.sim.hurtPlayer = () => false; g.session.sim.timeSpeed = 0; g.session.sim.hours = 12; g.cheats.clear = true;
+  g.session.sim.hurtPlayer = () => false; g.session.sim.timeSpeed = 0; g.session.sim.hours = hours; g.cheats.clear = true;
   document.querySelectorAll('body > *:not(#game)').forEach((e) => { e.style.visibility = 'hidden'; });
   // la cámara la ponemos nosotros, después de que el juego ponga la suya
   const { draw } = g;
   g.draw = function (...a) { draw.apply(g, a); const s = window.__shot; if (!s) return; const { camera } = g; camera.position.set(...s.pos); camera.lookAt(...s.at); camera.updateMatrixWorld(); g.focus = camera.position; };
-});
+}, Number(process.env.HORA ?? 12));
 const sheets = [];
 for (const s of shots) {
   await page.evaluate((s) => {

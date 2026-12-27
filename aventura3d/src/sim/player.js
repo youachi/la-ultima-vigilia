@@ -12,6 +12,7 @@ import { PLAYER as P, WATER_LEVEL } from './config.js';
 import { moveBody } from './physics.js';
 import { terrainHeight } from './terrain.js';
 import { inDungeon } from './dungeon-data.js';
+import { inLava } from './volcano.js';
 import { maxStamina } from './shop-data.js';
 
 export const BTN = {
@@ -253,9 +254,9 @@ export function stepPlayer(p, cmd, dt, emit, hasItem) {
 
   // ---- Último punto seguro en tierra firme ----
   p.safeTimer -= dt;
-  if (b.onGround && p.safeTimer <= 0 && (inDungeon(b.pos.x) || terrainHeight(b.pos.x, b.pos.z) > WATER_LEVEL + 0.4)) {
+  if (b.onGround && p.safeTimer <= 0 && (inDungeon(b.pos.x) || terrainHeight(b.pos.x, b.pos.z) > WATER_LEVEL + 0.4) && !inLava(b.pos)) {
     p.lastSafe = { x: b.pos.x, z: b.pos.z };
     p.safeTimer = 0.5;
   }
-  return { landedVy, drowned: b.swimming && p.stamina <= 0 };
+  return { landedVy, drowned: b.swimming && p.stamina <= 0, burned: inLava(b.pos) };
 }

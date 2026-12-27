@@ -14,6 +14,7 @@ import { NPCS } from './npcs-data.js';
 import { SIM_DT, PLAYER as P, ARROW, BOMB, ECHO, DAY_SECONDS, WATER_LEVEL, MAX_NAMES } from './config.js';
 import { regionAt } from './terrain.js';
 import { safeSpot } from './physics.js';
+import { VOLCANO } from './volcano.js';
 import { DUNGEON as D, inDungeon, roomAt, cryptAt } from './dungeon-data.js';
 import { DungeonState } from './dungeon.js';
 import { PlayerState, stepPlayer, BTN, ITEMS } from './player.js';
@@ -214,6 +215,10 @@ export class Simulation {
       p.respawnAtSafe();
       this.hurtPlayer(p, 2, p.pos.x, p.pos.z, { push: false, force: true, why: 'agua' });
     }
+    if (out.burned) { // la lava: sales donde pisabas antes de caer
+      p.respawnAtSafe();
+      this.hurtPlayer(p, VOLCANO.hurts, p.pos.x, p.pos.z, { push: false, force: true, why: 'lava' });
+    }
     if (p.active) {
       if (cmd.b & BTN.interact) this.interact(p);
       if (p.swordActive) this.swordHits(p);
@@ -261,7 +266,7 @@ export class Simulation {
   }
 
   // Daño a un jugador (en medios corazones) desde (fromX, fromZ)
-  // why: qué ha sido (tipo de enemigo, 'caida', 'agua' o 'polvora'), para contárselo a quien juega (src/lessons.js)
+  // why: qué ha sido (tipo de enemigo, 'caida', 'agua', 'lava' o 'polvora'), para contárselo a quien juega (src/lessons.js)
   hurtPlayer(p, amount, fromX, fromZ, { push = true, force = false, why = this.striker } = {}) {
     if (p.dead || p.down > 0 || p.away || p.talkingTo || p.calm > 0) return false;
     if (!force && p.dodging) this.dodged(p);

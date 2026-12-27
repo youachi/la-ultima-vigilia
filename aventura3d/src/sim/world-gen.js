@@ -11,7 +11,8 @@ import { PLACES, PAD } from './places-data.js';
 import { placeSolids } from './places.js';
 import { ELITES } from './elites-data.js';
 import { villageSolids, onVillage } from './village.js';
-import { terrainHeight, slopeAt, fbm, roadDistance, riverDistance } from './terrain.js';
+import { trailAt } from './volcano.js';
+import { terrainHeight, reliefHeight, slopeAt, fbm, roadDistance, riverDistance } from './terrain.js';
 
 // Generador pseudoaleatorio con semilla (mulberry32)
 export function rng(seed) {
@@ -55,6 +56,8 @@ const inPlace = ({ x, z }, margin) => PLACES.some((p) => Math.abs(x - p.x) < 20 
   || onVillage(x, z, margin)
   || Object.values(ELITES).some((e) => Math.hypot(x - e.x, z - e.z) < 7 + margin); // y sitio para pelear con las criaturas fuertes
 const nearLight2 = ({ x, z }) => Math.hypot(x - WORLD.lighthouse2.x, z - WORLD.lighthouse2.z) < 15;
+// donde el volcán ha cambiado el suelo, o en su sendero
+const onVolcano = ({ x, z }) => Math.abs(terrainHeight(x, z) - reliefHeight(x, z)) > 0.02 || trailAt(x, z).d < 4;
 
 // Medidas de choque de los objetos de la aldea
 const PROP_SHAPES = {
@@ -91,9 +94,9 @@ export function generateTrees() {
   for (let i = 0; i < 90000 && trees.length < 4200; i++) {
     const x = (rand() * 2 - 1) * R;
     const z = (rand() * 2 - 1) * R;
-    const y = terrainHeight(x, z);
+    const y = reliefHeight(x, z);
     if (y < 1.4 || y > 62) continue;               // ni en la playa ni en la alta montaña
-    if (slopeAt(x, z).mag > 0.8) continue;           // ni en laderas muy empinadas
+    if (slopeAt(x, z, reliefHeight).mag > 0.8) continue;           // ni en laderas muy empinadas
     if (riverDistance(x, z) < 11) continue;          // ni dentro del cauce del río
     // Probabilidad de árbol: alta en los bosques, baja en campo abierto
     let p = fbm(x / 60 + 50, z / 60 + 50) > 0.12 ? 0.8 : 0.035;
@@ -112,7 +115,7 @@ export function generateTrees() {
     if (!grid.has(k)) grid.set(k, []);
     grid.get(k).push(tree);
   }
-  return trees.filter((t) => !inPlace(t, 1.5) && !nearLight2(t));
+  return trees.filter((t) => !inPlace(t, 1.5) && !nearLight2(t) && !onVolcano(t));
 }
 
 const STUCK = 1.4; // pendiente a partir de la que una roca no se sostiene
@@ -125,10 +128,10 @@ export function generateRocks() {
   for (let i = 0; i < 40000 && rocks.length < 900; i++) {
     const x = (rand() * 2 - 1) * R;
     const z = (rand() * 2 - 1) * R;
-    const y = terrainHeight(x, z);
+    const y = reliefHeight(x, z);
     if (y < 0.3 || y > 75) continue; // en las cumbres se verían como manchas flotando
     // más rocas en zonas altas y empinadas; en las laderas, grandes peñascos
-    const steep = slopeAt(x, z).mag;
+    const steep = slopeAt(x, z, reliefHeight).mag;
     if (rand() > 0.12 + steep * 0.6 + (y > 25 ? 0.25 : 0)) continue;
     if (isReserved(spots, x, z, 1)) continue;
     const big = steep > 0.6 && steep < 1.4 && rand() < 0.5;
@@ -136,7 +139,7 @@ export function generateRocks() {
     rocks.push({ x, z, y, size, rotation: rand() * Math.PI * 2 });
   }
   // en una pared casi vertical se quedarían pegadas, con la base al aire. Se quitan al final para que las demás no cambien de sitio
-  return rocks.filter((r) => !inPlace(r, r.size * 0.8) && !nearLight2(r) && slopeAt(r.x, r.z).mag < STUCK);
+  return rocks.filter((r) => !inPlace(r, r.size * 0.8) && !nearLight2(r) && !onVolcano(r) && slopeAt(r.x, r.z).mag < STUCK);
 }
 
 // Altura inferior y superior de una pieza de ruina. Las que apoyan en el suelo se hunden

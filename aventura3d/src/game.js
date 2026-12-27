@@ -1101,6 +1101,8 @@ export class Game {
       const fire = world.fires?.update(dt, this.time, session, eye, world.village.night) ?? Infinity;
       const bell = world.sereno?.update(dt, this.time, session, eye, world.village.night, fire) ?? 0;
       world.vigil?.update(dt, this.time, session, eye, fire);
+      const lava = world.volcano?.update(this.time, eye, world.village.night) ?? 0;
+      if (lava > 0 && !MENUS.has(this.state)) this.hearLava(lava, dt);
       if (bell > 0 && !MENUS.has(this.state)) this.sfx.handbell(bell);
       const horn = world.ship?.update(dt, this.time, this.film ? null : session, eye, world.village.night) ?? 0;
       if (horn > 0 && !MENUS.has(this.state)) this.hearHorn(horn);
@@ -1137,6 +1139,13 @@ export class Game {
       this.lockMark.rotation.y = this.time * 3;
     }
     this.drawHud(dt);
+  }
+
+  // El volcán ronca siempre y de cerca, además, borbotea
+  hearLava(v, dt) {
+    this.lavaT = (this.lavaT ?? 0) - dt;
+    if (this.lavaT <= 0) { this.lavaT = 1.1; this.sfx.rumble(v); }
+    if (v > 0.35 && Math.random() < dt * 2.5) this.sfx.lavaBubble(v);
   }
 
   // Cielo, gotas y sonido de la lluvia. Un trueno lejano avisa de que viene
