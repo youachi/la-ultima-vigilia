@@ -194,7 +194,7 @@ function drawIsland(ctx, size, s, goal) {
   drawPlaces(ctx, at, s);
   drawNames(ctx, at, s);
   ctx.fillStyle = INK;
-  for (const n of NPCS) { const [x, y] = at(n.x, n.z); ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
+  for (const n of s.npcs) { const [x, y] = at(n.pos.x, n.pos.z); ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
   if (goal && !inDungeon(goal.x)) star(ctx, ...at(goal.x, goal.z));
   for (const p of s.players.values()) {
     const pos = inDungeon(p.pos.x) ? cryptAt(p.pos.z).entrance : p.pos;

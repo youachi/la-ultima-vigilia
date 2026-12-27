@@ -9,7 +9,7 @@ import * as THREE from 'three';
 export const SIN_FARO = {
   veil: 0.95,          // capa de nubes grises que tapa el cielo: 0 = cielo azul, 1 = todo gris
   sun: 2.35,           // fuerza del sol (y de sus sombras)
-  sky: 0.7,            // luz que llega a la sombra
+  sky: 0.95,           // luz que llega a la sombra
   fog: 0.0042,         // espesor de la niebla: con el doble de número se ve la mitad de lejos
   far: 2600,           // metros a los que ya no se ve nada
 };

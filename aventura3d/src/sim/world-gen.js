@@ -10,6 +10,7 @@ import { challengeSolids } from './challenges-data.js';
 import { PLACES, PAD } from './places-data.js';
 import { placeSolids } from './places.js';
 import { ELITES } from './elites-data.js';
+import { villageSolids, onVillage } from './village.js';
 import { terrainHeight, slopeAt, fbm, roadDistance, riverDistance } from './terrain.js';
 
 // Generador pseudoaleatorio con semilla (mulberry32)
@@ -36,7 +37,7 @@ function reservedSpots() {
     { ...DUNGEON.entrance, r: 2.5 },
   ];
   for (const p of WORLD.ruins) spots.push({ x: p.x, z: p.z, r: Math.max(p.w ?? 1, p.d ?? 1) / 2 + 2 });
-  for (const h of WORLD.houses) spots.push({ x: h.x, z: h.z, r: Math.max(h.w, h.d) / 2 + 3 });
+  for (const h of WORLD.houses) if (h.plot) spots.push(h.plot);
   return spots;
 }
 
@@ -51,6 +52,7 @@ export { reservedSpots };
 // Los lugares pequeños se despejan al final, quitando lo que cae encima: así añadir o mover uno no
 // cambia de sitio todos los demás árboles de la isla
 const inPlace = ({ x, z }, margin) => PLACES.some((p) => Math.abs(x - p.x) < 20 && Math.hypot(x - p.x, z - p.z) < PAD.flat + margin)
+  || onVillage(x, z, margin)
   || Object.values(ELITES).some((e) => Math.hypot(x - e.x, z - e.z) < 7 + margin); // y sitio para pelear con las criaturas fuertes
 const nearLight2 = ({ x, z }) => Math.hypot(x - WORLD.lighthouse2.x, z - WORLD.lighthouse2.z) < 15;
 
@@ -173,14 +175,6 @@ export function buildSolids(trees, rocks) {
   const wy = terrainHeight(well.x, well.z);
   solids.push({ kind: 'cyl', x: well.x, z: well.z, r: 1.4, y0: wy - 1, y1: wy + 1 });
 
-  // Casas: un bloque sólido entero (paredes + tejado)
-  for (const h of WORLD.houses) {
-    const y0 = terrainHeight(h.x, h.z) - 0.5;
-    solids.push({
-      kind: 'box', minX: h.x - h.w / 2, maxX: h.x + h.w / 2, minZ: h.z - h.d / 2, maxZ: h.z + h.d / 2,
-      y0, y1: y0 + 0.5 + h.h + 3,
-    });
-  }
   for (const p of WORLD.props) {
     const s = PROP_SHAPES[p.type];
     const y0 = terrainHeight(p.x, p.z) - 0.2;
@@ -192,6 +186,6 @@ export function buildSolids(trees, rocks) {
       });
     }
   }
-  solids.push(...challengeSolids(), ...placeSolids(), ...dungeonSolids());
+  solids.push(...villageSolids(), ...challengeSolids(), ...placeSolids(), ...dungeonSolids());
   return solids;
 }

@@ -124,8 +124,10 @@ function naturalHeight(x, z) {
       continue;
     }
     const sigma = f.radius * (f.type === 'lake' ? 0.5 : 0.45);
-    if (d2 > 9 * sigma * sigma) continue; // demasiado lejos: no influye
-    const g = Math.exp(-d2 / (2 * sigma * sigma));
+    const reach = d2 / (9 * sigma * sigma);
+    if (reach > 1) continue; // demasiado lejos: no influye
+    // se apaga poco a poco al llegar al borde: cortarlo en seco dejaba un escalón por el que no se podía subir
+    const g = Math.exp(-d2 / (2 * sigma * sigma)) * (1 - smoothstep(0.65, 1, reach));
     if (f.type === 'lake') {
       h -= f.depth * g;
     } else if (f.ridged) {

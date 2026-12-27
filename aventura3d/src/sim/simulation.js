@@ -760,7 +760,7 @@ export class Simulation {
   step(dt = SIM_DT) {
     this.tick++;
     this.hours = (this.hours + (dt * this.timeSpeed * 24) / DAY_SECONDS) % 24;
-    for (const n of this.npcs) n.update(dt, this.players);
+    for (const n of this.npcs) n.update(dt, this.players, this.hours);
     this.stepEnemies(dt);
     this.stepShots(dt);
     this.stepPickups(dt);

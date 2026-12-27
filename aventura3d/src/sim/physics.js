@@ -49,9 +49,12 @@ export class Physics {
     return out;
   }
 
-  // Altura a la que aparece alguien en (x, z): encima de lo que haya (en la cripta, en el suelo)
+  // Altura a la que aparece alguien en (x, z): encima de lo que haya (en la cripta y dentro de las
+  // casas, en el suelo)
   standAt(x, z) {
-    return this.groundAt(x, z, inDungeon(x) ? DUNGEON.floor : 1000);
+    if (inDungeon(x)) return this.groundAt(x, z, DUNGEON.floor);
+    for (const s of this.nearby(x, z)) if (s.indoor && x > s.minX && x < s.maxX && z > s.minZ && z < s.maxZ) return s.y1;
+    return this.groundAt(x, z, 1000);
   }
 
   // ¿Hay algo sólido (o el terreno) en ese punto? Para flechas y proyectiles

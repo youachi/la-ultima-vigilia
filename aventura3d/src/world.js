@@ -62,6 +62,7 @@ export function buildWorld(scene, renderer, assets) {
     dungeon,
     challenges,
     places,
+    village,
     setHours(h) { sky.state.hours = h; },
     // Con los faros encendidos, además, se aparta la niebla (mood.js): algo con el primero y del
     // todo con los dos

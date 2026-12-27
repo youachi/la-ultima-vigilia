@@ -47,6 +47,7 @@ export function showScreen(name, game) {
   for (const s of SCREENS) $(`${s}-screen`).hidden = s !== name;
   $('hud').hidden = ['title', 'online', 'lobby', 'options', 'map', 'ending', 'intro'].includes(name);
   $('dialog').hidden = name !== 'dialog';
+  $('hud').classList.toggle('talking', name === 'dialog'); // hablando, solo la conversación
   for (const fn of screenListeners) fn(name, game);
 }
 

@@ -22,12 +22,13 @@ const room = (id) => {
 // Historia principal: se sigue en orden.
 //   text: la pista (qué se busca, sin decir cómo)
 //   help: la explicación clara; aparece si pasan unos minutos sin avanzar (ver src/hints.js)
+//   npc:  si hay que hablar con alguien, quién (la marca lo sigue, porque cambia de sitio según la hora)
 //   at:   por dónde anda (marca del mapa y de la pantalla)      spot: el punto exacto, con la ayuda
 export const MAIN_QUEST = {
   id: 'faros',
   name: 'Los faros apagados',
   steps: [
-    { text: 'Aldren, el cartógrafo, te espera en la aldea', help: 'Acércate a Aldren y pulsa E para hablar', at: { x: 8, z: 41 }, done: { talked: 'ilen' } },
+    { text: 'Aldren, el cartógrafo, te espera en la aldea', help: 'Acércate a Aldren y pulsa E para hablar', at: { x: 8, z: 41 }, npc: 'ilen', done: { talked: 'ilen' } },
     { text: 'La cripta duerme bajo las Ruinas del Vigía', help: 'Sigue el camino hacia el norte y baja por la escalera que hay entre los muros', at: RUINS, done: { flag: 'cripta' } },
     { text: 'Algo se mueve al oeste. No ha salido de ahí en mucho tiempo', help: 'Vence a todas las criaturas del Nido, al oeste de los Pilares', at: room('nido'), done: { flag: 'limpio:nido' } },
     { text: 'El Nido guardaba algo', help: 'Abre el cofre que ha aparecido en el Nido', at: room('nido'), spot: DUNGEON.chests[0], done: { flag: 'llave' } },
@@ -43,7 +44,7 @@ export const MAIN_QUEST = {
     { text: 'Lo que robó sigue ardiendo', help: 'Recoge el ascua en el centro de la sala', at: room('tragaluz'), done: { flag: 'luz' } },
     { text: 'El ascua sabe de dónde salió', help: 'Lleva el ascua a la Colina del Faro, al este de la aldea, y enciende el faro con E', at: { x: 60, z: 94 }, done: { flag: 'faro' } },
     // Segunda parte: el faro de Poniente
-    { text: 'Un faro solo no basta. Edda sabe por qué', help: 'Vuelve a la aldea y habla con Edda, junto a su casa', at: { x: -7.5, z: 21 }, done: { flag: 'dicho:poniente' } },
+    { text: 'Un faro solo no basta. Edda sabe por qué', help: 'Vuelve a la aldea y habla con Edda, junto a su casa', at: { x: -7.5, z: 21 }, npc: 'mirta', done: { flag: 'dicho:poniente' } },
     { text: 'En la costa de poniente hay una torre que nadie nombra', help: 'Sigue el camino del Círculo de los Juramentos hacia el oeste, hasta el mar', at: WORLD.lighthouse2, done: { flag: 'visto:Faro de Poniente' } },
     { text: 'La luz de Poniente está debajo de su torre', help: 'Baja por el pozo que hay junto al faro', at: PONIENTE.entrance, done: { flag: PONIENTE.enter } },
     { text: 'Cuatro válvulas, y un orden que Sira dejó escrito', help: 'Lee la nota del Pie del Pozo. Cierra las válvulas según las olas que llevan grabadas: cuatro, tres, dos y una', at: room('mareas'), done: { flag: PONIENTE.valvesFlag } },

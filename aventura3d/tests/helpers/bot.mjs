@@ -11,7 +11,6 @@ import { BTN, ITEMS, shortestAngle } from '../../src/sim/player.js';
 import { ARROW } from '../../src/sim/config.js';
 import { DUNGEON as D, inDungeon, roomAt, cryptAt } from '../../src/sim/dungeon-data.js';
 import { WORLD } from '../../src/sim/world-data.js';
-import { NPCS } from '../../src/sim/npcs-data.js';
 import { mainStep } from '../../src/sim/quests-data.js';
 import { interactionFor } from '../../src/sim/interactions.js';
 import { PONIENTE as Q } from '../../src/sim/poniente-data.js';
@@ -361,12 +360,15 @@ export class Bot {
     if (inDungeon(s.me.pos.x)) this.go = p; else this.travel(p);
   }
 
+  // Dónde está ahora ese habitante (cambia de sitio según la hora)
+  villager(id) { const { pos } = this.s.npcs.find((n) => n.id === id); return { id, x: pos.x, z: pos.z }; }
+
   quest(step) {
     const { s } = this;
     const { me } = s;
     const done = step.done;
     const inside = inDungeon(me.pos.x);
-    if (done.talked) { this.use('talk', NPCS.find((n) => n.id === done.talked)); return; }
+    if (done.talked) { this.use('talk', this.villager(done.talked)); return; }
     // salir de donde esté si lo siguiente está fuera o en la otra cripta
     const here = inside ? cryptAt(me.pos.z) : null;
     const second = s.flags.has('visto:Faro de Poniente') && done.flag !== 'poniente';
@@ -375,7 +377,7 @@ export class Bot {
     const crypt = outside ? null : D.crypts[second ? 1 : 0];
     if (here && here !== crypt) { this.use('exit', s.flags.has(here.ember) ? here.boss : here.exit); return; }
     if (light) { this.use('light', { x: light.x, z: light.z + light.r + 1 }); return; }
-    if (done.flag === 'dicho:poniente') { this.use('talk', NPCS.find((n) => n.id === 'mirta')); return; }
+    if (done.flag === 'dicho:poniente') { this.use('talk', this.villager('mirta')); return; }
     if (outside) { this.travel(step.at); return; }
     if (!inside) { this.use('enter', crypt.entrance); return; }
     const chest = (i) => this.use('chest', { x: D.chests[i].x, z: D.chests[i].z });

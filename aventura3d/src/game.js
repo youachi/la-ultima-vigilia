@@ -38,6 +38,7 @@ import { Dialogue } from './dialogue.js';
 import { loadSave, writeSave, takeSolo, ownsSolo } from './save.js';
 import { settings } from './settings.js';
 import { Intro } from './intro.js';
+import { TalkCamera } from './talk-camera.js';
 import * as ui from './ui.js';
 
 const AUTOSAVE_EVERY = 20;  // segundos
@@ -53,6 +54,8 @@ const CANT_SAVE = 'No se puede guardar: el navegador no lo permite o no le queda
 const SILENT_MUSIC = { setMood() {} };
 
 const awayFrom = (from, to) => (from ? Math.atan2(to.x - from.x, to.z - from.z) : null);
+
+const INDOOR_FOV = 15; // grados que se abre la cámara dentro de una casa
 
 export class Game {
   constructor({ scene, camera, world, input, sfx, music = SILENT_MUSIC }) {
@@ -76,6 +79,8 @@ export class Game {
     this.taughtDodge = false;
     this.skipIntro = false; // lo ponen las pruebas (main.js)
     this.intro = new Intro();
+    this.talkCamera = new TalkCamera(world.phys);
+    this.fov = camera.fov;
     this.hitStop = 0;       // pausa brevísima al acertar un golpe: se nota el impacto
     this.inside = null;     // ¿estamos en la cripta?
     this.lockId = null;     // enemigo fijado
@@ -516,7 +521,13 @@ export class Game {
       case 'respawn':
         if (e.p === me.id) this.cameraRig.smooth = null;
         break;
-      case 'talk': if (e.p === me.id) this.startTalk(this.npcs.find((n) => n.id === e.npc).name, e.lines); break;
+      case 'talk': if (e.p === me.id) {
+        const i = this.npcs.findIndex((n) => n.id === e.npc);
+        const { name, def } = this.npcs[i];
+        this.startTalk(name, e.lines);
+        this.talkCamera.start(this.view.npcs[i].model.root.position, def.look.scale);
+      }
+        break;
       case 'note': {
         const n = findNote(e.id);
         if (e.p === me.id) { sfx.paper(); this.startTalk(n.by, n.lines); }
@@ -711,6 +722,7 @@ export class Game {
     if (!inside) {
       world.challenges?.update(dt, this.time, session, p.pos);
       world.places?.update(dt, session, p.pos);
+      world.village?.update(dt, this.time, p.pos, [...[...session.players.values()].map((q) => q.pos), ...this.npcs.map((n) => n.pos)]);
     }
     world.setHours(this.state === 'intro' ? this.intro.hours : session.hours);
     world.setLighthouse(session.flags.has('faro'), session.flags.has('poniente'));
@@ -720,6 +732,8 @@ export class Game {
       const zoom = BEFORE_PLAYING.has(this.state) || (this.state === 'options' && BEFORE_PLAYING.has(this.optionsFrom)) ? 9 : input.zoom;
       cameraRig.update(dt, at, input.yaw, input.pitch, zoom, !!p.aiming);
     }
+    if (this.state !== 'dialog') this.talkCamera.stop();
+    this.talkCamera.apply(dt, this.camera, at, this.dialogue.index ?? 0, this.fov + this.cameraRig.inside * INDOOR_FOV);
     if (this.state === 'intro') this.intro.place(this.camera, cameraRig.look);
     world.extraFog = this.state === 'intro' ? this.intro.current.fog ?? 1 : 1;
     this.focus = this.state === 'intro' ? this.camera.position : p.pos; // lo que rodea la hierba nítida
@@ -754,7 +768,8 @@ export class Game {
     if (this.lowT <= 0) {
       this.lowT = 0.25;
       const { hints } = this;
-      this.goal = this.goalPoint(hints.goal);
+      const who = hints.step?.npc && this.npcs.find((n) => n.id === hints.step.npc);
+      this.goal = this.goalPoint(who ? who.pos : hints.goal);
       ui.setChallenge(this.inside ? null : challengeStatus(p.pos, session, hints.challengeHelping));
     }
     ui.setMarker(this.state === 'play' && settings.marker ? this.goal : null, this.camera, p.pos);

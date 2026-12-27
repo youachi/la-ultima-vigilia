@@ -4,6 +4,9 @@
 //
 //  look:   aspecto (ver character.js: colores, peinado, barba, sombrero, vestido...)
 //  wander: radio en metros por el que pasea (0 = se queda quieto)
+//  day:    su día. Cada fila dice desde qué hora está en un sitio (y ahí sigue hasta la siguiente fila):
+//          from: hora · at: [x, z] · via: por dónde va desde la plaza · face: hacia dónde mira allí
+//          (radianes, 0 = norte) · wander. La fila de las 9:30 tiene que ser su sitio de siempre (x, z)
 //  talk:   lo que dice la PRIMERA vez que hablas con él (una frase por cuadro)
 //  again:  lo que dice las siguientes veces
 //  light:  lo que dice cuando ya tenéis el ascua
@@ -18,6 +21,10 @@ export const NPCS = [
     name: 'Aldren',
     role: 'cartógrafo',
     x: 8, z: 41,
+    day: [
+      { from: 8.5, at: [8, 41], via: [[4, 36]] },
+      { from: 14.5, at: [14.4, 42.3], via: [[4, 36], [7.6, 42], [10.7, 42]], face: 0 }, // dentro, con sus cartas
+    ],
     look: {
       body: 'male', skin: '#e0ac69', hair: '#a9a9a4', hairStyle: 'short', beard: '#a9a9a4',
       top: '#2c5a62', pants: '#3a3f4e', boots: '#5c3a21', satchel: true, hunch: 0.08, sleeves: 'long', trim: '#c9a25a',
@@ -50,6 +57,11 @@ export const NPCS = [
     name: 'Edda',
     role: 'la más anciana',
     x: -7.5, z: 21,
+    day: [
+      { from: 8, at: [-7.5, 21], via: [[-3, 26]] },
+      { from: 15, at: [-20, 21.6], via: [[-3, 26], [-10, 24.8], [-20, 24.4]], face: 0 }, // en el huerto
+      { from: 19, at: [-13.4, 19], via: [[-3, 26], [-7.6, 20], [-10, 20]], face: 0 },    // junto al fuego
+    ],
     look: {
       body: 'female', skin: '#f0c8a0', hair: '#f4f4f4', hairStyle: 'bun', top: '#5d275d', dress: '#7a4b8f', sleeves: 'long',
       apron: '#e8dcc4', boots: '#3b2a20', hunch: 0.22, scale: 0.93,
@@ -109,6 +121,10 @@ export const NPCS = [
     name: 'Bram',
     role: 'herrero',
     x: 7, z: 19.5,
+    day: [
+      { from: 7, at: [7, 19.5], via: [[3, 25]] },
+      { from: 21, at: [14, 18.6], via: [[3, 25], [7.2, 19], [9.7, 19]], face: -Math.PI / 2 },
+    ],
     look: {
       body: 'male', sleeves: 'short', skin: '#c68642', hair: '#1a1c2c', hairStyle: 'bald', beard: '#1a1c2c',
       top: '#a39a80', apron: '#5c3a21', pants: '#333c57', boots: '#1a1c2c', scale: 1.06, bulk: 1.2,
@@ -136,6 +152,11 @@ export const NPCS = [
     name: 'Osric',
     role: 'pescador',
     x: -8.5, z: 42,
+    day: [
+      { from: 7.5, at: [-8.5, 42], via: [[-3, 35]], wander: 2 },
+      { from: 15, at: [-43.4, -13.6], via: [[-3, 26], [-6, 26.8], [-20, 25], [-38, 2], [-43.5, -10]], face: Math.PI / 2 }, // en el embarcadero
+      { from: 19.5, at: [-14.8, 42], via: [[-3, 35], [-8.6, 42], [-11.2, 42]], face: Math.PI / 2 },
+    ],
     look: {
       body: 'male', skin: '#8d5524', hair: '#2c1b10', hairStyle: 'short', top: '#44618a', pants: '#6b6250', sleeves: 'long', trim: '#d9c9a0',
       boots: '#7a5a38', hat: { type: 'wide', color: '#d9b27c' },
@@ -163,6 +184,10 @@ export const NPCS = [
     name: 'Lena',
     role: 'hija del farero',
     x: 3, z: 28,
+    day: [
+      { from: 8, at: [3, 28], via: [], wander: 5 },
+      { from: 19.5, at: [-19.3, 33.3], via: [[-3, 33], [-15.4, 33], [-18, 33]], face: -Math.PI / 2 }, // en casa, junto a la ventana
+    ],
     look: {
       body: 'female', skin: '#ffdbac', hair: '#b5894f', hairStyle: 'pigtails', top: '#2f7a86', dress: '#2f7a86', sleeves: 'long', apron: '#efe4cc',
       boots: '#6b3f2a', scale: 0.68, child: true,

@@ -78,6 +78,7 @@ kbd { background: #2c3137; border-radius: 4px; padding: 1px 6px; font-family: sy
 @keyframes intro-text { 0%, 9% { opacity: 0; } 24%, 100% { opacity: 1; } }
 #intro-screen small { position: absolute; right: 24px; bottom: 4.6vh; z-index: 1; font: 13px system-ui, sans-serif; color: var(--soft); }
 
+#hud.talking > :not(#dialog) { visibility: hidden; }
 #banner { position: absolute; top: 18%; left: 0; right: 0; text-align: center; font-size: 34px; letter-spacing: 3px; opacity: 0; }
 #banner.show { animation: banner 3.2s ease forwards; }
 @keyframes banner { 0% { opacity: 0; transform: translateY(8px); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }

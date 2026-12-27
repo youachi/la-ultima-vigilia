@@ -8,6 +8,7 @@ import { terrainHeight } from './sim/terrain.js';
 import { WATER_LEVEL } from './sim/config.js';
 import { inDungeon, roomAt, DUNGEON } from './sim/dungeon-data.js';
 import { settings } from './settings.js';
+import { houseAt, WALL } from './sim/village.js';
 
 const HEAD_HEIGHT = 1.5;
 const AIM_DISTANCE = 2.6;
@@ -24,6 +25,7 @@ export class CameraRig {
     this.right = new THREE.Vector3();
     this.look = new THREE.Vector3();
     this.aim = 0;      // 0 = normal, 1 = apuntando
+    this.inside = 0;   // 1 = dentro de una casa (el juego abre el ángulo: hay poco sitio)
     this.trauma = 0;   // fuerza del temblor
     this.t = 0;
   }
@@ -49,6 +51,17 @@ export class CameraRig {
     // ¿Un muro, una roca o el faro en medio? -> acercar la cámara
     const far = zoom + (AIM_DISTANCE - zoom) * this.aim;
     let wanted = Math.max(0.6, this.phys.raycast(this.look, this.dir, far + 0.3) - 0.3);
+
+    // Dentro de una casa la cámara no sale: ni por las paredes ni por la puerta
+    const house = houseAt(this.look.x, this.look.z);
+    const indoors = house && !inDungeon(playerPos.x);
+    this.inside += ((indoors ? 1 : 0) - this.inside) * (1 - Math.exp(-dt * 5));
+    if (indoors) {
+      const m = WALL + 0.2;
+      for (const [p, v, c, size] of [[this.look.x, this.dir.x, house.x, house.w], [this.look.z, this.dir.z, house.z, house.d]]) {
+        if (Math.abs(v) > 1e-4) wanted = Math.min(wanted, Math.max(0.6, (c + Math.sign(v) * (size / 2 - m) - p) / v));
+      }
+    }
 
     // ¿El terreno (una colina) o el techo en medio? -> comprobamos varios puntos del recorrido
     const dungeon = inDungeon(playerPos.x);

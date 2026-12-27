@@ -48,6 +48,7 @@ export async function loadAssets(renderer, onProgress) {
 // (la geometría debe tener las UV en metros; ver worldBoxUVs) o "repeat" veces.
 export function pbrMaterial(set, { repeat = [1, 1], color = '#ffffff', roughness = 1, normalScale = 1, ...rest } = {}) {
   const clone = (t) => {
+    if (!t) return null; // esta textura no tiene ese mapa
     const c = t.clone();
     c.repeat.set(repeat[0], repeat[1]);
     c.needsUpdate = true;

@@ -91,6 +91,10 @@ Fuera de la historia hay **cuatro retos**, cada uno con enemigos propios y un co
 
 Hay además encargos en la aldea con recompensa; el de Edda pide las cuatro reliquias. Las flechas y las bombas se recuperan solas.
 
+Se puede entrar en todas las casas de la aldea (la puerta se abre sola). Los vecinos tienen horario: por la
+noche están en casa, y la marca del objetivo te lleva hasta donde estén. Los planos de las conversaciones
+están en [src/talk-camera.js](src/talk-camera.js).
+
 **Las monedas** se gastan en el banco de la fragua, junto a Bram: más resistencia, más flechas, más
 pólvora y un corazón. Precios y efectos en [src/sim/shop-data.js](src/sim/shop-data.js).
 
@@ -185,7 +189,8 @@ aventura3d/
 │   │   ├── dungeon-data.js   LA CRIPTA COMO DATOS: salas, puertas, cofres, bloques
 │   │   ├── poniente-data.js  EL POZO DE PONIENTE COMO DATOS (reglas de sus puzles en poniente.js)
 │   │   ├── elites-data.js    LAS CRIATURAS FUERTES COMO DATOS: nombre, sitio y premio
-│   │   ├── npcs-data.js      LOS HABITANTES COMO DATOS: aspecto, posición y frases
+│   │   ├── npcs-data.js      LOS HABITANTES COMO DATOS: aspecto, frases y horario del día
+│   │   ├── village-data.js   LA ALDEA COMO DATOS: casas, muebles, huertos y embarcadero
 │   │   ├── quests-data.js    LAS MISIONES COMO DATOS: historia y encargos
 │   │   ├── shop-data.js      LO QUE VENDE BRAM: precios y mejoras
 │   │   ├── notes-data.js     LAS NOTAS DE LA CRIPTA: textos y sitio
