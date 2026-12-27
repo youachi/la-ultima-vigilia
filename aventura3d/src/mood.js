@@ -14,7 +14,7 @@ export const SIN_FARO = {
   far: 2600,           // metros a los que ya no se ve nada
 };
 export const CON_FARO = { veil: 0.42, sun: 3.3, sky: 0.8, fog: 0.0010, far: 6000 };
-export const NIGHT = { sky: 1.25, moon: 1.5 }; // de noche: luz en la sombra y fuerza de la luna
+export const NIGHT = { sky: 2.6, moon: 2.6 }; // de noche: luz en la sombra y fuerza de la luna
 export const CLEAR_SECONDS = 9; // lo que tarda en apartarse la niebla
 
 export const COLORS = {

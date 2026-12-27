@@ -42,7 +42,7 @@ aceleración gráfica encendida.
 | Correr (gasta resistencia) | Mayús | RT |
 | Saltar | Espacio | A |
 | Espada (tres golpes seguidos: combo) | Clic izquierdo o J | X |
-| Voltereta (esquiva golpes) | C | B |
+| Voltereta (esquiva golpes; justo a tiempo, el siguiente espadazo pega el doble) | C | B |
 | Usar objeto: mantener y soltar el arco; pulsar para una bomba | F o clic derecho | RB |
 | Cambiar de objeto | Q | LB |
 | Fijar un enemigo | R o botón central | LT |
@@ -55,6 +55,11 @@ Las teclas, el volumen, la sensibilidad y la calidad se cambian en **Opciones**.
 
 **Más o menos sombrío:** la niebla, el sol, las nubes y la fuerza de los colores se ajustan en
 [src/mood.js](src/mood.js). Hay un ambiente con los faros apagados y otro con los dos encendidos; con uno solo se queda a medias.
+La luz de la noche es `NIGHT`, en el mismo archivo.
+
+**La apertura** (los tres planos al empezar una partida nueva) son los `SHOTS` de [src/intro.js](src/intro.js): el texto, los
+segundos y por dónde va la cámara. **La esquiva perfecta** se ajusta en [src/sim/config.js](src/sim/config.js)
+(`perfectTime`, `counterTime`), y la estela de la espada en [src/views/sword-trail.js](src/views/sword-trail.js).
 
 ## Cómo se juega
 
