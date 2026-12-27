@@ -10,7 +10,8 @@
 import { PLACES, placePoint } from './places-data.js';
 import { YARD } from './village-data.js';
 import { terrainHeight } from './terrain.js';
-import { inDungeon } from './dungeon-data.js';
+import { inDungeon, cryptAt } from './dungeon-data.js';
+import { safeSpot } from './physics.js';
 
 export const REST_TIMES = [
   { id: 'amanecer', name: 'Hasta el amanecer', done: 'Amanece.', hours: 7 },
@@ -19,7 +20,7 @@ export const REST_TIMES = [
 ];
 const REACH = 2.2;     // a esta distancia del fuego se puede usar
 const GUARD = 13;      // con un enemigo a esta distancia del fuego, no
-const DANGER = 16;     // y con uno a esta distancia de ti no se puede viajar
+export const DANGER = 16;     // y con uno a esta distancia de ti no se puede viajar
 export const TOGETHER = 15; // en grupo, el tiempo solo pasa si estáis todos a esta distancia del fuego
 
 const HEARTH = { x: 0, z: 0.6 }; // dónde está el fuego en un campamento
@@ -39,7 +40,7 @@ export const isLit = (f, flags) => !!f.always || flags.has(fireFlag(f.id));
 export const firesLit = (s) => CAMPFIRES.filter((f) => isLit(f, s.flags)).length;
 export const fireY = (f) => terrainHeight(f.x, f.z);
 
-const enemyNear = (s, o, r) => s.enemies.some((e) => !e.dead && Math.hypot(e.pos.x - o.x, e.pos.z - o.z) < r);
+export const enemyNear = (s, o, r) => s.enemies.some((e) => !e.dead && Math.hypot(e.pos.x - o.x, e.pos.z - o.z) < r);
 const fireAt = (p) => CAMPFIRES.find((f) => Math.hypot(p.pos.x - f.x, p.pos.z - f.z) < REACH && Math.abs(p.pos.y - fireY(f)) < 1.5);
 
 // Qué se puede hacer aquí al pulsar E (lo usa interactions.js)
@@ -95,6 +96,36 @@ export function journey(sim, p, id) {
 export function seatFor(sim, p, f) {
   const slot = sim.players.has(p.id) ? [...sim.players.keys()].indexOf(p.id) : sim.players.size;
   return f.seats[slot % f.seats.length];
+}
+
+// Un sitio en el suelo a pocos pasos de "from", empezando por esa dirección. Nunca encima de algo: ni en un tejado ni en
+// las losas de la Torre, que se saltaría la prueba
+function groundBy(phys, from, angle) {
+  for (const r of [2.5, 4, 6, 9, 13]) {
+    for (let i = 0; i < 12; i++) {
+      const a = angle + (i / 12) * Math.PI * 2;
+      const at = safeSpot(phys, from.x - Math.sin(a) * r, from.z - Math.cos(a) * r, 0);
+      if (at && phys.standAt(at.x, at.z) - terrainHeight(at.x, at.z) < 0.6) return at;
+    }
+  }
+  return null;
+}
+
+// Dónde aparece quien llega con la partida empezada: al lado de un compañero al que no ronde nadie; si no, a la entrada
+// de la cripta donde esté el grupo; y si están peleando fuera, en la hoguera encendida más cercana a ellos
+export function joinPoint(sim, p) {
+  const mates = [...sim.players.values()].filter((q) => q !== p && !q.away && !q.dead);
+  for (const q of mates) {
+    if (inDungeon(q.pos.x) || enemyNear(sim, q.pos, DANGER)) continue;
+    const at = groundBy(sim.phys, q.lastSafe, q.facing + 2.4 + p.id * 0.8); // detrás, y cada uno por un lado
+    if (at && !enemyNear(sim, at, DANGER)) return { ...at, facing: Math.atan2(-(q.pos.x - at.x), -(q.pos.z - at.z)) };
+  }
+  const below = mates.find((q) => inDungeon(q.pos.x));
+  if (below) return sim.spawnPoint(p, cryptAt(below.pos.z));
+  if (!mates.length) return sim.spawnPoint(p);
+  const far = (f) => Math.hypot(f.x - mates[0].pos.x, f.z - mates[0].pos.z);
+  const fires = CAMPFIRES.filter((f) => isLit(f, sim.flags) && !enemyNear(sim, f, GUARD));
+  return fires.length ? seatFor(sim, p, fires.reduce((a, b) => (far(b) < far(a) ? b : a))) : sim.spawnPoint(p);
 }
 
 // Descansar. "to" es una de REST_TIMES, o nada para curarse sin que pase el tiempo

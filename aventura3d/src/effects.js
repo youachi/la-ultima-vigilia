@@ -14,7 +14,6 @@ class Pool {
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.setColorAt(0, new THREE.Color('#ffffff')); // reserva los colores desde el principio
     this.mesh.frustumCulled = false;
-    this.mesh.userData.noAO = true;
     this.mesh.count = 0;
     this.parts = [];
     scene.add(this.mesh);
@@ -71,7 +70,6 @@ export class Effects {
         new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
       );
       mesh.visible = false;
-      mesh.userData.noAO = true;
       scene.add(mesh);
       return { mesh, t: 0, life: 0, radius: 1, opacity: 0.8 };
     });
@@ -93,14 +91,23 @@ export class Effects {
 
   ring(x, y, z, radius, c = '#ffffff', life = 0.45, opacity = 0.8) {
     const r = this.rings.find((q) => q.t >= q.life) ?? this.rings[0];
-    Object.assign(r, { t: 0, life, radius, opacity });
+    Object.assign(r, { t: 0, life, radius, opacity, steady: false });
     r.mesh.position.set(x, y + 0.08, z);
     r.mesh.material.color.set(c);
+    return r;
   }
+
+  // Onda que golpea al llegar: crece a ritmo constante, igual que en la simulación (Enemy.spreadWave)
+  wave(x, y, z, radius, c, life) { this.ring(x, y, z, radius, c, life).steady = true; }
 
   puff(x, y, z) {
     this.spawn(x, y + 0.4, z, { pool: 'smoke', count: 16, colors: ['#f4f4f4', '#94b0c2', '#d6dde3'], speed: 3, size: 0.45, life: 0.7, gravity: -1, up: 1, drag: 3 });
     this.sparkle(x, y + 0.5, z, '#a6e3ff');
+  }
+
+  // jirones de niebla arrancados de un golpe
+  mist(x, y, z, count = 8) {
+    this.spawn(x, y, z, { pool: 'smoke', count, colors: ['#dfe6ea', '#a9b6bf', '#c8d2d8'], speed: 2.6, size: 0.4, life: 0.8, gravity: -0.6, up: 0.6, drag: 3 });
   }
 
   sparkle(x, y, z, c = '#ffcd75', count = 9) {
@@ -178,8 +185,8 @@ export class Effects {
       r.mesh.visible = r.t < r.life;
       if (!r.mesh.visible) continue;
       const k = r.t / r.life;
-      r.mesh.scale.setScalar(r.radius * (0.15 + 0.85 * (1 - (1 - k) ** 2)));
-      r.mesh.material.opacity = (1 - k) * r.opacity;
+      r.mesh.scale.setScalar(r.radius * (r.steady ? Math.max(0.01, k) : 0.15 + 0.85 * (1 - (1 - k) ** 2)));
+      r.mesh.material.opacity = (1 - (r.steady ? k ** 4 : k)) * r.opacity; // la que golpea se ve hasta el final
     }
   }
 

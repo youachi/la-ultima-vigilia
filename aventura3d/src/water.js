@@ -3,7 +3,7 @@
 //   - Dos capas de ondas (mapa de normales) que se desplazan en direcciones distintas.
 //   - Color según la profundidad: turquesa transparente en la orilla, azul oscuro en lo hondo.
 //     Para saber la profundidad, guardamos la altura del terreno en una textura ("mapa de alturas").
-//   - Espuma suave donde el agua es muy poco profunda.
+//   - Espuma suave en los últimos metros antes de la orilla: rompe en la costa y casi no se ve tierra adentro.
 
 import * as THREE from 'three';
 import { WATER_LEVEL } from './sim/config.js';
@@ -97,10 +97,16 @@ export function createWater(scene, grid) {
         float wave = 0.5 + 0.5 * sin(time * 1.6 - gDepth * 9.0 + vWaterPos.x * 0.15);
         // la espuma se deshace en encaje, con el mismo mapa de olas
         float lace = texture2D(normalMap, vWaterPos.xz * 0.11 + vec2(time * 0.02, -time * 0.015)).y * texture2D(normalMap, vWaterPos.zx * 0.19 - time * 0.017).x * 4.0;
+        // metros que faltan hasta la orilla: en una charca plana la profundidad sola llenaría todo de espuma
+        vec2 e = vec2(1.5 / hmapWorld, 0.0);
+        float bed = length(vec2(texture2D(tHeight, huv + e).r - texture2D(tHeight, huv - e).r, texture2D(tHeight, huv + e.yx).r - texture2D(tHeight, huv - e.yx).r)) / 3.0;
+        float shore = gDepth / max(bed, 0.02);
+        float open = smoothstep(430.0, 520.0, length(vWaterPos.xz)); // mar abierto = 1, tierra adentro = 0
         float foam = (1.0 - smoothstep(0.0, 0.5, gDepth)) * (0.55 + 0.45 * wave) * smoothstep(0.55, 1.15, lace);
         // segunda línea de espuma que llega desde dentro
         float surf = smoothstep(0.8, 1.0, sin(time * 0.7 + gDepth * 3.2)) * (1.0 - smoothstep(0.5, 1.8, gDepth)) * smoothstep(0.02, 0.3, gDepth);
         foam = max(foam, surf * smoothstep(0.75, 1.25, lace) * 0.8);
+        foam *= (1.0 - smoothstep(mix(1.0, 3.0, open), mix(3.5, 8.0, open), shore)) * mix(0.45, 1.0, open);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 0.95), foam * 0.75);
         diffuseColor.a = max(diffuseColor.a, foam * 0.8);`)
       // dos capas de olas que se mueven en direcciones distintas

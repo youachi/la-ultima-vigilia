@@ -19,6 +19,11 @@ export function createPostFX(renderer, scene, camera) {
   const h = window.innerHeight;
   const target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
   const composer = new EffectComposer(renderer, target);
+  // Los bordes solo se suavizan al dibujar la escena; los efectos trabajan sobre una copia normal
+  const drawn = composer.renderTarget2;
+  const copy = composer.renderTarget1;
+  copy.samples = 0;
+  drawn.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); // la usa la sombra de rincones
   composer.addPass(new RenderPass(scene, camera));
 
   const gtao = new GTAOPass(scene, camera, w, h);
@@ -29,23 +34,25 @@ export function createPostFX(renderer, scene, camera) {
   // así que se desvanece con la distancia
   const ao = gtao.gtaoMaterial.fragmentShader;
   if (!ao.includes('ao = pow(ao, scale);')) console.warn('THREE.GTAOPass ha cambiado: revisa postfx.js');
-  gtao.gtaoMaterial.fragmentShader = ao.replace('ao = pow(ao, scale);', 'ao = mix(pow(ao, scale), 1.0, smoothstep(50.0, 140.0, -viewPos.z));');
+  gtao.gtaoMaterial.fragmentShader = ao.replace('ao = pow(ao, scale);', 'ao = mix(pow(ao, scale), 1.0, smoothstep(45.0, 110.0, -viewPos.z));');
   composer.addPass(gtao);
-  // El GTAO calcula la oclusión con un dibujo propio de la escena que no respeta la
-  // transparencia de hierba y hojas (saldrían rectángulos oscuros). Mientras calcula,
-  // ocultamos todo lo marcado con userData.noAO.
-  const gtaoRender = gtao.render.bind(gtao);
-  gtao.render = (...args) => {
-    const hidden = [];
-    scene.traverseVisible((o) => {
-      if (o.userData.noAO) {
-        o.visible = false;
-        hidden.push(o);
-      }
-    });
-    gtaoRender(...args);
-    for (const o of hidden) o.visible = true;
-  };
+  // Three.js volvería a dibujar la escena entera para calcularla. Le damos la profundidad que ya ha
+  // dejado el dibujo normal, y sale casi gratis
+  gtao.setGBuffer(drawn.depthTexture);
+  // La hierba quedaría manchada: su material deja una marca en el canal alfa (grass.js) y ahí la
+  // sombra de rincones apenas se aplica
+  gtao.blendMaterial.uniforms.tScene = { value: drawn.texture };
+  gtao.blendMaterial.fragmentShader = `
+    uniform float intensity; uniform sampler2D tDiffuse, tScene; varying vec2 vUv;
+    void main() {
+      float ao = texture2D(tDiffuse, vUv).r;
+      gl_FragColor = vec4(vec3(mix(1.0, ao, intensity * clamp(texture2D(tScene, vUv).a, 0.0, 1.0))), 1.0);
+    }`;
+  // y la marca se borra: si llegara a la pantalla, la hierba saldría transparente
+  gtao.copyMaterial.fragmentShader = 'uniform sampler2D tDiffuse; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb, 1.0); }';
+  // Se calcula a media resolución (es una sombra difusa: no se nota y cuesta la cuarta parte)
+  const gtaoSize = gtao.setSize.bind(gtao);
+  gtao.setSize = (width, height) => gtaoSize(Math.ceil(width / 2), Math.ceil(height / 2));
 
   // solo brilla lo MUY luminoso (el sol, sus reflejos en el agua, las farolas de noche): el
   // cielo de día ya es muy intenso y con un umbral bajo lo velaría todo
@@ -66,6 +73,8 @@ export function createPostFX(renderer, scene, camera) {
   let quality = 'alta';
   return {
     get quality() { return quality; },
+    passes: { gtao, bloom },
+    target: drawn,
     // dark: 0 a pleno día, 1 de noche o bajo tierra. En la oscuridad las llamas y farolas deslumbran más
     setDarkness(dark) {
       bloom.threshold = 6 - 4.9 * dark;
@@ -89,6 +98,8 @@ export function createPostFX(renderer, scene, camera) {
         // cada efecto vuelve a dibujar la escena: las posiciones se calculan una vez y sirven para todos
         scene.updateMatrixWorld();
         scene.matrixWorldAutoUpdate = false;
+        composer.readBuffer = drawn; // la escena, siempre en la de bordes suaves
+        composer.writeBuffer = copy;
         composer.render();
         scene.matrixWorldAutoUpdate = true;
       }

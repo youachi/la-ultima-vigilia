@@ -76,6 +76,10 @@ export const FURNITURE = {
   banqueta: {}, alfombra: {}, mapa: {}, red: {}, armas: {}, farol: {},
 };
 
+// La carta terminada, en la pared del sur del taller de Aldren, entre la ventana y la escalera. x, z: el centro, desde el
+// de la casa; y: altura; w: ancho. reach: a qué distancia de look, justo delante, se puede mirar
+export const WALL_CHART = { house: 'ilen', x: -0.58, y: 1.68, z: 3.24, w: 1.5, look: { x: 12.6, z: 44.3 }, reach: 1.1 };
+
 // Fuego (o farol) que ilumina cada casa por dentro: el primero de estos muebles que tenga
 export const FIRES = ['hogar', 'fragua', 'farol'];
 

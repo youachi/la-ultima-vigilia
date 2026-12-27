@@ -13,6 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from './sim/world-gen.js';
 import { pbrMaterial } from './assets.js';
 import { getTextures } from './textures.js';
+import { still } from './views/asleep.js';
 
 // Reloj y luz compartidos por todo lo que se mueve con el viento (los actualiza world.js)
 export const windTime = { value: 0 };
@@ -252,15 +253,16 @@ function addTreeChunk(scene, R, trees) {
       pineCanopy.setColorAt(pi++, color.setHSL(0.3 + rand() * 0.06, 0.25 + rand() * 0.15, 0.66 + rand() * 0.2));
     }
   }
-  for (const m of [trunks, oakCanopy, pineCanopy]) {
+  // un trozo sin robles o sin pinos no lleva esa malla: vacía también se dibuja, y al no tener colores
+  // obliga a Three.js a rehacer el material en cada imagen
+  const meshes = [trunks, oakCanopy, pineCanopy].filter((m) => m.count > 0);
+  for (const m of meshes) {
     m.castShadow = true;
     m.receiveShadow = true;
     m.computeBoundingSphere();
-    scene.add(m);
+    scene.add(still(m));
   }
-  oakCanopy.userData.noAO = true; // ver postfx.js
-  pineCanopy.userData.noAO = true;
-  return [trunks, oakCanopy, pineCanopy];
+  return meshes;
 }
 
 // Deforma los vértices según su posición: las rocas dejan de ser formas perfectas
@@ -311,6 +313,6 @@ export function addRocks(scene, sets, rocks) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
-    scene.add(mesh);
+    scene.add(still(mesh));
   }
 }

@@ -54,7 +54,6 @@ export function createSmoke(scene, chimneys, { rise = 6.5, drift = 1, density = 
       }`,
   }));
   mesh.frustumCulled = false;
-  mesh.userData.noAO = true;
   scene.add(mesh);
   return {
     // 0 = apagada

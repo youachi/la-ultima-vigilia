@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { SIN_FARO, CON_FARO, CLEAR_SECONDS, COLORS, NIGHT } from './mood.js';
+import { SIN_FARO, CON_FARO, RAIN, RAIN_DIM, CLEAR_SECONDS, COLORS, NIGHT } from './mood.js';
 
 const ENV_EVERY = 2.5;              // segundos entre recálculos de la luz ambiental
 
@@ -86,12 +86,13 @@ export function createSky(scene, renderer) {
   // ---- noche: una cúpula azul oscuro que aparece al ponerse el sol (el cielo físico se queda negro) ----
   const nightMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
-    uniforms: { uNight: { value: 0 } },
+    uniforms: { uNight: { value: 0 }, uRain: { value: 0 } },
     vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 vP; uniform float uNight;
+    fragmentShader: `varying vec3 vP; uniform float uNight, uRain;
       void main() {
         float h = max(normalize(vP).y, 0.0);
         vec3 c = mix(vec3(0.055, 0.10, 0.20), vec3(0.010, 0.022, 0.065), pow(h, 0.5));
+        c = mix(c, mix(vec3(0.030, 0.038, 0.050), vec3(0.012, 0.015, 0.021), pow(h, 0.5)), uRain); // nubes: ni azul ni estrellas
         gl_FragColor = vec4(c, uNight);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -146,6 +147,7 @@ export function createSky(scene, renderer) {
     fogColor: new THREE.Color(),
     lit: 0,              // cuánta luz dan los faros: 0 ninguno, 1 los dos
     clear: 0,            // 0 = niebla cerrada, 1 = la niebla se ha apartado
+    rain: 0,             // cuánto llueve (sim/weather.js)
     mood: { ...SIN_FARO },
   };
   let envTimer = 0;
@@ -177,14 +179,19 @@ export function createSky(scene, renderer) {
     const move = dt / CLEAR_SECONDS;
     state.clear += Math.max(-move, Math.min(move, state.lit - state.clear));
     const k = smooth(0, 1, state.clear);
-    for (const key in mood) mood[key] = SIN_FARO[key] + (CON_FARO[key] - SIN_FARO[key]) * k;
+    const rain = smooth(0, 0.8, state.rain); // el cielo se cierra antes de que caigan las gotas
+    for (const key in mood) {
+      const dry = SIN_FARO[key] + (CON_FARO[key] - SIN_FARO[key]) * k;
+      mood[key] = dry + (RAIN[key] - dry) * rain;
+    }
+    const dim = 1 - RAIN_DIM * rain;
 
     u.sunPosition.value.copy(s);
     cloudTime += dt * (0.6 + state.speed * 0.4);
     u.time.value = cloudTime;
     veilMat.uniforms.uVeil.value = mood.veil;
     veilMat.uniforms.uTime.value = cloudTime;
-    veilMat.uniforms.uDay.value = state.daylight;
+    veilMat.uniforms.uDay.value = state.daylight * dim;
     veilMat.uniforms.uGold.value = golden;
     veilMat.uniforms.uSun.value.copy(s);
 
@@ -204,18 +211,19 @@ export function createSky(scene, renderer) {
     hemi.color.setHSL(0.58, 0.18, 0.42 + 0.38 * state.daylight);
 
     // Bruma: gris de día, parda en el ocaso, casi negra de noche
-    state.fogColor.copy(DAY_FOG).lerp(GOLD_FOG, golden * 0.8).lerp(NIGHT_FOG, state.night);
+    state.fogColor.copy(DAY_FOG).lerp(GOLD_FOG, golden * 0.8).lerp(NIGHT_FOG, state.night).multiplyScalar(dim);
     scene.fog.color.copy(state.fogColor);
 
     // Estrellas y luna
     nightMat.uniforms.uNight.value = state.night * 0.96;
+    nightMat.uniforms.uRain.value = rain;
     nightDome.visible = state.night > 0.01;
-    const gaps = 1 - mood.veil * 0.85; // con el cielo tapado apenas se ven estrellas
+    const gaps = (1 - mood.veil * 0.85) * (1 - rain); // con el cielo tapado apenas se ven estrellas
     starMat.opacity = state.night * 0.95 * gaps;
     stars.visible = state.night > 0.01;
     const moonDir = state.lightDir;
     moon.position.copy(moonDir).multiplyScalar(8000);
-    moon.material.opacity = state.night * (0.35 + 0.65 * gaps);
+    moon.material.opacity = state.night * (0.35 + 0.65 * gaps) * (1 - rain);
     moon.visible = state.night > 0.01;
 
     // Luz ambiental y reflejos: recalculamos de vez en cuando (es una operación cara)

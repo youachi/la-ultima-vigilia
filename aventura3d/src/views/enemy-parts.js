@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { compact } from './compact.js';
 import { skipWhenHidden } from './asleep.js';
+import { Mantle } from './mantle-view.js';
 
 // ---------------- Herramientas de modelado ----------------
 
@@ -93,6 +94,9 @@ export class EnemyView {
     this.root.position.set(e.pos.x, e.pos.y, e.pos.z);
     this.root.rotation.y = e.facing;
     this.pose(dt, e);
+    if (this.downT > 0) this.lieDown(dt);
+    if (e.mantle && !this.mantle) this.mantle = new Mantle(this.root, e.type);
+    if (this.mantle && !this.mantle.update(dt, e.mantle)) { this.mantle.remove(); this.mantle = null; }
     // un fogonazo cálido y muy corto, y el cuerpo que se aplasta y vuelve a su sitio
     const struck = e.flash > 0;
     if (struck && !this.struck) this.hitT = 1;
@@ -107,6 +111,16 @@ export class EnemyView {
     this.root.scale.set(this.size * (1 + squash), this.size * (1 - squash), this.size * (1 + squash));
   }
 
+  // Lo han tumbado (Enemy.bowl): cae de lado, patalea y se levanta al final
+  tumble(seconds) { this.downT = this.downFor = seconds; }
+
+  lieDown(dt) {
+    this.downT = Math.max(0, this.downT - dt);
+    const gone = this.downFor - this.downT;
+    const k = Math.min(1, gone / 0.22, this.downT / 0.3);
+    this.root.rotation.z = k * (1.4 + Math.sin(gone * 17) * 0.07);
+  }
+
   // registra un material para el destello blanco
   flashy(m) {
     this.flashing.push({ m, base: m.emissive.clone() });
@@ -114,6 +128,7 @@ export class EnemyView {
   }
 
   remove() {
+    this.mantle?.remove();
     this.root.removeFromParent();
     this.root.traverse((o) => {
       o.geometry?.dispose();

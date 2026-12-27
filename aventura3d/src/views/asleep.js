@@ -10,3 +10,10 @@ export function skipWhenHidden(object) {
   object.updateMatrixWorld = function skip(force) { if (this.visible) updateMatrixWorld.call(this, force); };
   return object;
 }
+
+// Para lo que se coloca una vez y no se mueve nunca (casas, árboles, hierba): su posición se calcula
+// ahora y no se vuelve a mirar en cada fotograma.
+export function still(object) {
+  object.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
+  return object;
+}

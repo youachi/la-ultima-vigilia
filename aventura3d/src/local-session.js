@@ -15,6 +15,7 @@ export class LocalSession {
     this.sim = new Simulation({ phys: this.phys, save });
     this.me = this.sim.addPlayer({ name: 'Maren', look: 0, pos: save?.pos, hp: save?.hp });
     this.offset = NO_OFFSET;
+    this.marks = new Map(); // ver marks.js
   }
 
   get id() { return this.me.id; }
@@ -25,12 +26,19 @@ export class LocalSession {
   get pickups() { return this.sim.pickups; }
   get dungeon() { return this.sim.dungeon; }
   get challenges() { return this.sim.challenges; }
+  get sereno() { return this.sim.sereno; }
+  get flock() { return this.sim.flock; }
+  get ram() { return this.sim.ram; }
   get flags() { return this.sim.flags; }
   get talked() { return this.sim.talked; }
   get collected() { return this.sim.collected; }
   get kills() { return this.sim.kills; }
   get coins() { return this.sim.coins; }
   get hours() { return this.sim.hours; }
+  get rain() { return this.sim.weather.level; }
+  get candles() { return this.sim.candles; }
+  get memory() { return this.sim.memory; }
+  get names() { return this.sim.names; }
   get progress() { return this.sim.progress; }
 
   update(dt, cmd) {
@@ -39,13 +47,14 @@ export class LocalSession {
   }
 
   // Mundo en pausa (menús, diálogos): solo se mueven los habitantes
-  idle(dt) { for (const n of this.sim.npcs) n.update(dt, this.sim.players, this.sim.hours); }
+  idle(dt) { this.sim.moveNpcs(dt); }
 
   takeEvents() { return this.sim.takeEvents(); }
   selectItem(i) { this.sim.selectItem(this.me, i); }
   journey(id) { return this.sim.journey(this.me, id); }
   rest(to) { return this.sim.rest(this.me, to); }
   buy(id) { this.sim.buy(this.me, id); }
+  setMark(at) { if (at) this.marks.set(this.id, at); else this.marks.delete(this.id); }
   endTalk(cancel) { this.sim.endTalk(this.me, cancel); }
 
   // Tras la derrota: se vuelve a empezar desde la última hoguera (o la entrada de la cripta), con los

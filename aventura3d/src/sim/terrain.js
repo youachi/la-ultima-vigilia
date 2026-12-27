@@ -82,6 +82,14 @@ function polylineDistance(points, x, z) {
   return best;
 }
 
+// Rectángulo que abarca cada río con sus orillas: fuera de él no hace falta calcular la distancia
+const riverBoxes = WORLD.rivers.map((r) => {
+  const edge = r.halfWidth + r.bank;
+  const xs = r.points.map((p) => p[0]);
+  const zs = r.points.map((p) => p[1]);
+  return { r, x0: Math.min(...xs) - edge, x1: Math.max(...xs) + edge, z0: Math.min(...zs) - edge, z1: Math.max(...zs) + edge };
+});
+
 // Los lugares pequeños (places-data.js) se apoyan en un rellano a la altura que ya tenía su centro
 const pads = PLACES.map((p) => ({ x: p.x, z: p.z, y: null }));
 
@@ -114,6 +122,7 @@ function naturalHeight(x, z) {
     const d2 = dx * dx + dz * dz;
     if (f.type === 'plateau') {
       const d = Math.sqrt(d2);
+      if (d >= f.radius && d >= f.radius + f.rampLength) continue; // demasiado lejos: no influye
       // ¿estamos en el sector de la cuesta de subida?
       let ang = Math.atan2(dz, dx) - f.rampAngle;
       ang = Math.atan2(Math.sin(ang), Math.cos(ang));
@@ -146,11 +155,20 @@ function naturalHeight(x, z) {
   }
 
   // Ríos: excavan un cauce con orillas en pendiente
-  for (const r of WORLD.rivers) {
+  for (const { r, x0, x1, z0, z1 } of riverBoxes) {
+    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
     const d = polylineDistance(r.points, x, z);
     if (d > r.halfWidth + r.bank) continue;
     const w = 1 - smoothstep(r.halfWidth, r.halfWidth + r.bank, d);
     h = Math.min(h, lerp(h, r.depth, w));
+  }
+
+  // Desfiladeros: como un cauce, pero en alto y con el suelo en cuesta
+  for (const p of WORLD.passes) {
+    const [[ax, az, ay], [bx, bz, by]] = p.points;
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+    const d = Math.hypot(x - lerp(ax, bx, t), z - lerp(az, bz, t));
+    if (d < p.halfWidth + p.bank) h = Math.min(h, lerp(h, lerp(ay, by, t), 1 - smoothstep(p.halfWidth, p.halfWidth + p.bank, d)));
   }
 
   // Los caminos pasan siempre en seco: si cruzan una orilla o una charca, van por un terraplén

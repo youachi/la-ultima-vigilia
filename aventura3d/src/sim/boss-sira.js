@@ -4,7 +4,7 @@
 //
 //   Fase 1: se acerca despacio y golpea el agua. La onda se salta.
 //   Fase 2: desaparece, sale en otro lado, lanza niebla en abanico y llama a un ahogado.
-//   Fase 3: todo a la vez, y golpea dos veces seguidas.
+//   Fase 3: todo a la vez, y golpea dos veces seguidas (en el recuerdo, desde el principio: memory.js).
 
 import { Enemy, registerEnemy } from './enemies.js';
 import { DUNGEON } from './dungeon-data.js';
@@ -12,7 +12,6 @@ import { PONIENTE } from './poniente-data.js';
 
 const F = DUNGEON.floor;
 const WAVE = 5.5;         // alcance de la onda
-const WAVE_TIME = 0.4;    // lo que tarda en abrirse: golpea a cada uno cuando le llega, como el anillo que se ve
 const WARN = 0.95;        // segundos que avisa antes de la onda
 const WARN_AGAIN = 0.75;  // y antes de la segunda seguida (con retraso de red, menos sería injusto)
 const REVEALED = 3.6;     // segundos que queda indefensa
@@ -20,6 +19,7 @@ const REVEALED = 3.6;     // segundos que queda indefensa
 export class Sira extends Enemy {
   constructor(phys, x, z) {
     super(phys, x, z, { hp: 24, damage: 2, radius: 0.8, height: 2.6 });
+    this.mist = 1; // daño de cada bola de niebla
     this.room = DUNGEON.rooms.find((r) => r.id === PONIENTE.boss.room);
     this.reset();
   }
@@ -43,10 +43,10 @@ export class Sira extends Enemy {
     return p.pos.x > r.x0 && p.pos.x < r.x1 && p.pos.z > r.z0 && p.pos.z < r.z1;
   }
 
-  hurt(amount) {
-    if (this.dead || this.mode !== 'dazed' || this.flash > 0) return false;
+  hurt(amount, x, z, kind, by) {
+    if (this.dead || this.mode !== 'dazed' || this.spared(by)) return false;
     // la vida no baja de golpe más allá del final de la fase: hay que pasar por las tres
-    const floorHp = (this.maxHp * (3 - this.phase)) / 3;
+    const floorHp = Math.round((this.maxHp * (3 - this.phase)) / 3);
     this.hp = Math.max(floorHp, this.hp - amount);
     this.flash = 0.3;
     if (this.hp <= floorHp) {
@@ -80,11 +80,7 @@ export class Sira extends Enemy {
     let speed = 0;
     switch (this.mode) {
       case 'sleep':
-        if (target && dist < 15) {
-          this.scaleHp(sim.difficulty(0.6));
-          this.hp = this.maxHp;
-          this.setMode('roar');
-        }
+        if (target && dist < 15) this.wake(sim);
         break;
       case 'roar':
         if (this.modeT < dt * 1.5) sim.emit({ t: 'roar', boss: 'sira', phase: this.phase, x: this.pos.x, y: F + 2, z: this.pos.z });
@@ -101,27 +97,19 @@ export class Sira extends Enemy {
         break;
       case 'windup': // el agua sube con ella: ¡salta!
         if (this.modeT > (this.again ? WARN_AGAIN : WARN)) {
-          this.setMode('slam');
-          sim.emit({ t: 'slam', x: this.pos.x, y: F, z: this.pos.z, r: WAVE });
-          this.passed = new Set(); // a quién ha alcanzado ya
+          this.startWave(sim, WAVE, F);
         }
         break;
       case 'slam':
-        for (const p of inside) {
-          const d = this.distanceTo(p.pos);
-          if (this.passed.has(p.id) || d > WAVE || d > (this.modeT / WAVE_TIME) * WAVE) continue;
-          this.passed.add(p.id);
-          if (p.pos.y < F + 0.45) sim.hurtPlayer(p, this.damage, this.pos.x, this.pos.z);
-        }
-        if (this.modeT < WAVE_TIME + 0.05) break;
-        this.again = this.phase === 3 && !this.again;
+        if (!this.spreadWave(sim, inside)) break;
+        this.again = (this.phase === 3 || !!this.recalled) && !this.again;
         this.setMode(this.again ? 'windup' : this.phase > 1 ? 'blink' : 'hover');
         break;
       case 'aim': // junta niebla entre las manos
         if (target) this.turnTowards(this.angleTo(target.pos), dt, 7);
         if (this.modeT > 0.8) {
           const from = { x: this.pos.x, y: F + 1.5, z: this.pos.z };
-          if (target) for (const spread of this.phase === 3 ? [-0.4, -0.2, 0, 0.2, 0.4] : [-0.25, 0, 0.25]) sim.shootMist(from, target.pos, 8, 1, spread);
+          if (target) for (const spread of this.phase === 3 ? [-0.4, -0.2, 0, 0.2, 0.4] : [-0.25, 0, 0.25]) sim.shootMist(from, target.pos, 8, this.mist, spread);
           this.setMode('hover');
         }
         break;

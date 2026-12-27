@@ -2,6 +2,7 @@
 //  - la partida en solitario (localStorage)
 //  - las partidas de grupo, firmadas por el servidor (localStorage): cualquiera del grupo puede
 //    volver a abrirlas otro día. Sin la firma, el servidor no las acepta.
+//  - lo que cada uno tenía señalado en el mapa, por partida (localStorage)
 //  - el sitio en la partida en línea actual (sessionStorage): sirve para volver tras recargar.
 //
 // Los datos se limpian siempre al leerlos: ver sim/save-data.js.
@@ -14,6 +15,8 @@ const GROUPS = 'tavi-nimbra-grupos';
 const OLD_GROUP = 'tavi-nimbra-grupo'; // antes solo se guardaba una
 const QUALITY = 'tavi-calidad';
 const MAX_GROUPS = 6;
+const MARKS = 'tavi-nimbra-marcas';
+const MAX_MARKS = 12;
 const SEAT = 'tavi-nimbra-asiento';
 
 // El navegador puede tener el almacenamiento apagado (modo privado estricto): el juego sigue
@@ -80,6 +83,19 @@ export function writeGroupSave({ data, sig }) {
   const ok = write('localStorage', GROUPS, list);
   if (ok) write('localStorage', OLD_GROUP, null);
   return ok;
+}
+
+// ---------------- Lo señalado en el mapa ----------------
+// game: 'solo' o el nombre de la partida de grupo. mark: { quest }, { x, z } o null. No va dentro de la
+// partida guardada: la de grupo la firma el servidor y es igual para todos; la marca es de cada uno.
+const markList = () => {
+  const list = read('localStorage', MARKS);
+  return Array.isArray(list) ? list.filter(Array.isArray) : [];
+};
+export const loadMark = (game) => markList().find(([g]) => g === game)?.[1] ?? null;
+export function writeMark(game, mark) {
+  const others = markList().filter(([g]) => g !== game);
+  write('localStorage', MARKS, mark ? [[game, mark], ...others].slice(0, MAX_MARKS) : others);
 }
 
 // ---------------- Calidad gráfica elegida ----------------

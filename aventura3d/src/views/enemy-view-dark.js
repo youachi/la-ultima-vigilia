@@ -218,6 +218,7 @@ class AhogadoView extends EnemyView {
         wheel.add(spoke);
       }
       wheel.rotation.y = Math.PI / 2;
+      this.wheel = wheel;
       this.arms[1].fore.add(wheel);
     }
     paint(this.root, low, high);
@@ -232,6 +233,7 @@ class AhogadoView extends EnemyView {
     const hit = go('hit', e.mode === 'pinch' && e.modeT < 0.3 ? 1 : 0, ease(dt, 26));
     this.phase += dt * (1.4 + e.speed * 2.6);
     const step = Math.min(1, e.speed / 1.8);
+    const guard = this.wheel ? go('guard', e.mode === 'chase' ? 1 : 0) : 0; // el capitán, con el timón por delante
     // tumbado boca abajo cuando ha caído; si va a levantarse, tiembla
     const shake = e.mode === 'fallen' && e.modeT > 2.8 ? Math.sin(this.t * 38) * 0.03 : 0;
     this.body.rotation.set(-down * 1.45, 0, Math.sin(this.phase) * 0.07 * step + shake);
@@ -245,6 +247,13 @@ class AhogadoView extends EnemyView {
       arm.rotation.x = 0.55 + Math.sin(this.phase + (s > 0 ? 0 : Math.PI)) * 0.16 - back * 1.7 * lead + hit * 1.1 * lead + down * 1.6;
       arm.rotation.z = s * (0.12 + back * 0.3 * lead);
       fore.rotation.x = 0.35 + back * 0.6 * lead - hit * 0.3;
+      if (guard && s > 0) {
+        arm.rotation.x += guard * 0.35;
+        arm.rotation.z -= guard * 0.5;
+        fore.rotation.x += guard * 0.5;
+        this.wheel.rotation.y = (Math.PI / 2) * (1 - guard); // de cara
+        this.wheel.rotation.x = -guard * 1.4;
+      }
     }
   }
 }

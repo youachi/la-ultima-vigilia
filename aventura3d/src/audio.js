@@ -8,6 +8,7 @@ import { onSettings } from './settings.js';
 
 let ctx = null;
 let noiseBuffer = null;
+let rainLoop = null; // la lluvia no para: un solo ruido que sube y baja
 const bus = { master: null, effects: null, music: null };
 let volumes = null;
 const readyCallbacks = [];
@@ -143,6 +144,15 @@ export const sfx = {
     tone({ freq: vary(2300), to: 2100, dur: 0.16, type: 'triangle', vol: 0.14 * v });
     tone({ freq: 3450, dur: 0.1, type: 'sine', vol: 0.08 * v });
   },
+  // un golpe que se hunde en niebla, y la niebla que se rasga
+  muffled: (v = 1) => {
+    noise({ dur: 0.28, vol: 0.3 * v, freq: 520, to: 140, type: 'lowpass' });
+    tone({ freq: vary(150), to: 80, dur: 0.18, type: 'sine', vol: 0.16 * v });
+  },
+  torn: (v = 1) => {
+    noise({ dur: 0.7, vol: 0.32 * v, freq: 500, to: 3400 });
+    tone({ freq: 330, to: 660, dur: 0.5, type: 'sine', vol: 0.09 * v, attack: 0.04 });
+  },
   enemyDie: (v = 1) => {
     noise({ dur: 0.35, vol: 0.3 * v, freq: 1200, to: 180 });
     tone({ freq: 480, to: 60, dur: 0.3, type: 'triangle', vol: 0.15 * v });
@@ -178,6 +188,25 @@ export const sfx = {
     [[1, 1.8, 0.16], [2.01, 1.3, 0.1], [2.76, 0.9, 0.07], [5.4, 0.4, 0.04]].forEach(([k, dur, vol]) => tone({ freq: f * k, dur, type: 'sine', vol: vol * v }));
     noise({ dur: 0.05, vol: 0.12 * v, freq: 3200 });
   },
+  // campanilla de mano del sereno: aguda, pequeña, dos golpes que no caen iguales
+  handbell: (v = 1) => [0, 0.27].forEach((d, i) => {
+    [[1, 1.5, 0.11], [2.42, 0.8, 0.05], [4.1, 0.3, 0.025]].forEach(([k, dur, vol]) => tone({ freq: 1245 * k, dur, type: 'sine', vol: vol * v * (i ? 0.65 : 1), delay: d }));
+  }),
+  // una vela que prende; con cada una, la nota sube un poco
+  candle: (v = 1, n = 1) => {
+    noise({ dur: 0.22, vol: 0.1 * v, freq: 1800, to: 700, type: 'lowpass' });
+    tone({ freq: 293.7 * 2 ** (n / 19), dur: 1.3, type: 'sine', vol: 0.07 * v, delay: 0.05, attack: 0.03 });
+  },
+  // Bram toca a rebato en el yunque: golpes de martillo, secos y seguidos
+  anvil: (v = 1) => [0, 0.32, 0.64, 1.12].forEach((d) => {
+    [[1, 0.9, 0.13], [2.7, 0.5, 0.08], [5.2, 0.2, 0.05]].forEach(([k, dur, vol]) => tone({ freq: 620 * k, dur, type: 'sine', vol: vol * v, delay: d }));
+    noise({ dur: 0.04, vol: 0.16 * v, freq: 3000, delay: d });
+  }),
+  // aviso a los compañeros: un silbido, distinto según lo que diga (sim/call.js)
+  call: (what, v = 1) => ({ foe: [[1650, 1150], [1650, 1150]], help: [[1250, 1700], [1700, 1250], [1250, 1700]], coming: [[1250, 1300], [1650, 1750]], hey: [[1300, 1550]] }[what] ?? [[1200, 1750]]).forEach(([freq, to], i) => {
+    tone({ freq, to, dur: 0.17, type: 'sine', vol: 0.085 * v, delay: i * 0.19, attack: 0.02 });
+    noise({ dur: 0.15, vol: 0.05 * v, freq, to, q: 8, delay: i * 0.19 });
+  }),
   // cada piedra, su nota (escala de cinco notas: nunca suena mal)
   stone: (i = 0, v = 1) => {
     const f = [196, 220, 262, 294, 349, 392, 440, 523][i % 8];
@@ -219,6 +248,29 @@ export const sfx = {
     toll([146.8, 220, 293.7], 0.3, 0.11, 2.4);
   },
   rest: () => toll([220, 174.6, 146.8], 0.45, 0.09, 2.6),
+  // apertura: el faro que falla y se apaga, la bocina de un barco, la madera que cruje y el título
+  lampFails: () => [0, 0.35, 0.6, 1.05].forEach((d, i) => noise({ dur: 0.12, vol: 0.1 + i * 0.02, freq: 2600, to: 900, q: 2, delay: d })),
+  lampOut: () => {
+    tone({ freq: 74, to: 36, dur: 2.6, type: 'sine', vol: 0.4 });
+    noise({ dur: 2.2, vol: 0.22, freq: 900, to: 120, type: 'lowpass' });
+    toll([110, 103.8], 0.9, 0.09, 3);
+  },
+  foghorn: (v = 1) => {
+    for (const [f, loud] of [[87.3, 0.16], [130.8, 0.07], [174.6, 0.04]]) tone({ freq: f, to: f * 0.985, dur: 3.4, type: 'triangle', vol: loud * v, attack: 0.5 });
+    noise({ dur: 5, vol: 0.05 * v, freq: 500, to: 300, type: 'lowpass' });
+  },
+  // gaviota: dos o tres quejidos que caen
+  gull: (v = 1) => { for (let i = 0, n = 2 + Math.round(Math.random()); i < n; i++) tone({ freq: vary(1250 - i * 90), to: 780, dur: 0.26, type: 'triangle', vol: 0.035 * v, delay: i * 0.31, attack: 0.05 }); },
+  // cuervo: dos o tres graznidos roncos
+  caw: (v = 1) => { for (let i = 0, n = 2 + Math.round(Math.random()); i < n; i++) { tone({ freq: vary(430), to: 330, dur: 0.24, type: 'sawtooth', vol: 0.045 * v, delay: i * 0.38, attack: 0.03 }); noise({ dur: 0.22, vol: 0.13 * v, freq: 1150, to: 800, q: 2.5, delay: i * 0.38 }); } },
+  // cabra: un balido que tiembla. pitch: más aguda cuanto más pequeña
+  bleat: (v = 1, pitch = 1) => {
+    const f = vary(330) * pitch;
+    for (let i = 0; i < 7; i++) tone({ freq: f * (i % 2 ? 0.95 : 1.05), to: f * 0.96, dur: 0.1, type: 'sawtooth', vol: (0.055 - i * 0.004) * v, delay: i * 0.085, attack: 0.02 });
+    noise({ dur: 0.6, vol: 0.05 * v, freq: 1300 * pitch, to: 900, q: 3 });
+  },
+  creak: () => { tone({ freq: 210, to: 150, dur: 0.5, type: 'sawtooth', vol: 0.018, attack: 0.1 }); noise({ dur: 0.9, vol: 0.08, freq: 420, to: 240, type: 'lowpass' }); },
+  titleBell: () => toll([146.8, 220, 293.7, 440], 0.5, 0.12, 4),
   torch: (v = 1) => noise({ dur: 0.5, vol: 0.3 * v, freq: 700, to: 2200 }),
   stairs: () => [0, 0.16, 0.32].forEach((d) => noise({ dur: 0.12, vol: 0.22, freq: 420, to: 160, type: 'lowpass', delay: d })),
   quest: () => toll([220, 261.6], 0.28, 0.08, 1.5),
@@ -228,9 +280,42 @@ export const sfx = {
     knock(140, 0.24, 0.3);
   },
 
+  // trueno muy lejano: el aviso de que se cierra el cielo
+  thunder: (v = 1) => {
+    noise({ dur: 4.5, vol: 0.5 * v, freq: 170, to: 45, type: 'lowpass' });
+    noise({ dur: 3, vol: 0.35 * v, freq: 110, to: 40, type: 'lowpass', delay: 0.9 });
+  },
+  // lluvia continua. v: cuánta; dull: bajo techo suena apagada. Se puede llamar en cada fotograma
+  rain: (v = 1, dull = false) => {
+    if (!ctx || (!rainLoop && v <= 0)) return;
+    if (!rainLoop) {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      src.loop = true;
+      rainLoop = { gain: ctx.createGain(), filter: ctx.createBiquadFilter(), key: '' };
+      rainLoop.gain.gain.value = 0;
+      rainLoop.filter.type = 'lowpass';
+      src.connect(rainLoop.filter).connect(rainLoop.gain).connect(bus.effects);
+      src.start();
+    }
+    const key = `${Math.round(v * 50)}${dull}`;
+    if (key === rainLoop.key) return;
+    rainLoop.key = key;
+    rainLoop.filter.frequency.setTargetAtTime(dull ? 480 : 4200, ctx.currentTime, 0.25);
+    rainLoop.gain.gain.setTargetAtTime(v * (dull ? 0.11 : 0.055), ctx.currentTime, 0.25);
+  },
+
   // ---- interfaz ----
   talkOpen: () => noise({ dur: 0.12, vol: 0.05, freq: 1400, to: 900 }),
   talkBlip: () => noise({ dur: 0.02, vol: 0.022, freq: 1700 + Math.random() * 500, q: 2 }),
+  // un vecino habla con otro: murmullo sin palabras, más grave o más agudo según quién y tan largo como la frase
+  murmur: (v = 1, pitch = 420, letters = 40) => {
+    const n = Math.min(14, Math.round(letters / 5));
+    for (let i = 0; i < n; i++) {
+      const f = pitch * (0.85 + Math.random() * 0.35);
+      noise({ dur: 0.09 + Math.random() * 0.05, vol: 0.075 * v, freq: f, to: f * 0.9, q: 6, delay: i * 0.15 + Math.random() * 0.04 });
+    }
+  },
   talkNext: () => noise({ dur: 0.06, vol: 0.05, freq: 1100, to: 1500 }),
   select: () => knock(260, 0.09),
   lock: () => knock(330, 0.1),

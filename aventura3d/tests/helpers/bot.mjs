@@ -13,6 +13,7 @@ import { DUNGEON as D, inDungeon, roomAt, cryptAt } from '../../src/sim/dungeon-
 import { WORLD } from '../../src/sim/world-data.js';
 import { mainStep } from '../../src/sim/quests-data.js';
 import { interactionFor } from '../../src/sim/interactions.js';
+import { houseAt, doorPoint } from '../../src/sim/village.js';
 import { PONIENTE as Q } from '../../src/sim/poniente-data.js';
 
 const F = D.floor;
@@ -159,6 +160,25 @@ export class Bot {
   // Por la isla: siguiendo los caminos (el más corto que lleve cerca del destino)
   travel(goal) {
     const { me } = this.s;
+    // de una casa se sale por la puerta: primero ponerse delante, por dentro, y luego fuera
+    const house = houseAt(me.pos.x, me.pos.z);
+    const target = houseAt(goal.x, goal.z);
+    if (target && target === house) { this.go = goal; this.road = null; return; }
+    if (house && houseAt(goal.x, goal.z) !== house) {
+      const sill = doorPoint(house, -0.7);
+      const off = house.door === 'e' || house.door === 'w' ? me.pos.z - sill.z : me.pos.x - sill.x;
+      this.go = Math.abs(off) < 0.35 ? doorPoint(house, 1.5) : sill;
+      this.road = null;
+      return;
+    }
+    // y se entra igual: primero ponerse delante, por fuera
+    if (target) {
+      const step = doorPoint(target, 1.5);
+      const off = target.door === 'e' || target.door === 'w' ? me.pos.z - step.z : me.pos.x - step.x;
+      if (dist(me.pos, step) < 2 && Math.abs(off) < 0.35) { this.go = doorPoint(target, -1.1); this.road = null; return; }
+      goal = step;
+      if (dist(me.pos, step) < 4) { this.go = step; this.road = null; return; }
+    }
     // la ruta se calcula una vez por destino (y otra si algo nos ha llevado lejos, como revivir)
     const far = this.road && dist(this.road.points[0], me.pos) > 130; // el tramo más largo entre dos puntos mide unos 90 m
     if (!this.road || dist(this.road.goal, goal) > 1 || far) this.road = { goal, points: this.route(me.pos, goal) };

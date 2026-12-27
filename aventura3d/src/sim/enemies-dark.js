@@ -5,9 +5,10 @@
 //             rematarlo en el suelo: si no, se levanta.
 //  - losero   Lleva una losa por escudo. De frente no se le hace nada: rodéalo, o esquiva su golpe
 //             y aprovecha mientras la desclava. Una bomba le rompe la guardia.
-// Y las cinco criaturas fuertes, una por zona (nombres, sitios y premios en elites-data.js).
+// Y las cinco criaturas fuertes, una por zona (nombres, sitios y premios en elites-data.js). Cada una responde
+// a las flechas a su manera y deja un hueco para acertarle: con el arco solo no caen sin pelear.
 
-import { Enemy, registerEnemy } from './enemies.js';
+import { Enemy, registerEnemy, HIT_FLASH } from './enemies.js';
 import { Rodapiedra, Candelilla } from './enemies-island.js';
 import { shortestAngle } from './player.js';
 
@@ -25,7 +26,7 @@ class Walker extends Enemy {
   }
 
   get fromHome() { return this.distanceTo(this.home); }
-  sees(player, dist) { return !!player && dist < this.sight && this.fromHome < this.leash && sameHeight(this, player, 5); }
+  sees(player, dist, sight = this.sight) { return !!player && dist < sight && this.fromHome < this.leash && sameHeight(this, player, 5); }
 
   wander(dt) {
     this.stroll -= dt;
@@ -76,7 +77,7 @@ class Lobo extends Walker {
     switch (this.mode) {
       case 'wander':
         speed = this.wander(dt);
-        if (this.sees(player, dist)) { this.setMode('chase'); sim.emit({ t: 'growl', kind: 'lobo', x: this.pos.x, y: this.pos.y, z: this.pos.z }); }
+        if (this.sees(player, dist, this.notices(this.sight, sim))) { this.setMode('chase'); sim.emit({ t: 'growl', kind: 'lobo', x: this.pos.x, y: this.pos.y, z: this.pos.z }); }
         break;
       case 'chase': { // corre en círculo a tu alrededor, buscando hueco
         if (!this.sees(player, dist * 0.7)) { this.setMode('wander'); break; }
@@ -119,6 +120,12 @@ class Lobo extends Walker {
     if (ok && this.mode !== 'charge') { this.setMode('dazed'); this.modeT = 0.45; }
     return ok;
   }
+
+  bowl(seconds) {
+    super.bowl(seconds);
+    this.setMode('dazed');
+    this.modeT = 0.9 - seconds; // los 0,9 de siempre se cuentan al final
+  }
 }
 
 // ---------------- Ahogado ----------------
@@ -132,14 +139,14 @@ class Ahogado extends Walker {
 
   get radius() { return this.mode === 'fallen' ? 0.7 : this.body.radius; }
 
-  hurt(amount, x, z, kind) {
+  hurt(amount, x, z, kind, by) {
     if (this.mode === 'fallen') { // en el suelo, cualquier golpe lo remata
-      if (this.dead || this.flash > 0 || this.modeT < 0.25) return false;
+      if (this.dead || this.spared(by) || this.modeT < 0.25) return false;
       this.flash = 0.3;
       this.dead = true;
       return true;
     }
-    const ok = super.hurt(amount, x, z, kind);
+    const ok = super.hurt(amount, x, z, kind, by);
     if (ok && this.dead && this.lives > 0) {
       this.lives--;
       this.dead = false;
@@ -157,7 +164,7 @@ class Ahogado extends Walker {
     switch (this.mode) {
       case 'wander':
         speed = this.wander(dt) * 0.7;
-        if (this.sees(player, dist)) { this.setMode('chase'); sim.emit({ t: 'growl', kind: 'ahogado', x: this.pos.x, y: this.pos.y, z: this.pos.z }); }
+        if (this.sees(player, dist, this.notices(this.sight, sim))) { this.setMode('chase'); sim.emit({ t: 'growl', kind: 'ahogado', x: this.pos.x, y: this.pos.y, z: this.pos.z }); }
         break;
       case 'chase':
         if (!this.sees(player, dist * 0.6)) { this.setMode('wander'); break; }
@@ -198,13 +205,13 @@ class Losero extends Walker {
 
   get armored() { return true; }
 
-  hurt(amount, x, z, kind) {
-    if (this.dead || this.flash > 0) return false;
+  hurt(amount, x, z, kind, by) {
+    if (this.dead || this.spared(by)) return false;
     if (this.mode !== 'dazed') {
       if (kind === 'bomb') this.setMode('dazed');
       else if (Math.abs(shortestAngle(this.facing, this.angleTo({ x, z }))) < GUARD_ARC) return false;
     }
-    const ok = super.hurt(amount, x, z, kind);
+    const ok = super.hurt(amount, x, z, kind, by);
     this.kbX *= 0.25; // pesa mucho
     this.kbZ *= 0.25;
     if (ok && this.mode === 'wander') this.setMode('chase');
@@ -219,7 +226,7 @@ class Losero extends Walker {
     switch (this.mode) {
       case 'wander':
         speed = this.wander(dt) * 0.8;
-        if (this.sees(player, dist)) this.setMode('chase');
+        if (this.sees(player, dist, this.notices(this.sight, sim))) this.setMode('chase');
         break;
       case 'chase': // gira despacio: hay tiempo de rodearlo
         if (!this.sees(player, dist * 0.6)) { this.setMode('wander'); break; }
@@ -229,20 +236,20 @@ class Losero extends Walker {
         break;
       case 'windup': // levanta la losa por encima de la cabeza
         if (player && this.modeT < 0.35) this.turnTowards(this.angleTo(player.pos), dt, 4);
-        if (this.modeT > 0.8) {
+        if (this.modeT <= 0.8) break;
+        if (this.wave) this.startWave(sim, this.wave);
+        else { // sin onda, el golpe cae delante
           this.setMode('slam');
-          const r = this.wave || 1.6;
-          const f = this.wave ? 0 : 1.2; // sin onda, el golpe cae delante
-          const at = { x: this.pos.x - Math.sin(this.facing) * f, z: this.pos.z - Math.cos(this.facing) * f };
+          const r = 1.6;
+          const at = { x: this.pos.x - Math.sin(this.facing) * 1.2, z: this.pos.z - Math.cos(this.facing) * 1.2 };
           sim.emit({ t: 'slam', x: at.x, y: this.pos.y, z: at.z, r });
           for (const p of sim.players.values()) {
-            // la onda va por el suelo: saltando se pasa por encima
             if (Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < r && p.pos.y < this.pos.y + 0.5 && p.pos.y > this.pos.y - 1.5) sim.hurtPlayer(p, this.damage, this.pos.x, this.pos.z);
           }
         }
         break;
       case 'slam':
-        if (this.modeT > 0.2) this.setMode('dazed');
+        if (this.wave ? this.spreadWave(sim, sim.players.values()) : this.modeT > 0.2) this.setMode('dazed');
         break;
       case 'dazed': // la losa se ha clavado en el suelo: ¡ahora!
         if (this.modeT > this.stuckTime) { this.setMode('chase'); this.cooldown = 0.9; }
@@ -267,9 +274,43 @@ class Loba extends Lobo {
     super(phys, x, z, { hp: 16, damage: 2, radius: 0.85, height: 1.5, sight: 18, leash: 34 });
     this.jump = { speed: 13, time: 0.62 };
     this.howled = false;
+    this.leapT = 0; // hasta que pueda esquivar otra flecha: dos arqueros a la vez sí la alcanzan
+  }
+
+  // Si anda alerta, ve venir las flechas y las esquiva de un brinco. No puede al agacharse, al saltar, al
+  // resbalar ni al aullar; de muy cerca, tampoco le da tiempo
+  dodgeArrows(sim) {
+    if (this.leapT > 0 || !this.body.onGround || (this.mode !== 'chase' && !(this.mode === 'wander' && this.hp < this.maxHp))) return;
+    for (const s of sim.shots) {
+      if (s.kind !== 'arrow') continue;
+      const dx = this.pos.x - s.pos.x;
+      const dz = this.pos.z - s.pos.z;
+      const v = Math.hypot(s.v.x, s.v.z) || 1;
+      const ahead = (dx * s.v.x + dz * s.v.z) / v;
+      const aside = (dx * s.v.z - dz * s.v.x) / v; // a qué lado de la flecha está, y a cuánto
+      if (ahead < 0 || ahead > 9 || Math.abs(aside) > this.radius + 0.5) continue;
+      const side = aside < 0 ? -1 : 1;
+      this.kbX = (s.v.z / v) * side * 17;
+      this.kbZ = (-s.v.x / v) * side * 17;
+      this.body.vy = 3.4;
+      this.body.onGround = false;
+      this.leapT = 0.4;
+      this.stun = 0.28; // en el aire no corre: si no, podría volver hacia la flecha
+      sim.emit({ t: 'warded', p: s.by, id: 'loba', x: this.pos.x, y: this.pos.y, z: this.pos.z });
+      return;
+    }
+  }
+
+  hurt(amount, x, z, kind, by) {
+    const { mode, modeT } = this;
+    const ok = super.hurt(amount, x, z, kind, by);
+    if (ok && kind === 'arrow' && !this.dead && mode !== 'wander') Object.assign(this, { mode, modeT }); // una flecha no la para
+    return ok;
   }
 
   update(dt, sim) {
+    if (this.leapT > 0) this.leapT -= dt;
+    this.dodgeArrows(sim);
     if (!this.howled && this.hp <= this.maxHp / 2 && (this.mode === 'chase' || this.mode === 'dazed')) {
       this.howled = true;
       this.setMode('roar');
@@ -300,7 +341,9 @@ class Enlosador extends Losero {
   }
 }
 
-// El capitán de la Perpetua: se levanta dos veces, y cada vez camina más deprisa
+// El capitán de la Perpetua: para las flechas con el timón, salvo mientras golpea o si le llegan por detrás. Se
+// levanta dos veces, y cada vez camina más deprisa. Rematarlo la primera solo hace que se levante con menos
+// vida; la segunda, ya no se levanta
 class Capitan extends Ahogado {
   constructor(phys, x, z) {
     super(phys, x, z, { hp: 12, damage: 2, radius: 0.65, height: 2.5, sight: 14, leash: 24 });
@@ -308,15 +351,38 @@ class Capitan extends Ahogado {
     this.reach = 3.4;
   }
 
-  hurt(...args) {
+  // Desprevenido no levanta el timón
+  guards(x, z) {
+    if (this.mode === 'fallen') return true;
+    return (this.mode === 'chase' || (this.mode === 'wander' && this.hp < this.maxHp)) && Math.abs(shortestAngle(this.facing, this.angleTo({ x, z }))) < GUARD_ARC;
+  }
+
+  hurt(amount, x, z, kind, by) {
+    if (this.dead || this.spared(by) || (kind === 'arrow' && this.guards(x, z))) return false;
+    if (this.mode === 'fallen' && this.lives > 0) {
+      if (this.modeT < 0.25) return false;
+      this.flash = HIT_FLASH;
+      this.modeT = 99; // se levanta ya
+      this.sore = true;
+      return true;
+    }
     const before = this.lives;
-    const ok = super.hurt(...args);
+    const ok = super.hurt(amount, x, z, kind, by);
     if (this.lives < before) this.pace += 0.9;
     return ok;
   }
+
+  update(dt, sim) {
+    const down = this.mode === 'fallen';
+    super.update(dt, sim);
+    if (!down || this.mode === 'fallen') return;
+    if (this.sore) this.hp = Math.max(1, Math.ceil(this.maxHp / 3));
+    this.sore = false;
+  }
 }
 
-// El Yunque: rueda más deprisa y, malherido, embiste dos veces seguidas antes de marearse
+// El Yunque: rueda más deprisa y, malherido, embiste dos veces seguidas antes de marearse. Cada flecha en la
+// barriga lo espabila: se cierra antes que a espadazos
 class Yunque extends Rodapiedra {
   constructor(phys, x, z) {
     super(phys, x, z);
@@ -324,14 +390,26 @@ class Yunque extends Rodapiedra {
     this.rush = 12.5;
     this.twice = true;
   }
+
+  hurt(amount, x, z, kind, by) {
+    const ok = super.hurt(amount, x, z, kind, by);
+    if (ok && kind === 'arrow') this.modeT += 1;
+    return ok;
+  }
 }
 
-// La Luz Verde: tres bolas de niebla en abanico
+// La Luz Verde: tres bolas de niebla en abanico. Encendida, las flechas arden antes de tocarla: solo le
+// llegan mientras está apagada, justo después de disparar
 class LuzVerde extends Candelilla {
   constructor(phys, x, z) {
     super(phys, x, z);
     grow(this, { hp: 12, damage: 1, radius: 0.8, height: 1.6 });
     this.volley = [-0.24, 0, 0.24];
+  }
+
+  hurt(amount, x, z, kind, by) {
+    if (kind === 'arrow' && this.mode !== 'dazed') return false;
+    return super.hurt(amount, x, z, kind, by);
   }
 }
 

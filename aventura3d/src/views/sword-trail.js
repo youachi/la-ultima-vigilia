@@ -31,7 +31,6 @@ export class SwordTrail {
       vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
     }));
     this.mesh.frustumCulled = false;
-    this.mesh.userData.noAO = true;
     this.mesh.visible = false;
     scene.add(this.mesh);
     this.marks = [];

@@ -6,10 +6,12 @@
 //   { item }    alguien ha recogido ese objeto del mapa (item + su número en world-data.js)
 //   { visited } habéis pisado esa zona
 //   { kills: [tipo, cuántos] }
+//   { rain }    está lloviendo (weather.js)
 
 import { DUNGEON } from './dungeon-data.js';
 import { CHALLENGES, chestFlag } from './challenges-data.js';
 import { ELITES } from './elites-data.js';
+import { PLACES, placeFlag } from './places-data.js';
 import { WORLD } from './world-data.js';
 import { PONIENTE } from './poniente-data.js';
 
@@ -59,6 +61,7 @@ export const MAIN_QUEST = {
 };
 
 // Encargos opcionales. Al cumplirlos, vuelve a hablar con quien te lo pidió (giver).
+// at: adónde lleva la marca al señalarlo en el mapa. Si hay varias cosas que hacer, la marca va a cada una (sideSpots).
 export const SIDE_QUESTS = [
   {
     id: 'moneda', name: 'La moneda del farero', giver: 'brisa',
@@ -103,6 +106,7 @@ export function met(cond, s) {
   if (cond.talked) return s.talked.has(cond.talked);
   if (cond.item) return s.collected.has(cond.item);
   if (cond.visited) return s.flags.has(`visto:${cond.visited}`);
+  if (cond.rain) return !!s.weather?.wet;
   if (cond.kills) return (s.kills[cond.kills[0]] ?? 0) >= cond.kills[1];
   return false;
 }
@@ -111,6 +115,14 @@ export function met(cond, s) {
 export function mainStep(s) {
   return MAIN_QUEST.steps.find((step) => !met(step.done, s)) ?? null;
 }
+
+// Lo último: cuando ya no queda nada por hacer, terminar la carta con Aldren. null = aún no toca, o ya está
+export const CHART = 'carta-completa';
+const LAST_STEP = { text: 'Aldren querrá ver hasta dónde has llegado', at: MAIN_QUEST.steps[0].at, npc: 'ilen', done: { flag: CHART } };
+export function lastStep(s) {
+  return s.flags.has(CHART) || !allDone(s) ? null : LAST_STEP;
+}
+export const allDone = (s) => !mainStep(s) && !leftToDo(s);
 
 // Estado de un encargo: 'oculto' (aún no lo han pedido), 'activo', 'listo' (falta cobrarlo) o 'hecho'
 export function sideState(q, s) {
@@ -125,20 +137,56 @@ export function sideProgress(q, s) {
   return q.done.length > 1 ? `${q.done.filter((d) => met(d, s)).length}/${q.done.length}` : '';
 }
 
-// Qué dice un habitante ahora. Devuelve { lines, quest?, flag? }: el encargo que se cobra y la marca
-// que queda al terminar de leer
+// Adónde hay que ir para un encargo: los sitios de lo que falta ({ x, z }) o quien lo pidió, si ya está ({ npc })
+export function sideSpots(q, s) {
+  if (sideState(q, s) === 'listo') return [{ npc: q.giver }];
+  return q.done.filter((c) => !met(c, s)).map((c) => {
+    const at = c.visited ? WORLD.regions.find((r) => r.name === c.visited)
+      : CHALLENGES.find((r) => chestFlag(r) === c.flag)?.area ?? Object.values(ELITES).find((e) => e.flag === c.flag) ?? q.at;
+    return { x: at.x, z: at.z };
+  });
+}
+
+// Lo que queda por hacer en la isla cuando la historia ha terminado ('' = nada)
+export function leftToDo(s) {
+  const parts = [
+    [SIDE_QUESTS.filter((q) => sideState(q, s) !== 'hecho').length, 'encargo', 'encargos'],
+    [CHALLENGES.filter((c) => !s.flags.has(chestFlag(c))).length, 'prueba', 'pruebas'],
+    [Object.values(ELITES).filter((e) => !s.flags.has(e.flag)).length, 'criatura', 'criaturas'],
+    [PLACES.filter((p) => !s.flags.has(placeFlag(p))).length, 'lugar', 'lugares'],
+  ].filter(([n]) => n > 0).map(([n, one, many]) => `${n}\u00a0${n === 1 ? one : many}` /* sin partir el número de su palabra */);
+  if (!parts.length) return '';
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}` : parts[0];
+}
+
+// Qué dice un habitante ahora. Devuelve { lines, quest?, flag?, usual? }: el encargo que se cobra, la marca
+// que queda al terminar de leer y si es lo de siempre (entonces, al volver a hablarle, pasa a lo de diario: usualTalk)
 export function dialogFor(npc, s) {
   const quest = SIDE_QUESTS.find((q) => q.giver === npc.id && sideState(q, s) === 'listo');
   if (quest) return { lines: quest.lines, quest };
   if (!s.talked.has(npc.id)) return { lines: npc.talk };
   // noticias: la primera que toque y no se haya contado
   const list = [].concat(npc.news ?? []);
-  const fresh = list.find((n) => !s.flags.has(n.flag) && n.needs.every((f) => s.flags.has(f)));
+  const fresh = list.find((n) => !s.flags.has(n.flag) && n.needs.every((f) => s.flags.has(f)) && (!n.allDone || allDone(s)));
   if (fresh) return { lines: fresh.lines, flag: fresh.flag };
+  if (s.raid?.on) return { lines: npc.scared };
   // lo que dice según cómo va la historia; si ya sabe alguna noticia, con las palabras de la última
   const say = (moment) => list.filter((n) => s.flags.has(n.flag) && n[moment]).at(-1)?.[moment] ?? npc[moment];
-  if (s.flags.has('poniente') && npc.end) return { lines: say('end') };
-  if (s.flags.has('faro')) return { lines: say('half') ?? say('end') };
+  if (s.flags.has('poniente') && npc.end) return { lines: say('end'), usual: true };
+  if (s.flags.has('faro')) return { lines: say('half') ?? say('end'), usual: true };
   if (s.flags.has('luz') && npc.light) return { lines: npc.light };
-  return { lines: say('again') };
+  return { lines: say('again'), usual: true };
+}
+
+// Lo de siempre la primera vez y, si se le sigue hablando, algo de diario. Con la historia a medias lo de siempre es una
+// indicación, así que vuelve cada dos veces; terminada, no vuelve hasta dar la vuelta a todo. "seen" es lo que ese jugador le
+// ha oído: { main, n, rainy }; si cambia lo de siempre, se empieza de nuevo por ahí. Si llueve, lo comenta una vez
+export function usualTalk(npc, lines, s, seen) {
+  const known = seen?.main === lines[0];
+  const wet = !!s.weather?.wet;
+  if (known && wet && npc.rainy && !seen.rainy) return { lines: [npc.rainy], seen: { ...seen, rainy: true } };
+  const n = known ? seen.n + 1 : 0;
+  const daily = (npc.daily ?? []).filter((d) => (d.needs ?? []).every((c) => met(c, s)) && !(d.not ?? []).some((c) => met(c, s))).map((d) => [d.text]);
+  const all = mainStep(s) ? daily.flatMap((d) => [lines, d]) : [lines, ...daily];
+  return { lines: all.length ? all[n % all.length] : lines, seen: { main: lines[0], n, ...(wet && known && seen.rainy && { rainy: true }) } };
 }

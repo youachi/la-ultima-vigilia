@@ -10,6 +10,8 @@ import { Simulation } from '../src/sim/simulation.js';
 import { NO_CMD } from '../src/sim/player.js';
 import { inDungeon } from '../src/sim/dungeon-data.js';
 import { CHALLENGES } from '../src/sim/challenges-data.js';
+import { SERENO_VIEW } from '../src/sim/sereno.js';
+import { FLOCK_VIEW } from '../src/sim/flock.js';
 import {
   MAX_PLAYERS, SNAPSHOT_EVERY, RESUME_SECONDS, decodeCmd, encodePlayer, encodeSelf, encodeEnemy, encodeNpc, encodeShot, encodePickup, cleanName,
 } from '../src/net/protocol.js';
@@ -22,6 +24,7 @@ const LOBBY_MINUTES = 20;
 const VIEW = 95;           // solo se envía lo que está a menos de esta distancia (m)
 const EVENT_VIEW = 80;
 const LOOKS = 8;
+const MAP_EDGE = 700;      // las marcas del mapa no van más allá (m)
 const SAVE_EVERY = 2 * 60; // pasos entre envíos de la partida guardada (2 s, y solo si hay algo nuevo)
 const SHIELD_EVERY = 15000; // al volver de un corte eres invulnerable 2 s, pero no más a menudo que esto (ms)
 const MAX_BUFFERED = 128 * 1024; // si un cliente no da abasto, se salta fotos
@@ -50,14 +53,15 @@ export class Room {
     const used = new Set([...this.members.values()].map((m) => m.player.look));
     let l = Number.isInteger(look) && look >= 0 && look < LOOKS ? look : 0;
     for (let i = 0; used.has(l) && i < LOOKS; i++) l = (l + 1) % LOOKS; // nadie va igual que otro
-    const player = this.sim.addPlayer({ name: this.uniqueName(cleanName(name)), look: l });
+    const late = this.started;
+    const player = this.sim.addPlayer({ name: this.uniqueName(cleanName(name)), look: l, late });
     const m = {
       player, link, token: randomBytes(16).toString('hex'),
       queue: [], lastSeq: -1, ack: -1, credit: 0, idle: 0, goneAt: 0, pickups: '',
     };
     this.members.set(player.id, m);
     this.hostId ??= player.id;
-    this.welcome(m);
+    this.welcome(m, late);
     this.toast(`${player.name} se ha unido`, player.id);
     return m;
   }
@@ -91,8 +95,9 @@ export class Room {
     return null;
   }
 
-  welcome(m) {
-    m.link.send({ k: 'joined', code: this.code, id: m.player.id, token: m.token, tick: this.sim.tick, started: this.started });
+  // late: acaba de llegar a una partida empezada (no es alguien que vuelve de un corte)
+  welcome(m, late = false) {
+    m.link.send({ k: 'joined', code: this.code, id: m.player.id, token: m.token, tick: this.sim.tick, started: this.started, group: this.group, ...(late && { late }) });
     this.sendMembers();
     this.sendProgress([m]);
   }
@@ -141,6 +146,8 @@ export class Room {
       case 'buy': if (typeof msg.id === 'string') this.sim.buy(m.player, msg.id); break;
       case 'journey': if (typeof msg.id === 'string') this.sim.journey(m.player, msg.id); break;
       case 'rest': this.sim.rest(m.player, msg.to); break;
+      case 'mark': this.setMark(m, msg.at); break;
+      case 'call': if (this.started) this.sim.call(m.player, msg.aim); break;
       case 'endTalk': this.sim.endTalk(m.player, msg.cancel === true); break;
       case 'start':
         if (m.player.id === this.hostId && !this.started) {
@@ -156,6 +163,15 @@ export class Room {
         }
         break;
     }
+  }
+
+  // Marca en el mapa: [x, z] en metros enteros, o null para quitarla. Solo se enseña a los demás
+  setMark(m, at) {
+    const ok = Array.isArray(at) && at.length === 2 && at.every((v) => Number.isInteger(v) && Math.abs(v) <= MAP_EDGE);
+    if (!ok && at !== null) return;
+    if (String(at) === String(m.mark ?? null)) return;
+    m.mark = at;
+    this.sendMembers();
   }
 
   // ---------------- Bucle: 60 veces por segundo ----------------
@@ -200,11 +216,12 @@ export class Room {
     sim.step();
 
     const events = sim.takeEvents();
-    if (events.length) this.sendEvents(events);
-    if (sim.progress !== this.sentProgress && sim.tick % 6 === 0) {
+    // antes que los sucesos: los avisos cuentan lo conseguido («3 de 44 lugares») y tienen que contar también lo de ahora
+    if (sim.progress !== this.sentProgress && (events.length || sim.tick % 6 === 0)) {
       this.sentProgress = sim.progress;
       this.sendProgress([...this.members.values()]);
     }
+    if (events.length) this.sendEvents(events);
     if (sim.tick % SNAPSHOT_EVERY === 0) for (const m of this.members.values()) this.sendSnapshot(m);
     if (sim.tick % SAVE_EVERY === 0) this.sendSave();
   }
@@ -222,13 +239,13 @@ export class Room {
   sendMembers() {
     this.broadcast({
       k: 'members', host: this.hostId,
-      list: [...this.members.values()].map((m) => ({ id: m.player.id, name: m.player.name, look: m.player.look, away: m.player.away })),
+      list: [...this.members.values()].map((m) => ({ id: m.player.id, name: m.player.name, look: m.player.look, away: m.player.away, ...(m.mark && { mark: m.mark }) })),
     });
   }
 
   sendProgress(members) {
     const { sim } = this;
-    const msg = { k: 'progress', flags: [...sim.flags], talked: [...sim.talked], collected: [...sim.collected], kills: sim.kills };
+    const msg = { k: 'progress', flags: [...sim.flags], talked: [...sim.talked], collected: [...sim.collected], kills: sim.kills, best: sim.memory.best, names: sim.names };
     for (const m of members) m.link?.send(msg);
   }
 
@@ -245,7 +262,7 @@ export class Room {
     for (const m of this.members.values()) {
       if (!m.link) continue;
       const { x, z } = m.player.pos;
-      const near = events.filter((e) => e.p === m.player.id || e.x === undefined || Math.hypot(e.x - x, e.z - z) < EVENT_VIEW)
+      const near = events.filter((e) => e.p === m.player.id || e.x === undefined || Math.hypot(e.x - x, e.z - z) < (e.far ?? EVENT_VIEW))
         .map((e) => (e.x === undefined ? e : { ...e, x: Math.round(e.x * 10) / 10, y: Math.round(e.y * 10) / 10, z: Math.round(e.z * 10) / 10 }));
       if (near.length) m.link.send({ k: 'ev', e: near });
     }
@@ -262,15 +279,23 @@ export class Room {
       e: sim.enemies.filter(near).map(encodeEnemy),
       h: Math.round(sim.hours * 1000) / 1000, c: sim.coins,
     };
+    if (sim.weather.level > 0) msg.w = Math.round(sim.weather.level * 100) / 100; // la lluvia
+    if (sim.candles > 0 && Math.hypot(x, z - 30) < 130) msg.v = sim.candles; // las velas de la plaza
     const shots = sim.shots.filter(near);
     if (shots.length) msg.s = shots.map(encodeShot);
     if (inDungeon(x)) {
+      if (sim.memory.now) msg.u = [sim.memory.now.id, Math.floor(sim.memory.now.t)]; // el recuerdo en pie
       msg.b = sim.dungeon.blocks.map((b) => [Math.round(b.x * 100) / 100, Math.round(b.z * 100) / 100]);
       msg.q = sim.dungeon.tide.encode();
       msg.l = sim.dungeon.lit.reduce((n, on, i) => n | (on ? 1 << i : 0), 0);
     } else if (Math.hypot(x, z - 30) < 130) msg.n = sim.npcs.map(encodeNpc);
     // campanas y piedras: solo a quien esté por allí
     if (CHALLENGES.some((c) => (c.bells || c.stones) && Math.hypot(x - c.area.x, z - c.area.z) < VIEW)) msg.r = sim.challenges.encode();
+    // el farol del sereno se ve desde mucho más lejos que lo demás
+    if (sim.sereno.out && Math.hypot(sim.sereno.pos.x - x, sim.sereno.pos.z - z) < SERENO_VIEW) msg.f = sim.sereno.encode();
+    if (sim.flock.out && Math.hypot(sim.flock.pos.x - x, sim.flock.pos.z - z) < FLOCK_VIEW) msg.g = sim.flock.encode();
+    if (sim.flock.milked && Math.hypot(x, z - 30) < 130) msg.o = sim.flock.milked; // las que ya han dado leche hoy
+    if (sim.ram.out && Math.hypot(x, z - 30) < 170) msg.d = sim.ram.encode(); // la Abuela, durante el asalto
     // los objetos casi nunca cambian: se envían al cambiar, y una vez por segundo por si acaso
     const items = JSON.stringify(sim.pickups.filter((i) => i.gone <= 0 && near(i)).map(encodePickup));
     if (items !== m.pickups || sim.tick % 60 === 0) {

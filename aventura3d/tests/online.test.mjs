@@ -404,3 +404,12 @@ test('pasados 60 s sin volver se libera el sitio; al salir bien, al momento', as
   assert.ok(!server.rooms.has(room.code), 'la sala vacía sigue abierta');
   stop();
 });
+
+test('la causa del golpe llega a quien lo recibe, para decirle cómo se evita', async () => {
+  const { robots: [a], room, stop } = await party(server, 1);
+  official(room, a).respawn(0, 50);
+  room.sim.addEnemy('spitter', 7, 50); // hiere de lejos: la niebla llega después de soltarla
+  assert.ok(await a.until(() => a.events.some((e) => e.t === 'hurt')));
+  assert.equal(a.events.find((e) => e.t === 'hurt').why, 'spitter');
+  stop();
+});

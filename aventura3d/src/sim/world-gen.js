@@ -115,6 +115,8 @@ export function generateTrees() {
   return trees.filter((t) => !inPlace(t, 1.5) && !nearLight2(t));
 }
 
+const STUCK = 1.4; // pendiente a partir de la que una roca no se sostiene
+
 export function generateRocks() {
   const rand = rng(WORLD.seed * 57 + 3);
   const spots = reservedSpots();
@@ -133,7 +135,8 @@ export function generateRocks() {
     const size = big ? 2 + rand() * 3 : 0.5 + rand() * rand() * 2.2;
     rocks.push({ x, z, y, size, rotation: rand() * Math.PI * 2 });
   }
-  return rocks.filter((r) => !inPlace(r, r.size * 0.8) && !nearLight2(r));
+  // en una pared casi vertical se quedarían pegadas, con la base al aire. Se quitan al final para que las demás no cambien de sitio
+  return rocks.filter((r) => !inPlace(r, r.size * 0.8) && !nearLight2(r) && slopeAt(r.x, r.z).mag < STUCK);
 }
 
 // Altura inferior y superior de una pieza de ruina. Las que apoyan en el suelo se hunden

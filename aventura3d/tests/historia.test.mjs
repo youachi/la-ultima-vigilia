@@ -57,7 +57,7 @@ test('la historia se completa en solitario, guardando y cargando en cada paso', 
 const seat = (sim, me) => ({
   me, phys: sim.phys, dungeon: sim.dungeon,
   get players() { return sim.players; }, get enemies() { return sim.enemies; }, get flags() { return sim.flags; }, get talked() { return sim.talked; },
-  get collected() { return sim.collected; }, get kills() { return sim.kills; }, get npcs() { return sim.npcs; }, get shots() { return sim.shots; },
+  get collected() { return sim.collected; }, get kills() { return sim.kills; }, get memory() { return sim.memory; }, get npcs() { return sim.npcs; }, get shots() { return sim.shots; },
   selectItem: (i) => sim.selectItem(me, i), endTalk: () => sim.endTalk(me),
 });
 

@@ -109,6 +109,12 @@ export class ShotView {
     this.mesh = getShared()[s.kind].clone();
     this.t = 0;
     this.flame = null;
+    if (s.kind === 'arrow') { // la llama va siempre, escondida: así pasa por la bruma y el calentamiento como lo demás
+      this.flame = getShared().flame.clone();
+      this.flame.position.z = -0.38;
+      this.flame.visible = !!s.fire;
+      this.mesh.add(this.flame);
+    }
     scene.add(this.mesh);
   }
 
@@ -119,11 +125,7 @@ export class ShotView {
     if (s.kind === 'arrow') {
       const { x, y, z } = s.v;
       m.rotation.set(Math.atan2(y, Math.hypot(x, z)), Math.atan2(-x, -z), 0, 'YXZ');
-      if (s.fire && !this.flame) {
-        this.flame = getShared().flame.clone();
-        this.flame.position.z = -0.38;
-        m.add(this.flame);
-      }
+      this.flame.visible = !!s.fire;
     } else if (s.kind === 'mist') {
       mistTime.value = this.t;
       m.rotation.set(this.t * 3, this.t * 4.2, 0);

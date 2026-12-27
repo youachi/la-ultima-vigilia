@@ -65,7 +65,6 @@ export function createFiresView(scene, hearth) {
     const flame = new THREE.Mesh(plane, new THREE.ShaderMaterial({ uniforms: { uTime: time, uSeed: { value: i * 0.31 }, uSize: size }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false }));
     flame.position.set(f.x, fireY(f) + 0.08, f.z);
     flame.frustumCulled = false;
-    flame.userData.noAO = true;
     const embers = new THREE.Mesh(coal, new THREE.MeshBasicMaterial({ color: '#000' }));
     embers.position.set(f.x, fireY(f) + 0.09, f.z);
     scene.add(flame, embers);

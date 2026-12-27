@@ -163,7 +163,7 @@ El Templo, la Torre, el Círculo y el Lago tienen reto, enemigo y tesoro propios
   ahora a 110 m en vez de 150, que ahorra parte; falta repetir la medida a 1080p.
 - Una vez, de unas 40 cargas, los árboles de hoja ancha salieron sin copa. No se pudo repetir. Arreglo
   por la causa más probable: las texturas dibujadas van en memoria normal. Lo vigila `texturas.mjs`.
-- Falta: `aguante.mjs` (10 minutos) no se ha repetido con los retos.
+- `aguante.mjs 10`, repetido el 27-12-2026 con los retos y Poniente: 0 errores, memoria estable en 184 MB, p95 máximo de 8,9 ms.
 
 ## Cambio de nombres (22-12-2026)
 

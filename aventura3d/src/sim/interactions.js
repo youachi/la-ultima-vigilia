@@ -1,7 +1,7 @@
 // ¿Qué puede hacer un jugador al pulsar E donde está? Lo pregunta el juego para mostrar el aviso
 // ("E: Abrir el cofre") y la simulación para hacerlo de verdad, así siempre coinciden.
 //
-// "s" es la partida: { players, npcs, flags, ... }. Devuelve { kind, id, label, ... } o null.
+// "s" es la partida: { players, npcs, flags, hours, coins, candles, memory... }. Devuelve { kind, id, label, ... } o null.
 
 import { WORLD } from './world-data.js';
 import { DUNGEON as D, inDungeon, cryptAt } from './dungeon-data.js';
@@ -9,8 +9,15 @@ import { challengeInteraction } from './challenges.js';
 import { placeInteraction } from './places.js';
 import { campInteraction } from './campfires.js';
 import { SHOP } from './shop-data.js';
+import { WALL_CHART } from './village-data.js';
+import { CHART } from './quests-data.js';
 import { NOTES } from './notes-data.js';
 import { ponienteInteraction } from './poniente.js';
+import { serenoInteraction } from './sereno.js';
+import { shipInteraction } from './ship.js';
+import { vigilInteraction } from './vigil.js';
+import { flockInteraction } from './flock.js';
+import { memoryInteraction, recalling } from './memory.js';
 
 export const TALK_DISTANCE = 2.4;
 export const REVIVE_DISTANCE = 2;
@@ -36,6 +43,7 @@ export function interactionFor(p, s) {
     }
     if (best) return { kind: 'talk', id: best.id, label: `Hablar con ${best.name}` };
     if (near(p, SHOP, SHOP.radius)) return { kind: 'shop', label: 'Ver lo que vende Bram' };
+    if (s.flags.has(CHART) && near(p, WALL_CHART.look, WALL_CHART.reach)) return { kind: 'chart', label: 'Mirar la carta de Halmar' };
     for (const c of D.crypts) {
       if (!near(p, c.entrance, c.needs ? 2.7 : 1.9)) continue;
       if (c.needs && !s.flags.has(c.needs)) return { kind: 'flooded', label: 'Mirar el pozo' };
@@ -44,7 +52,7 @@ export function interactionFor(p, s) {
     for (const L of WORLD.lighthouses) {
       if (s.flags.has(L.ember) && !s.flags.has(L.flag) && near(p, L, L.r + 2.2)) return { kind: 'light', id: L.flag, label: 'Encender el faro' };
     }
-    return challengeInteraction(p, s) ?? placeInteraction(p, s) ?? campInteraction(p, s);
+    return vigilInteraction(p, s) ?? serenoInteraction(p, s) ?? shipInteraction(p, s) ?? flockInteraction(p, s) ?? challengeInteraction(p, s) ?? placeInteraction(p, s) ?? campInteraction(p, s);
   }
 
   const crypt = cryptAt(p.pos.z);
@@ -58,7 +66,7 @@ export function interactionFor(p, s) {
     return { kind: 'door', id: d.id, label: s.flags.has(d.key) ? `Abrir ${d.label}` : 'Está cerrada con llave', locked: !s.flags.has(d.key) };
   }
   if (!s.flags.has(D.platesFlag) && near(p, D.lever, 1.8)) return { kind: 'lever', label: 'Tirar de la palanca (los bloques vuelven a su sitio)' };
-  if (s.flags.has(crypt.ember) && near(p, crypt.boss, 2.5)) return { kind: 'exit', label: 'Salir de aquí' };
+  if (s.flags.has(crypt.ember) && !recalling(s, crypt) && near(p, crypt.boss, 2.5)) return { kind: 'exit', label: 'Salir de aquí' };
   for (const n of NOTES) if ((!n.need || s.flags.has(n.need)) && near(p, n, 1.7)) return { kind: 'note', id: n.id, label: 'Leer' };
-  return ponienteInteraction(p, s);
+  return memoryInteraction(p, s) ?? ponienteInteraction(p, s);
 }

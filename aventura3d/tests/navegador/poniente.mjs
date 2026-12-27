@@ -14,9 +14,11 @@ const SHOTS = {
   boca: { flags: BASE, at: [-441.5, 286.5], look: [-446, 290], pitch: -0.35 },
   brocal: { flags: BASE, at: [2000, 164], look: [2000, 150], pitch: -0.12 },
   mareas: { flags: BASE, at: [2002, 145], look: [1996, 128], pitch: -0.12 },
-  valvula: { flags: BASE, at: [2006, 132.5], look: [2008.4, 130.4], pitch: -0.05 },
+  valvula: { flags: BASE, at: [2006.6, 135.4], look: [2008.4, 130.4], pitch: -0.05 },
   cisterna: { flags: OPEN, at: [1987, 138], look: [1972, 138], pitch: -0.15 },
   galeria: { flags: OPEN, at: [2013, 139], look: [2026, 137], pitch: -0.2 },
+  espejo: { flags: OPEN, at: [2017.5, 135.2], look: [2019, 132], pitch: 0 },
+  espejo2: { flags: OPEN, at: [2024.5, 134.2], look: [2027, 132], pitch: 0 },
   resuelta: { flags: [...OPEN, 'abierta:honda'], at: [2013, 134], look: [2026, 141], pitch: -0.22 },
   celadora: { flags: [...OPEN, 'abierta:honda'], at: [2003, 121], look: [2000, 108], pitch: -0.1, boss: 'hover' },
   // retratos: la jefa sola, de cerca (la cámara se coloca a mano)

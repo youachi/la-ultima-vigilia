@@ -5,7 +5,7 @@
 
 import { BTN } from '../sim/player.js';
 
-export const PROTOCOL = 6;          // si cambia el formato, sube este número
+export const PROTOCOL = 22;         // si cambia el formato, sube este número
 export const MAX_PLAYERS = 4;
 export const SNAPSHOT_EVERY = 3;    // una foto cada 3 pasos = 20 por segundo
 export const SEND_EVERY = 2;        // el cliente envía órdenes 30 veces por segundo
@@ -96,14 +96,14 @@ const SHOTS = ['arrow', 'mist', 'bomb'];
 
 export const encodeEnemy = (e) => [
   e.id, TYPES.indexOf(e.type), r(e.pos.x, 100), r(e.pos.y, 100), r(e.pos.z, 100), r(e.facing, 100), MODES.indexOf(e.mode), r(e.modeT, 20),
-  bit(e.body.onGround, e.flash > 0), r(e.body.vy, 10), r(e.speed, 10), Math.ceil(e.hp), e.maxHp, e.phase ?? 0,
+  bit(e.body.onGround, e.flash > 0) + (e.mantle << 2), r(e.body.vy, 10), r(e.speed, 10), Math.ceil(e.hp), e.maxHp, e.phase ?? 0,
 ];
 export const decodeEnemy = (a) => ({
   id: a[0], type: TYPES[a[1]], pos: { x: a[2], y: a[3], z: a[4] }, facing: a[5], mode: MODES[a[6]], modeT: a[7],
-  onGround: !!(a[8] & 1), flash: a[8] & 2 ? 0.2 : 0, vy: a[9], speed: a[10], hp: a[11], maxHp: a[12], phase: a[13],
+  onGround: !!(a[8] & 1), flash: a[8] & 2 ? 0.2 : 0, mantle: a[8] >> 2, vy: a[9], speed: a[10], hp: a[11], maxHp: a[12], phase: a[13],
 });
 
-export const encodeNpc = (n) => [r(n.pos.x, 100), r(n.pos.y, 100), r(n.pos.z, 100), r(n.facing, 100), r(n.speed, 10), n.talking ? 1 : 0];
+export const encodeNpc = (n) => [r(n.pos.x, 100), r(n.pos.y, 100), r(n.pos.z, 100), r(n.facing, 100), r(n.speed, 10), n.talking || n.speaking ? 1 : 0];
 
 export const encodeShot = (s) => [s.id, SHOTS.indexOf(s.kind), r(s.pos.x, 100), r(s.pos.y, 100), r(s.pos.z, 100), r(s.v.x, 10), r(s.v.y, 10), r(s.v.z, 10), s.fire ? 1 : 0, r(s.life, 10)];
 export const decodeShot = (a) => ({ id: a[0], kind: SHOTS[a[1]], pos: { x: a[2], y: a[3], z: a[4] }, v: { x: a[5], y: a[6], z: a[7] }, fire: !!a[8], life: a[9] });

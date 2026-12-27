@@ -90,7 +90,6 @@ export const CHALLENGES = [
 ];
 
 export const challenge = (id) => CHALLENGES.find((c) => c.id === id);
-export const PRIZES = CHALLENGES.map((c) => c.prize);
 
 // Marcas que se guardan
 export const solvedFlag = (c) => `reto:${c.id}`;      // el reto está superado: el cofre se puede abrir

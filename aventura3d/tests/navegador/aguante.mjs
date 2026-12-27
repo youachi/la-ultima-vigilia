@@ -1,5 +1,5 @@
 // Prueba de aguante: un robot juega solo durante N minutos en un navegador real con la ventana
-// visible. Vigila errores de consola, memoria (¿crece sin parar?) y tiempo por fotograma.
+// visible (o invisible, con INVISIBLE=1). Vigila errores de consola, memoria (¿crece sin parar?) y tiempo por fotograma.
 //   node tests/navegador/aguante.mjs [minutos] [calidad]
 
 import { writeFileSync } from 'node:fs';
@@ -26,8 +26,10 @@ const sample = () => page.evaluate(() => {
 });
 
 // lugares por los que pasa el robot, para obligar a cargar toda la isla
-const SPOTS = [[3, 38], [-290, 150], [396, -44], [30, 12], [-205, 24], [120, 250], [-20, -55], [60, 100], [1985, -20], [2000, 3]];
-const LABELS = ['aldea', 'bosque', 'meseta', 'combate', 'rio', 'torre', 'ruinas', 'faro', 'cripta-nido', 'cripta-entrada'];
+const SPOTS = [[3, 38], [-290, 150], [396, -44], [30, 12], [-205, 24], [120, 250], [-20, -55], [60, 100], [1985, -20], [2000, 3],
+  [400, -50], [120, 246], [-260, 216], [230, 153.2], [-425, 268], [2000, 160], [2000, 138]];
+const LABELS = ['aldea', 'bosque', 'meseta', 'combate', 'rio', 'torre', 'ruinas', 'faro', 'cripta-nido', 'cripta-entrada',
+  'reto-templo', 'reto-torre', 'reto-circulo', 'reto-lago', 'poniente', 'pozo-pie', 'pozo-mareas'];
 const log = [];
 const end = Date.now() + minutes * 60000;
 let k = 0;

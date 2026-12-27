@@ -12,8 +12,9 @@ import { WORLD } from './sim/world-data.js';
 
 // Ojo: WebGL admite como mucho 16 texturas por material y este va casi al límite. Por eso la nieve
 // comparte relieve con la arena, y las sombras de montaña (tTerrainShade) las pone atmosphere.js.
+// soaked: { value } cuánta agua tiene el suelo, de 0 a 1 (views/rain-view.js): se oscurece y en los caminos hay charcos
 // groundTex: qué crece en cada sitio (hierba, flores, sequedad), ver terrain-grid.js
-export function createTerrainMaterial(sets, groundTex) {
+export function createTerrainMaterial(sets, groundTex, soaked) {
   // segmentos de camino como vec4 (ax, az, bx, bz)
   const segs = [];
   for (const road of WORLD.roads) {
@@ -31,6 +32,7 @@ export function createTerrainMaterial(sets, groundTex) {
     tCliff: { value: sets.cliff.map }, tCliffN: { value: sets.cliff.normalMap },
     tDirt: { value: sets.dirt.map },
     tGround: { value: groundTex },
+    uSoaked: soaked,
     uShadeWorldT: { value: 1440 },
     roadSegs: { value: segs.slice(0, MAX_SEGS) },
     roadHalf: { value: WORLD.roadWidth / 2 },
@@ -53,7 +55,7 @@ export function createTerrainMaterial(sets, groundTex) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D tMeadow, tMeadowN, tForest, tForestN, tSand, tSandN, tSnow, tCliff, tCliffN, tDirt, tGround;
-        uniform float uShadeWorldT;
+        uniform float uShadeWorldT, uSoaked;
         uniform vec4 roadSegs[${MAX_SEGS}];
         uniform float roadHalf;
         varying vec4 vSplat;
@@ -76,7 +78,7 @@ export function createTerrainMaterial(sets, groundTex) {
         }
         vec3 unpackN(vec4 t) { return t.xyz * 2.0 - 1.0; }
         // pesos de cada capa (se calculan una vez y se usan para color y relieve)
-        float gCliff, gDirt;
+        float gCliff, gDirt, gPuddle;
         vec4 gSplat;
         vec3 gBlend;`)
       // ---- color ----
@@ -118,10 +120,13 @@ export function createTerrainMaterial(sets, groundTex) {
         // la foto es rojiza: le quitamos casi todo el color para que parezca roca gris
         cliff = mix(vec3(dot(cliff, vec3(0.3, 0.59, 0.11))), cliff, 0.25) * vec3(0.95, 0.95, 0.97);
         col = mix(col, cliff, gCliff);
+        gPuddle = uSoaked * gDirt * (1.0 - gCliff) * smoothstep(0.97, 0.995, tN.y) * smoothstep(1.62 - 0.32 * uSoaked, 1.72 - 0.32 * uSoaked, n2 + n1 + tNoise(uv * 1.1) * 0.35);
+        col *= 1.0 - uSoaked * (0.28 + 0.3 * gPuddle);
         diffuseColor.rgb *= col;`)
       // ---- rugosidad: la nieve y la arena mojada brillan algo más ----
       .replace('#include <roughnessmap_fragment>', `
-        float roughnessFactor = roughness - 0.25 * gSplat.w - 0.1 * gSplat.z * (1.0 - smoothstep(0.0, 1.2, vTPos.y));`)
+        float roughnessFactor = roughness - 0.25 * gSplat.w - 0.1 * gSplat.z * (1.0 - smoothstep(0.0, 1.2, vTPos.y));
+        roughnessFactor = mix(roughnessFactor - 0.22 * uSoaked * (0.4 + gDirt), 0.06, gPuddle);`)
       // ---- relieve (normal map) ----
       .replace('#include <normal_fragment_maps>', `
         vec2 uvN = vTPos.xz;
@@ -132,7 +137,7 @@ export function createTerrainMaterial(sets, groundTex) {
         vec3 pn = vTPos * 0.11;
         vec3 nc = unpackN(texture2D(tCliffN, pn.zy)) * gBlend.x + unpackN(texture2D(tCliffN, pn.xz)) * gBlend.y + unpackN(texture2D(tCliffN, pn.xy)) * gBlend.z;
         nb = mix(nb, nc, gCliff);
-        nb.xy *= 1.3;
+        nb.xy *= 1.3 * (1.0 - gPuddle);
         nb = normalize(nb);
         vec3 wN = normalize(vTNormal);
         vec3 wT = normalize(vec3(1.0, 0.0, 0.0) - wN * wN.x);

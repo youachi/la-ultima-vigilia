@@ -14,6 +14,8 @@ function fire(b, M, y, size = 1) {
 const pot = (b, c, x, y, z, s = 1) => b.cyl(0.09 * s, 0.07 * s, 0.17 * s, c, x, y + 0.085 * s, z);
 const candle = (b, M, x, y, z) => b.cyl(0.05, 0.06, 0.03, M.iron, x, y + 0.015, z).cyl(0.022, 0.022, 0.13, '#e4d9b8', x, y + 0.09, z).add(new THREE.ConeGeometry(0.016, 0.06, 6), M.fire, x, y + 0.185, z);
 
+const sack = (b, x, y, z, r = 0) => b.add(new THREE.SphereGeometry(0.32, 10, 8), '#a8966e', x, y, z, [0, r, 0], [1.05, 0.72, 0.8]).cyl(0.05, 0.09, 0.1, '#8d7b56', x, y + 0.24, z);
+
 const legs = (b, M, w, d, h, t = 0.08) => { for (const x of [-1, 1]) for (const z of [-1, 1]) b.box(t, h, t, M.darkWood, x * (w / 2 - t), h / 2, z * (d / 2 - t)); };
 
 export const BUILD = {
@@ -98,7 +100,7 @@ export const BUILD = {
     for (const y of [0.15, 0.85]) b.cyl(0.355, 0.355, 0.05, M.iron, 0, y, 0, null, 14);
   },
   sacos(b) {
-    for (const [x, y, z, r] of [[-0.35, 0.24, 0, 0.1], [0.32, 0.24, 0.08, -0.2], [0, 0.58, 0.02, 0.4]]) b.add(new THREE.SphereGeometry(0.32, 10, 8), '#a8966e', x, y, z, [0, r, 0], [1.05, 0.72, 0.8]).cyl(0.05, 0.09, 0.1, '#8d7b56', x, y + 0.24, z);
+    for (const [x, z, r] of [[-0.35, 0, 0.1], [0.32, 0.08, -0.2]]) sack(b, x, 0.24, z, r); // el resto, según lo que quede: STOCK
   },
   rueca(b, M) {
     b.add(new THREE.TorusGeometry(0.33, 0.03, 6, 20), M.darkWood, 0, 0.72, 0);
@@ -123,5 +125,30 @@ export const BUILD = {
   },
   farol(b, M, room) {
     b.box(0.02, 0.5, 0.02, M.iron, 0, room - 0.35, 0).box(0.2, 0.26, 0.2, M.glow, 0, room - 0.72, 0).box(0.26, 0.05, 0.26, M.iron, 0, room - 0.57, 0).box(0.26, 0.04, 0.26, M.iron, 0, room - 0.87, 0);
+  },
+};
+
+// Lo que queda en el granero, según lo que ha pasado (village.js). Mide desde el centro de la casa: [montón, estante del
+// este, estante del sur] están donde dice village-data.js
+export const STOCK = {
+  poco(b) { sack(b, 1.6, 0.58, -1.88, 0.4); },
+  // se llevaron un saco: harina por el suelo hasta la puerta, y el paño roto
+  falta(b) {
+    for (let i = 0; i < 110; i++) { // un reguero de motas, más espeso junto al montón
+      const t = (i / 110) ** 1.5;
+      const wide = 0.3 - 0.2 * t;
+      const r = 0.018 + ((i * 7) % 11) * 0.0055 * (1 - 0.4 * t);
+      b.cyl(r, r, 0.006, i % 3 ? '#8f887a' : '#a39b8a', 1.15 - 3.4 * t + Math.sin(i * 2.4) * wide * 0.6, 0.005, -1.2 + 1.25 * t ** 0.6 + Math.cos(i * 3.9) * wide, [0, i, 0], 6);
+    }
+    b.add(new THREE.SphereGeometry(0.3, 9, 6), '#8d7b56', 0.95, 0.04, -1.45, [0, 0.7, 0], [1.1, 0.14, 0.7]);
+  },
+  // ha vuelto el barco: un montón hasta el pecho y los estantes llenos
+  lleno(b) {
+    for (const [x, y, z, r] of [[1.6, 0.58, -1.88, 0.4], [2.05, 0.6, -1.8, -0.3], [1.15, 0.6, -1.95, 0.2], [1.85, 0.94, -1.85, 0.1], [1.35, 0.95, -1.9, -0.4], [1.6, 1.28, -1.88, 0.3]]) sack(b, x, y, z, r);
+    for (const y of [0.35, 0.95, 1.55]) {
+      for (const d of [-0.7, 0, 0.7]) if (y > 0.4 || d) sack(b, 2.05, y + 0.25, 0.6 + d, 1.57 + d * 0.3);
+      for (const d of [-0.68, 0.02, 0.7]) sack(b, 0.2 + d, y + 0.25, 2.35, d * 0.4);
+    }
+    b.box(0.9, 0.36, 0.55, '#7a6244', -0.4, 0.7, -2.1);
   },
 };

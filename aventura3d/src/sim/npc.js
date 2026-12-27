@@ -8,12 +8,16 @@ import { shortestAngle } from './player.js';
 const LOOK_AT_DISTANCE = 5; // a esta distancia se giran para mirarte
 const SEEN = 120;           // más lejos no los ve nadie: no hace falta que anden
 const WELL = { x: 0, z: 30, r: 1.9 }; // el pozo de la plaza: hay que rodearlo
+const HURRY = 1.9;         // cuánto más deprisa van a esconderse, o a ponerse a cubierto
 const STUCK = 2.5;          // segundos sin avanzar antes de saltarse un punto del camino
 
-// Fila del día que toca a esa hora (antes de la primera, la última del día anterior)
-export function spotAt(def, hours) {
-  return def.day.findLast((d) => hours >= d.from) ?? def.day.at(-1);
+// Fila del día que toca a esa hora (antes de la primera, la última del día anterior). Si llueve, su sitio a cubierto
+export function spotAt(def, hours, rain = false) {
+  const row = def.day.findLast((d) => hours >= d.from) ?? def.day.at(-1);
+  return (rain && row.wet) || row;
 }
+// Adónde va si hay peligro: a su puesto si lo tiene (el herrero) o a casa, donde acaba el día
+export const refuge = (def) => def.alarm ?? def.day.at(-1);
 
 // Puntos por los que ir de un sitio a otro: se vuelve hacia la plaza y se sale hacia el nuevo, sin
 // repetir el trozo que comparten
@@ -60,6 +64,11 @@ export class NpcState {
     this.waitT = Math.random() * 3;
     this.speed = 0;
     this.talking = 0;     // con cuántos jugadores está hablando
+    this.chatting = false; // está en una charla con otros vecinos (gossip.js)...
+    this.speaking = false; // ...y es quien habla
+    this.alarm = false;    // hay enemigos en la aldea (raid.js)
+    this.vigil = null;     // su sitio junto a las velas, si las están velando (vigil.js)
+    this.hurry = false;    // va con prisa
   }
 
   get pos() { return this.body.pos; }
@@ -78,7 +87,7 @@ export class NpcState {
     this.target = null;
   }
 
-  update(dt, players, hours) {
+  update(dt, players, hours, rain = false) {
     let near = null;
     let dist = Infinity;
     this.talking = 0;
@@ -88,7 +97,8 @@ export class NpcState {
       const d = Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z);
       if (d < dist) { dist = d; near = p; }
     }
-    const spot = spotAt(this.def, hours);
+    const spot = this.alarm ? refuge(this.def) : this.vigil ?? spotAt(this.def, hours, rain);
+    this.hurry = this.alarm || (rain && !spot.from && !this.vigil);
     if (spot !== this.spot) {
       const first = !this.spot;
       if (!first) this.route = routeBetween({ at: [this.pos.x, this.pos.z], via: this.route.length ? [] : this.spot.via }, spot);
@@ -105,9 +115,9 @@ export class NpcState {
     let vx = 0;
     let vz = 0;
 
-    if (this.route.length && !this.talking && dist > 1.3) {
+    if (this.route.length && !this.talking && (dist > 1.3 || this.vigil)) {
       [vx, vz] = this.walkRoute(dt);
-    } else if (this.talking || dist < LOOK_AT_DISTANCE) {
+    } else if (this.talking || (dist < LOOK_AT_DISTANCE && !this.chatting)) {
       this.turnTowards(Math.atan2(-(near.pos.x - this.pos.x), -(near.pos.z - this.pos.z)), dt);
       this.target = null;
     } else if (this.spot.wander > 0) {
@@ -159,7 +169,7 @@ export class NpcState {
     const dz = p.z - this.pos.z;
     const d = Math.hypot(dx, dz);
     if (d < 0.25) { this.route.shift(); return [0, 0]; }
-    const speed = this.def.speed ?? 1.4;
+    const speed = (this.def.speed ?? 1.4) * (this.hurry ? HURRY : 1);
     this.turnTowards(Math.atan2(-dx, -dz), dt, 8);
     return [(dx / d) * speed, (dz / d) * speed];
   }

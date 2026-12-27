@@ -13,6 +13,9 @@ import { pbrMaterial, worldBoxUVs } from './assets.js';
 import { buildTerrainGrid } from './terrain-grid.js';
 import { createSky } from './sky.js';
 import { createAtmosphere } from './atmosphere.js';
+import { createRain } from './views/rain-view.js';
+import { createSerenoView } from './views/sereno-view.js';
+import { createTerrainTiles } from './terrain-tiles.js';
 import { createTerrainMaterial } from './terrain-material.js';
 import { createWater } from './water.js';
 import { createGrass } from './grass.js';
@@ -22,17 +25,25 @@ import { addVillage } from './village.js';
 import { createDungeonView } from './views/dungeon-view.js';
 import { createChallengeView } from './views/challenge-view.js';
 import { createPlacesView } from './views/places-view.js';
+import { createVigilView } from './views/vigil-view.js';
 import { createFiresView } from './views/fires-view.js';
-import { skipWhenHidden } from './views/asleep.js';
+import { updateMantles } from './views/mantle-view.js';
+import { createBoatView } from './views/boat-view.js';
+import { createShipView } from './views/ship-view.js';
+import { createGulls } from './views/gulls-view.js';
+import { createFlockView } from './views/flock-view.js';
+import { skipWhenHidden, still } from './views/asleep.js';
 
 export function buildWorld(scene, renderer, assets) {
   const { sets } = assets;
-  const outside = skipWhenHidden(new THREE.Group()); // la isla entera
+  scene.matrixAutoUpdate = false; // ni la escena ni la isla se mueven: así no arrastran a lo que está quieto
+  const outside = skipWhenHidden(still(new THREE.Group())); // la isla entera
   scene.add(outside);
   const grid = buildTerrainGrid();
   const sky = createSky(scene, renderer);
   const atmosphere = createAtmosphere(grid);
-  addTerrain(outside, sets, grid.groundTex);
+  const rain = createRain(outside, grid);
+  const terrain = addTerrain(outside, sets, grid.groundTex, rain.soaked);
   const water = createWater(outside, grid);
   const grass = createGrass(outside, grid);
 
@@ -47,6 +58,13 @@ export function buildWorld(scene, renderer, assets) {
   const challenges = createChallengeView(outside, sets);
   const places = createPlacesView(outside, sets);
   const fires = createFiresView(outside, village.hearth);
+  const sereno = createSerenoView(outside, village.hearth);
+  const vigil = createVigilView(outside, village.hearth);
+  const boat = createBoatView(outside, village.hearth, sky.state.fogColor);
+  const ship = createShipView(outside);
+  const gulls = createGulls(outside);
+  const flock = createFlockView(outside);
+  let staged = false;
   const dungeon = createDungeonView(scene, sets, outside);
 
   const phys = new Physics(buildSolids(trees, rocks));
@@ -66,6 +84,13 @@ export function buildWorld(scene, renderer, assets) {
     places,
     village,
     fires,
+    sereno,
+    vigil,
+    ship,
+    gulls,
+    flock,
+    rain,
+    setRain(level) { sky.state.rain = level; },
     setHours(h) { sky.state.hours = h; },
     // Con los faros encendidos, además, se aparta la niebla (mood.js): algo con el primero y del
     // todo con los dos
@@ -73,6 +98,18 @@ export function buildWorld(scene, renderer, assets) {
       lighthouses[0].setLit(first);
       lighthouses[1].setLit(second);
       sky.state.lit = (first ? 0.55 : 0) + (second ? 0.45 : 0);
+    },
+    // Decorado de las escenas de cámara (film.js): faro, claros del cielo y barco. null: lo de la partida
+    stage(s, time) {
+      boat.update(time, s?.boat ?? null, s?.t ?? 0);
+      if (s) {
+        lighthouses[0].setPower(s.lamp);
+        sky.state.lit = sky.state.clear = s.clear;
+      } else if (staged) {
+        lighthouses[0].setPower(1);
+        sky.state.clear = sky.state.lit; // al empezar a jugar, el cielo ya está como le toca
+      }
+      staged = !!s;
     },
     setInside(on) {
       inside = on;
@@ -88,7 +125,7 @@ export function buildWorld(scene, renderer, assets) {
       // el cielo va con la cámara: si no, desde la costa se veía un agujero al otro lado de la isla
       sky.dome.position.set(camera.position.x, 0, camera.position.z);
     },
-    extraFog: 1, // niebla de más (la usa la apertura, ver intro.js)
+    extraFog: 1, // niebla de más (la usan las escenas de cámara, ver film.js)
     // Animaciones del entorno: cielo, agua, viento, hierba y farolas
     update(time, dt, player, camera) {
       sky.update(dt);
@@ -108,12 +145,15 @@ export function buildWorld(scene, renderer, assets) {
       }
       for (const l of lighthouses) l.update(time);
       water.update(time);
+      rain.update(time, dt, sky.state.rain, sky.state);
+      terrain.update(camera);
       windTime.value = time;
       cameraGap.value = Math.hypot(camera.position.x - player.x, camera.position.y - player.y - 1.2, camera.position.z - player.z);
       grass.update(time, player, camera, sky.state.lightDir, sky.state.lightColor);
       foliageLight.uSunView.value.copy(sky.state.lightDir).transformDirection(camera.matrixWorldInverse);
       foliageLight.uSunColor.value.copy(sky.state.lightColor).multiplyScalar(sky.state.daylight * 0.9 + 0.1);
       village.setNight(sky.state.night);
+      updateMantles(time, sky.state.night);
     },
   };
 }
@@ -121,9 +161,9 @@ export function buildWorld(scene, renderer, assets) {
 // ---------------- Terreno ----------------
 // Malla de 1400 x 1400 m con un vértice cada ~2,2 m. Cada vértice lleva la altura del relieve
 // y unos "pesos" que dicen cuánto hay de pradera, bosque, arena y nieve en ese punto.
-function addTerrain(scene, sets, groundTex) {
+function addTerrain(scene, sets, groundTex, soaked) {
   const SIZE = MAP_SIZE;
-  const SEG = 640;
+  const SEG = 640; // múltiplo del tamaño de los trozos (terrain-tiles.js)
   const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
@@ -147,9 +187,7 @@ function addTerrain(scene, sets, groundTex) {
   geo.setAttribute('splat', new THREE.BufferAttribute(splat, 4));
   geo.computeVertexNormals();
 
-  const mesh = new THREE.Mesh(geo, createTerrainMaterial(sets, groundTex));
-  mesh.receiveShadow = true;
-  scene.add(mesh);
+  return createTerrainTiles(scene, geo, createTerrainMaterial(sets, groundTex, soaked), SEG);
 }
 
 // ---------------- Ruinas y faros ----------------
@@ -174,7 +212,7 @@ function addRuins(scene, sets) {
     mesh.position.set(p.x, y0 + h / 2, p.z);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    scene.add(mesh);
+    scene.add(still(mesh));
   }
 
 }
@@ -210,7 +248,8 @@ function addLighthouse(scene, sets, L) {
   rail.position.y = top + 1.05;
   const lantern = new THREE.Mesh(
     new THREE.CylinderGeometry(L.r * 0.5, L.r * 0.5, 1.8, 16),
-    new THREE.MeshPhysicalMaterial({ color: '#9fb4c8', roughness: 0.05, metalness: 0, transmission: 0.6, thickness: 0.2, transparent: true, opacity: 0.7 }),
+    // cristal sencillo: con "transmission" Three.js dibujaría la escena entera dos veces
+    new THREE.MeshStandardMaterial({ color: '#9fb4c8', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.45, depthWrite: false }),
   );
   lantern.position.y = top + 1.05;
   const roof = new THREE.Mesh(new THREE.ConeGeometry(L.r * 0.72, 1.5, 24), iron);
@@ -221,26 +260,26 @@ function addLighthouse(scene, sets, L) {
   const lamp = new THREE.Group();
   lamp.position.y = top + 1.05;
   lamp.visible = false;
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 10, 5) }));
+  const FLAME = new THREE.Color(14, 10, 5);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshBasicMaterial({ color: FLAME.clone() }));
   lamp.add(bulb);
   const beamMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uPower: { value: 1 } },
     vertexShader: `varying float vAlong; varying vec3 vN; varying vec3 vV;
       void main() { vAlong = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying float vAlong; varying vec3 vN; varying vec3 vV;
+    fragmentShader: `uniform float uPower; varying float vAlong; varying vec3 vN; varying vec3 vV;
       void main() {
         float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.6); // se deshace por los bordes
-        gl_FragColor = vec4(vec3(1.0, 0.82, 0.5) * 0.9, edge * vAlong * vAlong * 0.55);
+        gl_FragColor = vec4(vec3(1.0, 0.82, 0.5) * 0.9, edge * vAlong * vAlong * 0.55 * uPower);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
   for (const s of [-1, 1]) {
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 9, 150, 32, 1, true), beamMat);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 9, 150, 72, 1, true), beamMat);
     beam.rotation.z = (s * Math.PI) / 2;
     beam.position.x = s * 75;
     beam.castShadow = false;
-    beam.userData.noAO = true;
     lamp.add(beam);
   }
   tower.add(lamp);
@@ -253,6 +292,8 @@ function addLighthouse(scene, sets, L) {
   scene.add(tower);
   return {
     setLit(on) { lamp.visible = on; },
+    // para la apertura: 1 = encendido, 0 = apagado
+    setPower(p) { lamp.visible = p > 0; beamMat.uniforms.uPower.value = p; bulb.material.color.copy(FLAME).multiplyScalar(p); },
     update(time) { lamp.rotation.y = time * 0.45; },
   };
 }

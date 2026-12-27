@@ -8,8 +8,11 @@
 
 import { moveBody } from './physics.js';
 import { shortestAngle } from './player.js';
+import { inDungeon } from './dungeon-data.js';
 
 export const HIT_FLASH = 0.3;
+export const WAVE_TIME = 0.4; // lo que tarda en abrirse una onda (lo mismo que el anillo que se ve, ver 'slam' en game.js)
+const WAVE_HEIGHT = 0.45;     // con los pies por encima, pasa por debajo
 
 export class Enemy {
   constructor(phys, x, z, { hp, damage, radius, height }) {
@@ -20,7 +23,8 @@ export class Enemy {
     this.maxHp = hp;
     this.damage = damage;
     this.facing = Math.random() * Math.PI * 2;
-    this.flash = 0;       // acaba de recibir un golpe: destella y no se le puede golpear otra vez
+    this.flash = 0;       // acaba de recibir un golpe: destella (ver spared)
+    this.struckBy = null; // quién le dio ese golpe
     this.stun = 0;        // aturdido por el golpe
     this.kbX = 0;
     this.kbZ = 0;
@@ -28,6 +32,8 @@ export class Enemy {
     this.mode = 'wander';
     this.modeT = 0;
     this.dead = false;
+    this.mantle = 0;      // jirones de niebla que lo envuelven (mantle.js)
+    this.wrapped = false; // lo llevaba, aunque ya se lo hayan quitado
   }
 
   get pos() { return this.body.pos; }
@@ -42,6 +48,12 @@ export class Enemy {
   distanceTo(p) { return Math.hypot(p.x - this.pos.x, p.z - this.pos.z); }
   angleTo(p) { return Math.atan2(-(p.x - this.pos.x), -(p.z - this.pos.z)); }
 
+  // Desde qué distancia nota a alguien, si en seco es "range". Con lluvia, menos: se puede pasar de largo o
+  // acercarse más. Si ya le han herido está alerta, y bajo tierra no llueve.
+  notices(range, sim) {
+    return this.hp < this.maxHp || inDungeon(this.pos.x) ? range : range * sim.weather.hush;
+  }
+
   // Ajusta la vida al número de jugadores (sin curar a los ya heridos)
   scaleHp(factor) {
     const frac = this.hp / this.maxHp;
@@ -49,9 +61,20 @@ export class Enemy {
     this.hp = Math.max(1, Math.round(this.maxHp * frac));
   }
 
-  // Golpe desde (fromX, fromZ). kind: 'sword' | 'arrow' | 'bomb'. Devuelve true si ha contado.
-  hurt(amount, fromX, fromZ, kind = 'sword') {
-    if (this.dead || (this.flash > 0 && kind !== 'bomb')) return false;
+  // Un jefe despierta: su vida depende de cuántos son y de si es un recuerdo (memory.js)
+  wake(sim, tougher = 1) {
+    this.scaleHp(sim.difficulty(0.6) * tougher);
+    this.hp = this.maxHp;
+    this.setMode('roar');
+  }
+
+  // Mientras destella, quien le dio no puede darle otra vez. Sus compañeros sí: si no, cuatro
+  // pegando a la vez harían el mismo daño que uno, contra un enemigo con más vida.
+  spared(by) { return this.flash > 0 && (by === undefined || by === this.struckBy); }
+
+  // Golpe del jugador "by" desde (fromX, fromZ). kind: 'sword' | 'arrow' | 'bomb'. Devuelve true si ha contado.
+  hurt(amount, fromX, fromZ, kind = 'sword', by = undefined) {
+    if (this.dead || (this.spared(by) && kind !== 'bomb')) return false;
     this.hp -= amount;
     this.flash = HIT_FLASH;
     this.stun = 0.25;
@@ -67,6 +90,35 @@ export class Enemy {
     }
     if (this.hp <= 0) this.dead = true;
     return true;
+  }
+
+  // Rueda por el suelo: unos segundos sin poder hacer nada (ram.js)
+  bowl(seconds) {
+    this.stun = seconds;
+    this.kbX *= 2.2;
+    this.kbZ *= 2.2;
+    this.body.vy = 4.5;
+    this.body.onGround = false;
+  }
+
+  // Golpe en el suelo que levanta una onda de radio r. Mientras dura (modo 'slam'), spreadWave en cada paso.
+  startWave(sim, r, y = this.pos.y) {
+    this.setMode('slam');
+    this.ring = { x: this.pos.x, y, z: this.pos.z, r, passed: new Set() }; // passed: a quién ha llegado ya
+    sim.emit({ t: 'slam', x: this.pos.x, y, z: this.pos.z, r });
+  }
+
+  // Golpea a cada uno cuando le llega el anillo, y no a todos a la vez: así se puede saltar o
+  // atravesar con una voltereta mirando la onda, también con retraso de red. Devuelve true al acabar.
+  spreadWave(sim, players) {
+    const { x, y, z, r, passed } = this.ring;
+    const reach = Math.min(1, this.modeT / WAVE_TIME) * r;
+    for (const p of players) {
+      if (passed.has(p.id) || Math.hypot(p.pos.x - x, p.pos.z - z) > reach) continue;
+      passed.add(p.id);
+      if (p.pos.y < y + WAVE_HEIGHT && p.pos.y > y - 1.5) sim.hurtPlayer(p, this.damage, x, z);
+    }
+    return this.modeT >= WAVE_TIME + 0.05;
   }
 
   // Mueve con física; los enemigos no se meten en el agua. Devuelve true si está atascado.
@@ -145,6 +197,12 @@ class Crab extends Enemy {
     this.cooldown = 0;
   }
 
+  bowl(seconds) {
+    super.bowl(seconds);
+    this.setMode('chase');
+    this.cooldown = seconds; // sin pellizcar
+  }
+
   update(dt, sim) {
     this.tick(dt);
     if (this.cooldown > 0) this.cooldown -= dt;
@@ -156,7 +214,7 @@ class Crab extends Enemy {
 
     switch (this.mode) {
       case 'wander':
-        if (player && dist < 12 && fromHome < 20 && Math.abs(player.pos.y - this.pos.y) < 5) { this.setMode('chase'); break; }
+        if (player && dist < this.notices(12, sim) && fromHome < 20 && Math.abs(player.pos.y - this.pos.y) < 5) { this.setMode('chase'); break; }
         this.wanderT -= dt;
         if (this.wanderT <= 0) {
           this.wanderT = 1 + Math.random() * 2;
@@ -203,7 +261,7 @@ class Spitter extends Enemy {
   update(dt, sim) {
     this.tick(dt);
     const { player, dist } = sim.nearestTarget(this.pos);
-    const sees = player && dist < 15 && Math.abs(player.pos.y - this.pos.y) < 6;
+    const sees = player && dist < this.notices(15, sim) && Math.abs(player.pos.y - this.pos.y) < 6;
     if (sees) this.turnTowards(this.angleTo(player.pos), dt, 6);
     if (this.mode === 'idle' && sees && this.modeT > 1.7) this.setMode('windup');
     else if (this.mode === 'windup' && this.modeT > 0.55) {

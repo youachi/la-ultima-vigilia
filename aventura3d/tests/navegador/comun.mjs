@@ -19,9 +19,9 @@ mkdirSync(OUT, { recursive: true });
 
 // Compila el juego en una carpeta propia y la sirve con el servidor de verdad. Se prueba lo mismo que recibirá un jugador
 // y se puede seguir editando el código mientras la prueba corre.
-export async function startGameServer(options = {}) {
+export async function startGameServer({ readable = false, ...options } = {}) {
   const outDir = path.join(OUT, `build-${process.pid}`);
-  await build({ root: ROOT, logLevel: 'error', build: { outDir, emptyOutDir: true } });
+  await build({ root: ROOT, logLevel: 'error', build: { outDir, emptyOutDir: true, minify: !readable } }); // readable: con los nombres de las funciones, para perfilar
   const server = await startServer({ port: 0, host: '127.0.0.1', dist: outDir, log() {}, ...options });
   return {
     url: `${server.url}?debug`,
@@ -55,11 +55,11 @@ export async function openBrowser({ uncapped = true, width = 1920, height = 1080
 // ordenador, aunque el navegador sea invisible. Las pruebas no lo capturan, salvo con raton: true.
 export const leaveMouseAlone = (context) => context.addInitScript(() => { Element.prototype.requestPointerLock = async () => {}; });
 
-export async function openPage(browser, url, { width = 1920, height = 1080, raton = false } = {}) {
+export async function openPage(browser, url, { width = 1920, height = 1080, raton = false, quality = null, errors = [] } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   if (!raton) await leaveMouseAlone(context);
+  if (quality) await context.addInitScript((q) => localStorage.setItem('tavi-calidad', q), quality);
   const page = await context.newPage();
-  const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /THREE\.|WebGL|shader/i.test(m.text()))) errors.push(`${m.type()}: ${m.text().slice(0, 400)}`); });
   page.on('pageerror', (e) => errors.push(`excepción: ${e.message}`));
   page.on('requestfailed', (r) => errors.push(`petición fallida: ${r.url()}`));
@@ -69,7 +69,7 @@ export async function openPage(browser, url, { width = 1920, height = 1080, rato
 }
 
 export async function openGame(options = {}) {
-  const web = await startGameServer();
+  const web = await startGameServer({ readable: options.readable });
   const browser = await openBrowser(options);
   const t0 = Date.now();
   const opened = await openPage(browser, web.url + (options.query ? `&${options.query}` : ''), options);

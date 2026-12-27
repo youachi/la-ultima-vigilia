@@ -92,8 +92,9 @@ try {
 
     // --- caer y reanimar ---
     players[1].respawn(players[0].pos.x + 0.9, players[0].pos.z);
-    sim.hurtPlayer(players[1], 99, players[1].pos.x + 1, players[1].pos.z);
+    sim.hurtPlayer(players[1], 99, players[1].pos.x + 1, players[1].pos.z, { why: 'crab' });
     await until(b, () => !document.getElementById('fallen').hidden);
+    await until(b, () => { const why = document.getElementById('fallen-why'); return !why.hidden && /pinzas/.test(why.textContent); }); // y le dice cómo se evita
     await a.page.waitForTimeout(500);
     await shot(b, 'caido');
     await a.page.keyboard.down('e');

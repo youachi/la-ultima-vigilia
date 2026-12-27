@@ -56,7 +56,7 @@ test('Lena y Edda reciben la noticia una sola vez, y después hablan de otra man
   const { sim } = g;
   const talk = (id) => {
     const n = g.game.npcs.find((q) => q.id === id);
-    g.place(n.pos.x, n.pos.z + 1.4);
+    g.placeBeside(n);
     g.press('interact');
     g.run(0.1);
     assert.equal(g.game.state, 'dialog');
@@ -79,7 +79,10 @@ test('Lena y Edda reciben la noticia una sola vez, y después hablan de otra man
   assert.deepEqual(talk('mirta'), poniente.lines);
   assert.deepEqual(talk('mirta'), npc('mirta').half);
   sim.setFlag('nota:sira-ultima');
-  assert.deepEqual(talk('mirta'), npc('mirta').half, 'no sabe lo de su madre hasta que acaba su guardia');
+  // aún no sabe lo de su madre (hasta que acaba su guardia): entre dos veces, algo de diario y otra vez el camino
+  const [usual, back] = [talk('mirta'), talk('mirta')];
+  assert.ok(npc('mirta').daily.some((d) => d.text === usual[0]) && usual.length === 1, `Edda dice: ${usual}`);
+  assert.deepEqual(back, npc('mirta').half);
   sim.setFlag('jefa-vencida');
   assert.deepEqual(talk('mirta'), sira.lines);
   assert.deepEqual(talk('mirta'), sira.half);

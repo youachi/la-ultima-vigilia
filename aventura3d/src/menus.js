@@ -1,15 +1,19 @@
 // Menús con botones: título, jugar en línea, sala de espera, pausa y opciones.
-// Funcionan con ratón, teclado (Tab e Intro) y mando (cruceta y botón A).
+// Funcionan con ratón, teclado (Tab e Intro) y mando (cruceta, A y B).
 
 import { settings, changeSettings, ACTIONS, keysFor, bindKey, keyName } from './settings.js';
 import { parseCode } from './net/protocol.js';
-import { mainStep } from './sim/quests-data.js';
+import { mainStep, CHART } from './sim/quests-data.js';
 import { LOOKS } from './looks.js';
 import { loadGroupSaves } from './save.js';
-import { drawMap, fireAtPoint, pointFire } from './map-view.js';
+import { drawMap, fireAtPoint, spotAtPoint, onMyMark, pointFire, meOnMap } from './map-view.js';
+import { drawChart, saveChart, together } from './chart.js';
 import { drawFires, drawRest, forgetFires } from './fires-menu.js';
+import { usingPad } from './pad.js';
+import { createPadKeyboard } from './pad-keyboard.js';
 import * as ui from './ui.js';
 
+const CURSOR_SPEED = 0.55; // la mira del mando, a fondo: lados del mapa por segundo
 const $ = (id) => document.getElementById(id);
 
 export function setupMenus({ game, online, input, quality }) {
@@ -62,8 +66,12 @@ export function setupMenus({ game, online, input, quality }) {
   });
   const busy = (on) => { for (const b of [$('btn-create'), $('btn-join'), ...$('online-saves').children]) b.disabled = on; };
   const error = (text) => { $('online-error').textContent = text; busy(false); };
-  online.onError = (text) => error(text);
-  const go = (fn) => { error(''); busy(true); fn(); };
+  let asker = null; // botón con el que se ha pedido entrar: al apagarlo deja de estar elegido
+  online.onError = (text) => {
+    error(text);
+    if (usingPad() && game.state === 'online') asker?.focus();
+  };
+  const go = (fn) => { error(''); asker = document.activeElement; busy(true); fn(); };
   const join = () => {
     const code = parseCode($('online-code').value);
     if (code.length !== 5) return error('El código tiene 5 letras o números.');
@@ -78,7 +86,8 @@ export function setupMenus({ game, online, input, quality }) {
       const b = document.createElement('button');
       b.textContent = 'Seguir la partida de grupo';
       const small = document.createElement('small');
-      small.textContent = `${step?.text ?? 'Historia terminada'} · ${info.coins} monedas · ${ui.formatDate(info.savedAt)}`;
+      const who = info.names ? `${together(info.names)} · ` : '';
+      small.textContent = `${who}${step?.text ?? 'Historia terminada'} · ${info.coins} monedas · ${ui.formatDate(info.savedAt)}`;
       b.append(small);
       b.addEventListener('click', () => { game.sfx.select(); go(() => online.create(saved)); });
       return b;
@@ -118,9 +127,14 @@ export function setupMenus({ game, online, input, quality }) {
     const mine = s.members.find((m) => m.id === s.id);
     markLook(lobbyLooks, mine?.look, new Set(s.members.filter((m) => m !== mine).map((m) => m.look)));
     const host = s.id === s.hostId;
+    const promoted = host && $('btn-start').hidden;
     $('btn-start').hidden = !host;
     $('lobby-wait').hidden = host;
     $('lobby-wait').textContent = `Esperando a que ${s.members.find((m) => m.id === s.hostId)?.name ?? 'alguien'} empiece la partida…`;
+    // con el mando tiene que haber siempre un botón elegido (quien no crea la sala no tiene «Empezar»)
+    const at = document.activeElement;
+    const lost = !$('lobby-screen').contains(at) || at.offsetParent === null;
+    if (usingPad() && game.state === 'lobby' && (lost || (promoted && at.id === 'btn-copy'))) $(host ? 'btn-start' : 'btn-copy').focus();
   };
   click('btn-start', () => online.session?.start());
   click('btn-lobby-leave', () => online.leave());
@@ -149,29 +163,85 @@ export function setupMenus({ game, online, input, quality }) {
   // ---------------- Hogueras: viajar desde el mapa y descansar ----------------
   click('btn-rest-close', () => game.setState('play'));
   click('btn-rest-travel', () => game.setState('map'));
-  const showMap = () => { drawMap(game); drawFires(game, (id) => { pointFire(id); drawMap(game); }); };
+  const showMap = () => {
+    if (!usingPad()) hideCursor();
+    drawMap(game);
+    drawFires(game, (id) => { pointFire(id); drawMap(game); });
+  };
   const canvas = $('map-canvas');
   let over = null; // hoguera que tiene el ratón encima
-  canvas.addEventListener('mousemove', (e) => {
+  const overMap = (e) => {
     const id = fireAtPoint(game, e);
     canvas.classList.toggle('over-fire', !!id);
     if (id === over) return;
     over = id;
     pointFire(id);
     drawMap(game);
+  };
+  const clickMap = (e) => {
+    const id = fireAtPoint(game, e);
+    if (id) { game.journey(id); return; }
+    const gone = onMyMark(game, e);
+    const spot = gone ? null : spotAtPoint(game, e);
+    if (!gone && !spot) return;
+    game.sfx.select();
+    game.marks.put(spot);
+    drawMap(game);
+  };
+  canvas.addEventListener('mousemove', (e) => { hideCursor(); overMap(e); });
+  canvas.addEventListener('click', clickMap);
+
+  // Con el mando, el stick izquierdo lleva una mira por el mapa y A hace lo mismo que un clic. Con la
+  // cruceta se vuelve a los botones
+  let cursor = null; // dónde está, de 0 a 1 en cada eje
+  let walking = false; // el mapa se ha abierto andando: el stick no cuenta hasta soltarlo
+  const hideCursor = () => { cursor = null; $('map-cursor').hidden = true; };
+  // Devuelve true si en este paso el mando se ha usado para el mapa y no para los botones
+  const padMap = (dt) => {
+    const { x, z } = input.stick;
+    const me = meOnMap(game);
+    if (!x && !z) walking = false;
+    if (!me || walking) return false;
+    if (['menuUp', 'menuDown', 'menuLeft', 'menuRight'].some((a) => input.isDown(a))) {
+      if (cursor) { hideCursor(); overMap({ clientX: -1e4, clientY: -1e4 }); } // fuera del mapa: ninguna hoguera elegida
+      return false;
+    }
+    if (!usingPad() || (!cursor && !x && !z)) return false;
+    if (!cursor) canvas.focus();
+    cursor ??= me;
+    const speed = Math.hypot(x, z) * CURSOR_SPEED * dt; // despacio con el stick a medias, para apuntar fino
+    cursor = [cursor[0] + x * speed, cursor[1] + z * speed].map((v) => Math.max(0, Math.min(1, v)));
+    const at = { x: canvas.clientLeft + cursor[0] * canvas.clientWidth, y: canvas.clientTop + cursor[1] * canvas.clientHeight };
+    Object.assign($('map-cursor').style, { left: `${at.x}px`, top: `${at.y}px` });
+    $('map-cursor').hidden = false;
+    const box = canvas.getBoundingClientRect();
+    const e = { clientX: box.left + at.x, clientY: box.top + at.y };
+    overMap(e);
+    if (input.wasPressed('padAccept')) clickMap(e);
+    return true;
+  };
+  $('quest-list').addEventListener('click', (e) => {
+    const { quest } = e.target.dataset;
+    if (!quest) return;
+    game.sfx.select();
+    game.marks.follow(quest);
+    drawMap(game);
   });
-  canvas.addEventListener('click', (e) => { const id = fireAtPoint(game, e); if (id) game.journey(id); });
 
   // ---------------- La fragua de Bram ----------------
   game.onShop = () => ui.drawShop(game.session, (g, state) => {
     if (state === 'vale') game.session.buy(g.id); // el aviso llega con el suceso 'bought'
     else {
       game.sfx.locked();
-      ui.toast({ comprado: 'Ya lo llevas.', falta: `${g.needsText}.`, caro: `Te faltan ${g.price - game.session.coins} monedas.` }[state]);
+      ui.toast({ comprado: `${g.owned ?? 'Ya lo llevas'}.`, falta: `${g.needsText}.`, caro: `Te faltan ${g.price - game.session.coins} monedas.` }[state]);
     }
   });
   click('btn-retry', () => game.retry());
   click('btn-ending', () => game.setState('play'));
+  // el Intro o el espacio que ha cerrado la charla puede seguir apretado: no cuenta aquí
+  click('btn-chart-close', () => { if (game.stateT > 0.6) game.setState('play'); });
+  click('btn-chart-save', () => saveChart());
+  click('btn-map-chart', () => game.openChart());
 
   // ---------------- Opciones ----------------
   const slider = (id, key, show) => {
@@ -186,10 +256,11 @@ export function setupMenus({ game, online, input, quality }) {
   slider('opt-music', 'music', percent);
   slider('opt-effects', 'effects', percent);
   slider('opt-sensitivity', 'sensitivity', (v) => `${v.toFixed(1)}×`);
-  for (const [id, key] of [['opt-invert', 'invertY'], ['opt-shake', 'shake'], ['opt-marker', 'marker']]) {
+  for (const [id, key] of [['opt-invert', 'invertY'], ['opt-shake', 'shake'], ['opt-rumble', 'rumble'], ['opt-marker', 'marker']]) {
     $(id).checked = settings[key];
     $(id).addEventListener('change', (e) => changeSettings({ [key]: e.target.checked }));
   }
+  $('opt-fps').addEventListener('change', (e) => changeSettings({ fps: Number(e.target.value) }));
   $('opt-quality').addEventListener('change', (e) => quality.set(e.target.value));
 
   let stopListening = () => {}; // deja de esperar una tecla (solo puede esperar un botón a la vez)
@@ -234,9 +305,11 @@ export function setupMenus({ game, online, input, quality }) {
   click('btn-options-back', () => game.closeOptions());
 
   // ---------------- Al cambiar de pantalla ----------------
-  const FIRST = { title: 'btn-new', online: 'online-name', lobby: 'btn-start', pause: 'btn-resume', options: 'btn-options-back', map: 'btn-map-close', shop: 'btn-shop-close', rest: 'btn-rest-close', gameover: 'btn-retry', ending: 'btn-ending' };
+  const FIRST = { title: 'btn-new', online: 'online-name', lobby: 'btn-start', pause: 'btn-resume', options: 'btn-options-back', map: 'btn-map-close', shop: 'btn-shop-close', rest: 'btn-rest-close', gameover: 'btn-retry', ending: 'btn-ending', chart: 'btn-chart-close' };
   ui.onScreen((name) => {
     stopListening();
+    held.dir = null;
+    padKeys.close();
     if (name === 'title') { closeConfirm(); if (game.savedSave) $('btn-continue').focus(); else $('btn-new').focus(); return; }
     if (name === 'online') {
       drawSaves();
@@ -250,8 +323,9 @@ export function setupMenus({ game, online, input, quality }) {
       $('btn-pause-copy').hidden = !net;
       $('btn-leave').textContent = net ? 'Salir de la partida' : 'Guardar y salir al título';
     }
-    if (name === 'options') { drawKeys(); $('opt-quality').value = quality.get(); }
-    if (name === 'map') { forgetFires(); pointFire(null); showMap(); }
+    if (name === 'options') { drawKeys(); $('opt-quality').value = quality.get(); $('opt-fps').value = settings.fps; }
+    if (name === 'chart') drawChart(game.session);
+    if (name === 'map') { $('btn-map-chart').hidden = !game.session.flags.has(CHART); forgetFires(); pointFire(null); hideCursor(); walking = true; showMap(); }
     if (name === 'rest') drawRest(game);
     if (name === 'shop') game.onShop();
     $(FIRST[name])?.focus();
@@ -266,30 +340,76 @@ export function setupMenus({ game, online, input, quality }) {
   }, true);
 
   // ---------------- Mando ----------------
-  // La cruceta (o el stick) salta de botón en botón; A lo pulsa.
-  let stick = 0;
-  const padMenu = () => {
+  // La cruceta (o el stick) salta de botón en botón; si se mantiene, sigue. A lo pulsa y B vuelve atrás.
+  const BACK = { online: 'btn-online-back', pause: 'btn-resume', options: 'btn-options-back', map: 'btn-map-close', shop: 'btn-shop-close', rest: 'btn-rest-close', chart: 'btn-chart-close' };
+  const REPEAT_AFTER = 400; // ms
+  const REPEAT_EVERY = 90;
+  const held = { dir: null, next: 0 };
+  // Dirección del mando en este paso: { x, y } solo al pulsar y en cada repetición
+  const padStep = () => {
+    const tilt = (v) => (Math.abs(v) > 0.6 ? Math.sign(v) : 0);
+    const cross = (more, less) => (input.isDown(more) ? 1 : 0) - (input.isDown(less) ? 1 : 0);
+    const y = cross('menuDown', 'menuUp') || tilt(input.stick.z);
+    const x = y ? 0 : cross('menuRight', 'menuLeft') || tilt(input.stick.x);
+    const dir = `${x} ${y}`;
+    const now = performance.now();
+    // pantalla nueva: lo que ya venía apretado (andar, por ejemplo) no cuenta hasta soltarlo
+    if (held.dir === null) { held.dir = dir; held.next = Infinity; }
+    const fresh = dir !== held.dir;
+    if (!fresh && now < held.next) return { x: 0, y: 0 };
+    held.dir = dir;
+    held.next = now + (fresh ? REPEAT_AFTER : REPEAT_EVERY);
+    return { x, y };
+  };
+  const padKeys = createPadKeyboard({ input, sfx: game.sfx });
+  const WRITES = { 'online-name': 'name', 'online-code': 'code' };
+  const padMenu = (dt) => {
     const screen = $(`${game.state}-screen`);
     if (!screen) return;
-    const up = input.wasPressed('menuUp');
-    const down = input.wasPressed('menuDown');
-    const tilt = Math.abs(input.stick.z) > 0.6 ? Math.sign(input.stick.z) : 0;
-    const move = (down ? 1 : 0) - (up ? 1 : 0) || (tilt !== stick ? tilt : 0);
-    stick = tilt;
+    if (padKeys.open) {
+      if (!usingPad()) { padKeys.close(); return; } // se ha pasado al teclado, o el mando se ha apagado
+      padKeys.step(padStep(), dt);
+      input.endStep(); // los botones solo escriben: si no, el de pausa volvería además al título
+      return;
+    }
+    if (input.wasPressed('padBack')) {
+      if (game.state === 'title' && !$('title-confirm').hidden) { $('btn-new-no').click(); $('btn-new').focus(); } else $(BACK[game.state])?.click();
+      return;
+    }
+    if (game.state === 'map') {
+      $('quest-list').scrollTop += input.scroll * 9; // el stick derecho pasa la lista de misiones
+      if (padMap(dt)) return;
+    }
+    const { x: side, y: move } = padStep();
     const items = [...screen.querySelectorAll('button, input, select')].filter((e) => !e.disabled && e.offsetParent !== null);
     if (!items.length) return;
     let at = items.indexOf(document.activeElement);
     if (move) {
-      at = (at + move + items.length) % items.length;
+      const looks = items[at]?.closest('.looks');
+      do at = at < 0 && move < 0 ? items.length - 1 : (at + move + items.length) % items.length;
+      while (looks && items[at].closest('.looks') === looks); // la ropa es una sola fila
+      const chosen = items[at].closest('.looks')?.querySelector('.chosen');
+      if (chosen) at = items.indexOf(chosen);
       items[at].focus();
     }
-    const side = (input.wasPressed('menuRight') ? 1 : 0) - (input.wasPressed('menuLeft') ? 1 : 0);
+    if (side) { // los que están uno al lado del otro
+      const beside = items[at]?.closest('.looks, .row');
+      if (beside && items[at + side]?.closest('.looks, .row') === beside) items[at += side].focus();
+    }
     const el = items[at];
     if (side && el?.type === 'range') {
       el.value = Number(el.value) + side * Number(el.step) * 2;
       el.dispatchEvent(new Event('input'));
     }
-    if (input.wasPressed('padAccept')) el?.click();
+    // las listas desplegables no se abren con el mando: se pasa de una opción a la siguiente
+    const accept = input.wasPressed('padAccept');
+    if (el?.tagName === 'SELECT') {
+      const to = accept ? (el.selectedIndex + 1) % el.options.length : Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + side));
+      if (to !== el.selectedIndex) { el.selectedIndex = to; el.dispatchEvent(new Event('change')); }
+    } else if (accept && WRITES[el?.id]) {
+      game.sfx.select();
+      padKeys.show(el, WRITES[el.id], (complete) => { if (complete && el.id === 'online-code') $('btn-join').focus(); });
+    } else if (accept) el?.click();
   };
   return { padMenu, invited };
 }

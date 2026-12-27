@@ -4,6 +4,7 @@
 
 import { DUNGEON as D, dungeonWalls } from './dungeon-data.js';
 import { NOTES } from './notes-data.js';
+import { MEMORIES } from './memory.js';
 import { TideState, ponienteSolids } from './poniente.js';
 
 const F = D.floor;
@@ -21,6 +22,7 @@ export function dungeonSolids() {
     cyl(D.brazier.x, D.brazier.z, 0.7, 1.1),
     ...D.torches.map((t) => cyl(t.x, t.z, 0.35, 1.5)),
     ...NOTES.filter((n) => !n.wall).map((n) => cyl(n.x, n.z, 0.3, 0.9)), // el atril de cada nota
+    ...Object.values(MEMORIES).map((m) => cyl(m.x, m.z, 0.25, 1)), // el pie de cada vela
     ...ponienteSolids(),
   ];
 }

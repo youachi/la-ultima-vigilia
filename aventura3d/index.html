@@ -11,7 +11,12 @@
   <body>
     <div id="game"></div>
     <div id="vignette"></div>
-    <div id="intro-screen" hidden><p id="intro-text"></p><small>Cualquier tecla para saltar</small></div>
+    <div id="film-veil"></div>
+    <div id="intro-screen" hidden>
+      <p id="intro-text"></p>
+      <div id="intro-title"><b>LA ÚLTIMA VIGILIA</b><i></i><span>Los faros de Halmar se han apagado</span></div>
+      <small id="intro-skip">Cualquier tecla para saltar</small>
+    </div>
     <div id="fade"></div>
 
     <!-- Lo que se ve mientras juegas (ver src/ui.js) -->
@@ -20,7 +25,7 @@
       <div id="team" hidden></div>
       <div id="top-right">
         <div id="coins"><span class="coin-icon"></span><span id="coin-count">0</span></div>
-        <div id="quest"><b>Objetivo</b><span id="quest-text"></span><small id="quest-help" hidden></small></div>
+        <div id="quest"><b>Objetivo</b><span id="quest-text"></span><small id="quest-help" hidden></small><small id="quest-mark" hidden></small></div>
         <div id="challenge" hidden><b id="challenge-name"></b><span id="challenge-text"></span></div>
         <div id="ping" hidden></div>
       </div>
@@ -29,26 +34,37 @@
         <circle id="stamina-arc" cx="20" cy="20" r="16" />
       </svg>
       <div id="crosshair" hidden></div>
-      <div id="marker" hidden><i></i><span id="marker-text"></span></div>
+      <div id="mark-0" class="marker" hidden><i></i><span id="mark-0-text"></span></div>
+      <div id="mark-1" class="marker" hidden><i></i><span id="mark-1-text"></span></div>
+      <div id="mark-2" class="marker" hidden><i></i><span id="mark-2-text"></span></div>
+      <div id="mark-3" class="marker" hidden><i></i><span id="mark-3-text"></span></div>
+      <div id="call-0" class="marker call" hidden><i></i><span id="call-0-text"></span></div>
+      <div id="call-1" class="marker call" hidden><i></i><span id="call-1-text"></span></div>
+      <div id="call-2" class="marker call" hidden><i></i><span id="call-2-text"></span></div>
+      <div id="call-3" class="marker call" hidden><i></i><span id="call-3-text"></span></div>
+      <div id="marker" class="marker" hidden><i></i><span id="marker-text"></span></div>
       <div id="foe" hidden><div><i id="foe-fill"></i></div></div>
       <div id="boss" hidden><b id="boss-name">El Extinto</b><div class="track"><div id="boss-fill"></div></div></div>
       <div id="banner"></div>
+      <p id="overheard"><b id="overheard-name"></b> <span id="overheard-text"></span></p>
       <div id="prompt" hidden><kbd id="prompt-key">E</kbd><span id="prompt-text"></span><div id="prompt-bar"></div></div>
-      <div id="fallen" hidden><span id="fallen-text"></span><div class="track"><div id="fallen-bar"></div></div></div>
+      <div id="fallen" hidden><span id="fallen-text"></span><small id="fallen-why" hidden></small><div class="track"><div id="fallen-bar"></div></div></div>
       <div id="item" hidden>
         <span id="item-icon"></span>
         <div><b id="item-name"></b> <span id="item-count"></span><br /><small id="item-keys"></small></div>
       </div>
       <div id="help">
-        <kbd>WASD</kbd> moverse · <kbd>Mayús</kbd> correr · <kbd>Espacio</kbd> saltar · <kbd>Clic</kbd> espada ·
+        <kbd>WASD</kbd> moverse · <kbd>Ratón</kbd> mirar · <kbd>Mayús</kbd> correr · <kbd>Espacio</kbd> saltar · <kbd>Clic</kbd> espada ·
         <kbd>C</kbd> voltereta · <kbd>R</kbd> fijar enemigo · <kbd>M</kbd> mapa · <kbd>Esc</kbd> pausa
       </div>
     </div>
 
     <div id="damage-flash"></div>
     <div id="card"><b id="card-title"></b><p id="card-text"></p></div>
-    <div id="toast" role="status"></div>
-    <div id="saved">Partida guardada</div>
+    <div id="notices">
+      <div id="saved">Partida guardada</div>
+      <div id="toast" role="status"></div>
+    </div>
     <div id="net-status" role="status" hidden></div>
 
     <div id="dialog" hidden>
@@ -91,6 +107,15 @@
         <div id="online-saves"></div>
         <p id="online-error" class="error" role="alert"></p>
         <button id="btn-online-back" class="quiet">Volver</button>
+        <p id="online-pad-note" class="pad-only"></p>
+      </div>
+      <div id="pad-keys" class="overlay menu" hidden>
+        <div class="panel">
+          <h3 id="pad-keys-title"></h3>
+          <div id="pad-keys-text"></div>
+          <div id="pad-keys-grid"></div>
+          <p id="pad-keys-help"></p>
+        </div>
       </div>
     </div>
 
@@ -133,15 +158,19 @@
             <label>Calidad gráfica
               <select id="opt-quality"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select>
             </label>
+            <label>Imágenes por segundo
+              <select id="opt-fps"><option value="0">Las de la pantalla</option><option value="120">120 como mucho</option><option value="60">60 (menos calor y ruido)</option></select>
+            </label>
             <label class="check"><input id="opt-invert" type="checkbox" /> Cámara vertical invertida</label>
             <label class="check"><input id="opt-shake" type="checkbox" /> La cámara tiembla con los golpes</label>
+            <label class="check"><input id="opt-rumble" type="checkbox" /> El mando vibra con los golpes</label>
             <label class="check"><input id="opt-marker" type="checkbox" /> Señalar el objetivo en pantalla</label>
           </div>
           <div>
             <div class="label">Teclas</div>
             <div id="opt-keys"></div>
             <button id="btn-keys-reset" class="quiet">Volver a las de fábrica</button>
-            <p class="note">Con mando: A saltar · B voltereta · X espada · Y hablar · LB cambiar objeto · RB usar · LT fijar · RT correr</p>
+            <p id="pad-note" class="note">Con mando: A saltar · B voltereta · X espada · Y hablar · LB cambiar objeto · RB usar · LT fijar · RT correr</p>
           </div>
         </div>
         <button id="btn-options-back" class="main">Listo</button>
@@ -150,7 +179,10 @@
 
     <div id="map-screen" class="overlay menu" hidden>
       <div class="panel map">
-        <canvas id="map-canvas" width="900" height="900"></canvas>
+        <div id="map-box">
+          <canvas id="map-canvas" width="900" height="900" tabindex="-1"></canvas>
+          <div id="map-cursor" hidden></div>
+        </div>
         <div class="quests">
           <h3 id="map-place"></h3>
           <div id="fires">
@@ -158,7 +190,9 @@
             <p id="fires-note"></p>
             <div id="fires-list"></div>
           </div>
+          <p id="mark-note"></p>
           <div id="quest-list"></div>
+          <button id="btn-map-chart" hidden>Ver la carta terminada</button>
           <button id="btn-map-close" class="main">Cerrar el mapa</button>
         </div>
       </div>
@@ -186,6 +220,7 @@
 
     <div id="gameover-screen" class="overlay gameover" hidden>
       <h1>Maren ha caído</h1>
+      <p id="go-why" hidden></p>
       <p>Conservas todo lo que has conseguido. Monedas: <span id="go-coins">0</span></p>
       <div class="buttons"><button id="btn-retry">Volver a intentarlo</button></div>
     </div>
@@ -208,6 +243,14 @@
         <p class="names">La luz fue devuelta por <span id="ending-names">Maren</span></p>
       </div>
       <div class="buttons"><button id="btn-ending">Seguir explorando</button></div>
+    </div>
+
+    <div id="chart-screen" class="overlay menu chart" hidden>
+      <canvas id="chart-canvas" width="1600" height="1000" role="img" aria-label="La carta de Halmar, terminada"></canvas>
+      <div class="buttons">
+        <button id="btn-chart-save" class="main">Guardar la carta como imagen</button>
+        <button id="btn-chart-close">Seguir explorando</button>
+      </div>
     </div>
 
     <div id="loading">

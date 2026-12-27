@@ -11,7 +11,7 @@ import { createEnemyView } from './enemy-view.js';
 import { PickupView, ShotView } from './thing-views.js';
 
 const HIDE_DISTANCE = 110; // más lejos, los enemigos ni se dibujan (medirían unos pocos píxeles)
-const CALM = new Set(['sleep', 'wander', 'idle']); // así están los enemigos que no han visto a nadie
+export const CALM = new Set(['sleep', 'wander', 'idle']); // así están los enemigos que no han visto a nadie
 const DANGER = 15;         // un enemigo alerta a esta distancia: se saca la espada
 const SLEEP_DISTANCE = 70; // más lejos, no se animan
 
@@ -64,11 +64,12 @@ export class SessionView {
 
   makeShot(s) { return new ShotView(this.scene, s); }
 
-  sync(map, list, create) {
+  // near(o): solo se crea cuando se cumple. Los 140 enemigos de la isla de golpe paran la imagen unos 200 ms
+  sync(map, list, create, near = null) {
     const alive = new Set();
     for (const o of list) {
       alive.add(o.id);
-      if (!map.has(o.id)) {
+      if (!map.has(o.id) && (!near || near(o))) {
         const v = create(o);
         map.set(o.id, v);
         this.onNew(v.root ?? v.mesh);
@@ -93,13 +94,15 @@ export class SessionView {
         s.enemies.some((e) => !CALM.has(e.mode) && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < DANGER));
     }
 
-    this.sync(this.enemies, s.enemies, (e) => createEnemyView(e.type, this.scene));
+    this.sync(this.enemies, s.enemies, (e) => createEnemyView(e.type, this.scene), (e) => Math.hypot(e.pos.x - me.x, e.pos.z - me.z) < HIDE_DISTANCE);
     for (const e of s.enemies) {
       const v = this.enemies.get(e.id);
+      if (!v) continue; // aún no se le ha visto
       const d = Math.hypot(e.pos.x - me.x, e.pos.z - me.z);
       v.root.visible = d < HIDE_DISTANCE;
       if (d < SLEEP_DISTANCE) {
-        v.update(dt, e);
+        const t = this.turn(v, dt, d);
+        if (t) v.update(t, e);
         const at = this.between('e' + e.id, e.pos, alpha);
         v.root.position.set(at.x, at.y, at.z);
       } else v.root.position.set(e.pos.x, e.pos.y, e.pos.z);
@@ -125,9 +128,20 @@ export class SessionView {
   updateNpcs(dt, s) {
     const me = s.me.pos;
     s.npcs.forEach((n, i) => {
-      const near = Math.hypot(n.pos.x - me.x, n.pos.z - me.z) < HIDE_DISTANCE;
+      const d = Math.hypot(n.pos.x - me.x, n.pos.z - me.z);
+      const near = d < HIDE_DISTANCE;
       this.npcs[i].model.root.visible = near;
-      if (near) this.npcs[i].update(dt, n);
+      const t = near && this.turn(this.npcs[i], dt, d);
+      if (t) this.npcs[i].update(t, n);
     });
+  }
+
+  // De lejos no hace falta mover los huesos en cada imagen. Devuelve el tiempo que toca avanzar, o 0
+  turn(v, dt, d) {
+    v.owed = (v.owed ?? 0) + dt;
+    if (v.owed < (d < 22 ? 0 : d < 50 ? 1 / 45 : 1 / 20)) return 0;
+    const t = v.owed;
+    v.owed = 0;
+    return t;
   }
 }

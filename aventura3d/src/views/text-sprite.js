@@ -23,7 +23,6 @@ export function textSprite(text, { color = '#ffffff', height = 0.28 } = {}) {
   const material = new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false });
   const sprite = new THREE.Sprite(material);
   sprite.scale.set((height * canvas.width) / canvas.height, height, 1);
-  sprite.userData.noAO = true;
   return {
     sprite,
     dispose() {

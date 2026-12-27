@@ -3,7 +3,7 @@
 // mapa o estar estropeado. Se repara lo que se pueda y se descarta lo que no tenga sentido.
 
 import { WORLD } from './world-data.js';
-import { PLAYER as P } from './config.js';
+import { PLAYER as P, MAX_NAMES } from './config.js';
 import { inDungeon, DUNGEON } from './dungeon-data.js';
 import { campfire, isLit } from './campfires.js';
 import { ENEMY_TYPES } from './enemies.js';
@@ -11,6 +11,9 @@ import './boss.js';
 import './boss-sira.js';
 import './enemies-island.js';
 import './enemies-dark.js';
+import { EXTRA } from './vigil.js';
+import { MEMORY_IDS, SLOWEST } from './memory.js';
+import { cleanName } from '../net/protocol.js';
 
 export const SAVE_VERSION = 2;
 
@@ -54,6 +57,8 @@ export function cleanSave(data) {
     for (const type of ENEMY_TYPES()) kills[type] = int(data.kills[type], 0, 9999, 0);
   }
   const flags = [...new Set(strings(data.flags).map((f) => (f.startsWith('visto:') ? `visto:${renamed(f.slice(6))}` : f)))];
+  const best = Object.fromEntries(MEMORY_IDS.map((id) => [id, int(data.best?.[id], 0, SLOWEST, 0)]).filter(([, t]) => t > 0));
+  const names = [...new Set(strings(data.names).filter((n) => n.trim()).map(cleanName))].slice(0, MAX_NAMES);
   const fire = campfire(data.fire); // solo vale una que esté encendida
   const hearts = flags.filter((f) => f.startsWith('corazon:')).length;
   return {
@@ -66,6 +71,9 @@ export function cleanSave(data) {
     flags,
     kills,
     hours: Number.isFinite(data.hours) ? ((data.hours % 24) + 24) % 24 : 9.5,
+    ...(int(data.candles, 0, EXTRA, 0) > 0 && { candles: int(data.candles, 0, EXTRA, 0) }),
+    ...(names.length > 0 && { names }),
+    ...(Object.keys(best).length > 0 && { best }),
     fire: fire && isLit(fire, new Set(flags)) ? fire.id : 'aldea',
     region: typeof data.region === 'string' ? renamed(data.region.slice(0, 40)) : '',
     // partida de grupo: a cuál pertenece (la pone el servidor)

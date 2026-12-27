@@ -16,6 +16,7 @@ export const ACTIONS = {
   item: { label: 'Cambiar de objeto', keys: ['KeyQ'] },
   lock: { label: 'Fijar objetivo (o botón central)', keys: ['KeyR'] },
   interact: { label: 'Hablar, abrir, reanimar', keys: ['KeyE'] },
+  call: { label: 'Avisar al grupo (en línea)', keys: ['KeyV'] },
   map: { label: 'Mapa y misiones', keys: ['KeyM', 'Tab'] },
   menu: { label: 'Pausa', keys: ['Escape', 'KeyP'] },
   start: { label: 'Aceptar', keys: ['Enter', 'NumpadEnter'], fixed: true },
@@ -26,7 +27,9 @@ export const DEFAULTS = {
   sensitivity: 1,                         // 0.2..3
   invertY: false,
   shake: true,                            // temblor de cámara en los golpes
+  rumble: true,                           // el mando vibra con los golpes
   marker: true,                           // señalar el objetivo en pantalla
+  fps: 0,                                 // imágenes por segundo como mucho; 0 = las de la pantalla
   keys: {},                               // solo las cambiadas: { jump: 'KeyX' }
   name: '', look: 0,                      // para jugar en línea
 };
@@ -42,7 +45,7 @@ function clean(s) {
   for (const [a, code] of Object.entries(o.keys ?? {})) if (ACTIONS[a] && !ACTIONS[a].fixed && usable(code)) keys[a] = code;
   return {
     volume: num(o.volume, 0, 1, DEFAULTS.volume), music: num(o.music, 0, 1, DEFAULTS.music), effects: num(o.effects, 0, 1, DEFAULTS.effects),
-    sensitivity: num(o.sensitivity, 0.2, 3, 1), invertY: !!o.invertY, shake: o.shake !== false, marker: o.marker !== false, keys,
+    sensitivity: num(o.sensitivity, 0.2, 3, 1), invertY: !!o.invertY, shake: o.shake !== false, rumble: o.rumble !== false, marker: o.marker !== false, fps: [0, 60, 120].includes(o.fps) ? o.fps : 0, keys,
     name: typeof o.name === 'string' ? o.name.slice(0, 16) : '', look: Number.isInteger(o.look) && o.look >= 0 && o.look < 8 ? o.look : 0,
   };
 }

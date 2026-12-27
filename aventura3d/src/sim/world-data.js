@@ -58,6 +58,11 @@ export const WORLD = {
     { name: 'Río Arlan', points: [[-70, -30], [-112, -14], [-200, 6], [-330, -8], [-470, 38], [-660, 60]], halfWidth: 7, bank: 14, depth: -2.6 },
   ],
 
+  // Desfiladeros: cortes en la roca para que se pueda salir de una hondonada. Puntos [x, z, altura del suelo]
+  passes: [
+    { points: [[71, -411, 138.5], [71, -374, 132]], halfWidth: 2.5, bank: 6 }, // Cordillera Blanca
+  ],
+
   start: { x: 0, z: 34 }, // en la plaza de la aldea, junto al pozo
 
   // Zonas sin árboles

@@ -8,7 +8,7 @@ import { NPCS } from '../src/sim/npcs-data.js';
 const KEY = 'tavi-nimbra-partida';
 
 function talkTo(g, npc) {
-  g.place(npc.pos.x, npc.pos.z + 1.4);
+  g.placeBeside(npc);
   g.press('interact');
   assert.equal(g.game.state, 'dialog', `no se pudo hablar con ${npc.name}`);
   const said = [];

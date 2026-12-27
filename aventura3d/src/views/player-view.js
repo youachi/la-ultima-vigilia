@@ -37,6 +37,7 @@ export class PlayerView {
     this.tagText = '';
     this.hurtT = 0;
     this.readyT = 0;     // con la espada en la mano hasta que llegue a 0
+    this.pointT = 0;     // señalando algo a los demás
     this.counterT = 0;   // acaba de hacer una esquiva perfecta: la estela sale dorada
     this.trail = new SwordTrail(scene);
   }
@@ -50,6 +51,7 @@ export class PlayerView {
     root.position.set(p.pos.x + (offset?.x ?? 0), p.pos.y + (offset?.y ?? 0), p.pos.z + (offset?.z ?? 0));
     root.rotation.set(0, p.facing, 0);
     if (this.hurtT > 0) this.hurtT -= dt;
+    if (this.pointT > 0) this.pointT -= dt;
 
     // parpadeo mientras es invulnerable tras un golpe
     const blinking = p.blinking ?? p.invuln > 0;
@@ -72,7 +74,7 @@ export class PlayerView {
     this.model.animate(dt, {
       speed: p.speed, onGround: p.onGround, swimming: p.swimming, vy: p.vy,
       attack, combo: p.combo ?? 0, roll, hurt: this.hurtT > 0, dead: p.dead || p.down > 0,
-      armed, aim: this.bow.visible, pushing: !!p.pushT && p.pushT > 0.05, talking: false,
+      armed, aim: this.bow.visible, pushing: !!p.pushT && p.pushT > 0.05, talking: false, pointing: this.pointT > 0,
     });
     // la figura sencilla (sin esqueleto) se tumba girándola entera
     if (!this.model.realistic) {
@@ -87,6 +89,7 @@ export class PlayerView {
   }
 
   hurt() { this.hurtT = 0.4; }
+  point() { this.pointT = 0.9; }
 
   // Nombre flotante sobre los compañeros (con aviso si han caído)
   updateTag(p) {

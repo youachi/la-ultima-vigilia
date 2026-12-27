@@ -10,6 +10,8 @@
 
 import * as THREE from 'three';
 import { GRID_WORLD } from './terrain-grid.js';
+import { terrainHeight } from './sim/terrain.js';
+import { still } from './views/asleep.js';
 
 const NOISE_GLSL = `
   float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -26,23 +28,29 @@ const shared = {
   uWind: { value: new THREE.Vector2(0.8, 0.6).normalize() },
   uSunView: { value: new THREE.Vector3(0, 1, 0) },
   uSunColor: { value: new THREE.Color(1, 0.95, 0.85) },
+  uCorners: { value: 1 }, // cuánto le afecta la sombra de rincones (1 si la calidad no la lleva)
 };
 
-// Brizna: 4 tramos que se estrechan hasta la punta (x: -0.5..0.5 a lo ancho, y: 0..1 alto)
-function bladeGeometry() {
-  const levels = [[0, 1], [0.35, 0.82], [0.68, 0.5]];
+// Brizna: tramos que se estrechan hasta la punta (x: -0.5..0.5 a lo ancho, y: 0..1 alto).
+// levels: [altura, anchura] de cada tramo
+function bladeGeometry(levels) {
   const pos = [];
   for (const [y, w] of levels) pos.push(-0.5 * w, y, 0, 0.5 * w, y, 0);
   pos.push(0, 1, 0);
-  const idx = [0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6];
+  const idx = [];
+  for (let i = 0; i < levels.length; i++) {
+    const a = i * 2;
+    idx.push(a, a + 1, a + 2);
+    if (i < levels.length - 1) idx.push(a + 1, a + 3, a + 2);
+  }
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   return g;
 }
 
-// Flor: tallo fino + corola de 6 pétalos (aPart: 0 tallo, 1 pétalo, 2 centro)
-function flowerGeometry() {
+// Flor: tallo fino + corola (n = 12: 6 pétalos con sus entrantes; n = 6: redonda, para lejos) (aPart: 0 tallo, 1 pétalo, 2 centro)
+function flowerGeometry(n) {
   const pos = [];
   const part = [];
   const idx = [];
@@ -59,10 +67,9 @@ function flowerGeometry() {
   const c = pos.length / 3;
   pos.push(0, 0.93, 0);
   part.push(2);
-  const n = 12;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
-    const r = i % 2 === 0 ? 1 : 0.45; // puntas y entrantes: forma de flor
+    const r = n < 12 ? 0.8 : i % 2 === 0 ? 1 : 0.45; // puntas y entrantes: forma de flor
     pos.push(Math.cos(a) * r, 0.9 + (i % 2) * 0.02, Math.sin(a) * r);
     part.push(1);
   }
@@ -82,7 +89,7 @@ function seeds(count, salt) {
     return (s - 1) / 2147483646;
   };
   for (let i = 0; i < a.length; i++) a[i] = rnd();
-  return new THREE.InstancedBufferAttribute(a, 4);
+  return a;
 }
 
 function makeMaterial(grid, kind, field) {
@@ -90,6 +97,7 @@ function makeMaterial(grid, kind, field) {
   const uniforms = {
     ...shared,
     uField: { value: field },
+    uShare: { value: 1 }, // parte de las briznas que se dibuja con esta calidad
     tHeight: { value: grid.heightTex },
     tGround: { value: grid.groundTex },
     uMapWorld: { value: GRID_WORLD },
@@ -101,8 +109,9 @@ function makeMaterial(grid, kind, field) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 aSeed;
+        attribute float aRank;
         ${flower ? 'attribute float aPart;' : ''}
-        uniform float uTime, uField, uMapWorld;
+        uniform float uTime, uField, uMapWorld, uShare;
         uniform vec3 uPlayer;
         uniform vec2 uWind;
         uniform sampler2D tHeight, tGround;
@@ -120,7 +129,9 @@ function makeMaterial(grid, kind, field) {
         vec4 gt = texture2D(tGround, muv);
         float dens = ${flower ? 'gt.g' : 'gt.r'};
         float fade = 1.0 - smoothstep(uField * 0.34, uField * 0.5, length(wp - gCam));
-        float keep = step(aSeed.w, dens) * fade;
+        // de lejos hay menos briznas, y más anchas: las que sobran encogen poco a poco
+        float part = mix(1.0, 0.38, smoothstep(10.0, 38.0, length(wp - gCam)));
+        float keep = step(aSeed.w, dens) * fade * clamp((part - aRank / uShare) * 14.0, 0.0, 1.0);
         float ang = fract(aSeed.z * 7.31 + aSeed.x * 3.1) * 6.2831;
         vec2 bd = vec2(cos(ang), sin(ang));
         float yy = position.y;
@@ -132,7 +143,7 @@ function makeMaterial(grid, kind, field) {
         ` : `
           float hgt = (0.2 + 0.44 * aSeed.z * aSeed.z + 0.1 * aSeed.z) * (0.6 + 0.55 * dens) * keep * (0.7 + 0.6 * gNoise(wp * 0.09));
           // cerca, briznas finas; lejos, algo más anchas para que el campo siga tupido
-          float wid = mix(0.034, 0.1, smoothstep(3.0, 26.0, length(wp - gCam))) * (0.7 + 0.6 * fract(aSeed.z * 13.7)) * keep;
+          float wid = mix(0.034, 0.1, smoothstep(3.0, 26.0, length(wp - gCam))) * (1.0 + (1.0 / part - 1.0) * 0.6) * (0.7 + 0.6 * fract(aSeed.z * 13.7)) * keep;
           vec3 gp = vec3(bd.x * position.x * wid, yy * hgt, bd.y * position.x * wid);
         `}
         // viento: ráfagas (ruido que viaja por el campo) + temblor de cada brizna
@@ -170,13 +181,16 @@ function makeMaterial(grid, kind, field) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform vec3 uSunView, uSunColor;
+        uniform float uCorners;
         varying vec3 vGrassCol;
         varying float vTip;`)
       .replace('#include <color_fragment>', 'diffuseColor.rgb = vGrassCol;')
       // luz que atraviesa las briznas cuando se mira hacia el sol (contraluz)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float back = pow(max(dot(normalize(-vViewPosition), uSunView), 0.0), 3.0);
-        totalEmissiveRadiance += vGrassCol * uSunColor * back * vTip * 0.45;`);
+        totalEmissiveRadiance += vGrassCol * uSunColor * back * vTip * 0.45;`)
+      // marca para la sombra de rincones: en la hierba casi no se aplica (ver postfx.js)
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = uCorners;');
   };
   mat.customProgramCacheKey = () => `grass-${kind}`;
   return mat;
@@ -188,33 +202,86 @@ const QUALITY = {
   baja: { blades: 140000, field: 52, flowers: 7000 },
 };
 
+// ---------------- Solo la hierba que se ve ----------------
+// El cuadrado se reparte en CELLS x CELLS trozos y solo se dibujan los que tiene delante la cámara.
+// Además, cuanto más lejos, menos briznas (algo más anchas, ver uShare y aRank en el shader) y más
+// sencillas. Así se dibuja una séptima parte de los triángulos con el mismo aspecto.
+const CELLS = 8;
+const SIMPLE = 15;  // a partir de estos metros, briznas y flores de pocas piezas
+const THIN = [10, 38, 0.38]; // entre 10 y 38 m se va quedando en el 38 % (lo mismo que el shader)
+
+const share = (d) => {
+  const t = Math.min(1, Math.max(0, (d - THIN[0]) / (THIN[1] - THIN[0])));
+  return 1 + (THIN[2] - 1) * t * t * (3 - 2 * t);
+};
+
+function createField(parent, count, salt, near, far, material) {
+  const all = seeds(count, salt);
+  const cells = Array.from({ length: CELLS * CELLS }, () => []);
+  for (let i = 0; i < count; i++) cells[Math.floor(all[i * 4 + 1] * CELLS) * CELLS + Math.floor(all[i * 4] * CELLS)].push(i);
+  const tiles = cells.map((list, c) => {
+    const seed = new Float32Array(list.length * 4);
+    const rank = new Float32Array(list.length);
+    list.forEach((from, i) => { seed.set(all.subarray(from * 4, from * 4 + 4), i * 4); rank[i] = i / list.length; });
+    const aSeed = new THREE.InstancedBufferAttribute(seed, 4);
+    const aRank = new THREE.InstancedBufferAttribute(rank, 1);
+    const [nearGeo, farGeo] = [near, far].map((g) => {
+      const geo = new THREE.InstancedBufferGeometry();
+      for (const k in g.attributes) geo.setAttribute(k, g.attributes[k]);
+      geo.setIndex(g.index);
+      geo.setAttribute('aSeed', aSeed);
+      geo.setAttribute('aRank', aRank);
+      return geo;
+    });
+    const mesh = new THREE.Mesh(nearGeo, material);
+    mesh.frustumCulled = false; // se colocan en el shader: Three.js no conoce su posición real
+    mesh.receiveShadow = true;
+    parent.add(still(mesh));
+    return { mesh, nearGeo, farGeo, n: list.length, u: ((c % CELLS) + 0.5) / CELLS - 0.5, v: (Math.floor(c / CELLS) + 0.5) / CELLS - 0.5, x: NaN, z: NaN, box: new THREE.Box3() };
+  });
+  const uniforms = material.userData.uniforms;
+  return {
+    set(field, part) { uniforms.uField.value = field; uniforms.uShare.value = part; for (const t of tiles) t.x = NaN; },
+    update(camera, frustum) {
+      const field = uniforms.uField.value;
+      const half = field / CELLS / 2;
+      const c = camera.position;
+      for (const t of tiles) {
+        // el mismo salto que hace el shader: la copia de este trozo más cercana a la cámara
+        const x = t.u * field + field * Math.round((c.x - t.u * field) / field);
+        const z = t.v * field + field * Math.round((c.z - t.v * field) / field);
+        if (x !== t.x || z !== t.z) {
+          t.x = x; t.z = z;
+          let lo = Infinity; let hi = -Infinity;
+          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const h = terrainHeight(x + i * half, z + j * half); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+          t.box.min.set(x - half - 1, lo - 2, z - half - 1);
+          t.box.max.set(x + half + 1, hi + 3, z + half + 1);
+        }
+        const d = Math.hypot(Math.max(0, Math.abs(c.x - x) - half), Math.max(0, Math.abs(c.z - z) - half));
+        t.mesh.visible = d < field / 2 && frustum.intersectsBox(t.box);
+        if (!t.mesh.visible) continue;
+        const geo = d > SIMPLE ? t.farGeo : t.nearGeo;
+        geo.instanceCount = Math.ceil(t.n * share(d) * uniforms.uShare.value);
+        t.mesh.geometry = geo;
+      }
+    },
+  };
+}
+
 export function createGrass(scene, grid) {
   const max = QUALITY.alta;
-  const bladeGeo = bladeGeometry();
-  bladeGeo.setAttribute('aSeed', seeds(max.blades, 12345));
-  bladeGeo.instanceCount = max.blades;
-  const blades = new THREE.Mesh(bladeGeo, makeMaterial(grid, 'blade', max.field));
-
-  const flowerGeo = flowerGeometry();
-  flowerGeo.setAttribute('aSeed', seeds(max.flowers, 777));
-  flowerGeo.instanceCount = max.flowers;
-  const flowers = new THREE.Mesh(flowerGeo, makeMaterial(grid, 'flower', max.field * 0.85));
-
-  for (const m of [blades, flowers]) {
-    m.frustumCulled = false; // se colocan en el shader: Three.js no conoce su posición real
-    m.receiveShadow = true;
-    m.userData.noAO = true;  // ver postfx.js
-    scene.add(m);
-  }
+  const blades = createField(scene, max.blades, 12345, bladeGeometry([[0, 1], [0.35, 0.82], [0.68, 0.5]]), bladeGeometry([[0, 1], [0.5, 0.7]]), makeMaterial(grid, 'blade', max.field));
+  const flowers = createField(scene, max.flowers, 777, flowerGeometry(12), flowerGeometry(6), makeMaterial(grid, 'flower', max.field * 0.85));
 
   const sunView = new THREE.Vector3();
+  const frustum = new THREE.Frustum();
+  const view = new THREE.Matrix4();
   return {
     setQuality(q) {
       const c = QUALITY[q];
-      bladeGeo.instanceCount = c.blades;
-      flowerGeo.instanceCount = c.flowers;
-      blades.material.userData.uniforms.uField.value = c.field;
-      flowers.material.userData.uniforms.uField.value = c.field * 0.85;
+      shared.uCorners.value = q === 'alta' ? 0.12 : 1;
+      blades.set(c.field, c.blades / max.blades);
+      flowers.set(c.field * 0.85, c.flowers / max.flowers);
     },
     // camera: para el contraluz; sunDir/sunColor: del cielo; player: posición de Maren
     update(time, player, camera, sunDir, sunColor) {
@@ -223,6 +290,10 @@ export function createGrass(scene, grid) {
       sunView.copy(sunDir).transformDirection(camera.matrixWorldInverse);
       shared.uSunView.value.copy(sunView);
       if (sunColor) shared.uSunColor.value.copy(sunColor);
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      blades.update(camera, frustum);
+      flowers.update(camera, frustum);
     },
   };
 }

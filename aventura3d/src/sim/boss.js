@@ -18,6 +18,7 @@ const DAZED = { 1: 2.6, 2: 3, 3: 3.4 };
 export class Boss extends Enemy {
   constructor(phys, x, z) {
     super(phys, x, z, { hp: 24, damage: 2, radius: 1.3, height: 2.6 });
+    this.mist = 1; // daño de cada bola de niebla
     this.room = DUNGEON.rooms.find((r) => r.id === DUNGEON.boss.room);
     this.reset();
   }
@@ -30,6 +31,7 @@ export class Boss extends Enemy {
     this.emptyT = 0;
     this.shotT = 0;
     this.summonT = 6;
+    this.again = false;
     this.angle = 0;
     this.pos.x = this.home.x;
     this.pos.z = this.home.z;
@@ -44,7 +46,7 @@ export class Boss extends Enemy {
   }
 
   // Los golpes solo cuentan si está mareado. Si no, cada fase tiene su manera de marearlo.
-  hurt(amount, fromX, fromZ, kind = 'sword') {
+  hurt(amount, fromX, fromZ, kind = 'sword', by = undefined) {
     if (this.dead || this.mode === 'sleep') return false;
     if (this.mode !== 'dazed') {
       if ((this.phase === 2 && kind === 'arrow') || (this.phase === 3 && kind === 'bomb')) {
@@ -54,9 +56,9 @@ export class Boss extends Enemy {
       }
       return false;
     }
-    if (this.flash > 0) return false;
+    if (this.spared(by)) return false;
     // la vida no baja de golpe más allá del final de la fase: hay que pasar por las tres
-    const floorHp = this.phase === 1 ? this.maxHp * (2 / 3) : this.phase === 2 ? this.maxHp / 3 : 0;
+    const floorHp = Math.round((this.maxHp * (3 - this.phase)) / 3);
     this.hp = Math.max(floorHp, this.hp - amount);
     this.flash = 0.3;
     if (this.hp <= floorHp) {
@@ -92,11 +94,7 @@ export class Boss extends Enemy {
 
     switch (this.mode) {
       case 'sleep':
-        if (target && dist < 12) {
-          this.scaleHp(sim.difficulty(0.6));
-          this.hp = this.maxHp;
-          this.setMode('roar');
-        }
+        if (target && dist < 12) this.wake(sim);
         break;
       case 'roar': // ruge al despertar y en cada cambio de fase: respiro para el jugador
         if (this.modeT < dt * 1.5) sim.emit({ t: 'roar', phase: this.phase, x: this.pos.x, y: this.pos.y + 2, z: this.pos.z });
@@ -111,16 +109,12 @@ export class Boss extends Enemy {
         if (this.phase === 3 && this.modeT > 1.6) this.setMode('aim');
         break;
       case 'windup': // se alza: ¡salta o aléjate!
-        if (this.modeT > 0.8) {
-          this.setMode('slam');
-          sim.emit({ t: 'slam', x: this.pos.x, y: DUNGEON.floor, z: this.pos.z, r: SLAM_RADIUS });
-          for (const p of inside) {
-            if (this.distanceTo(p.pos) < SLAM_RADIUS && p.pos.y < DUNGEON.floor + 0.45) sim.hurtPlayer(p, this.damage, this.pos.x, this.pos.z);
-          }
-        }
+        if (this.modeT > 0.8) this.startWave(sim, SLAM_RADIUS, DUNGEON.floor);
         break;
       case 'slam':
-        if (this.modeT > 0.25) this.setMode('dazed');
+        if (!this.spreadWave(sim, inside)) break;
+        this.again = !!this.recalled && !this.again; // en el recuerdo golpea dos veces seguidas (memory.js)
+        this.setMode(this.again ? 'windup' : 'dazed');
         break;
       case 'hover': { // da vueltas en el aire y escupe
         this.angle += dt * 0.5;
@@ -133,7 +127,7 @@ export class Boss extends Enemy {
         if (this.shotT <= 0 && target && this.modeT > 0.8) {
           this.shotT = 2;
           const from = { x: this.pos.x, y: this.pos.y + 1.2, z: this.pos.z };
-          for (const spread of [-0.22, 0, 0.22]) sim.shootMist(from, target.pos, 8.5, 1, spread);
+          for (const spread of [-0.22, 0, 0.22]) sim.shootMist(from, target.pos, 8.5, this.mist, spread);
         }
         break;
       }

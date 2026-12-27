@@ -58,7 +58,7 @@ export function createPonienteView({ inside, outside, add, box, stone, dark, iro
   });
 
   // ---------------- Espejos, luz y cristal ----------------
-  const glass = new THREE.MeshStandardMaterial({ color: '#dfeef0', metalness: 1, roughness: 0.06, emissive: '#6fa3a8', emissiveIntensity: 0.18 });
+  const glass = new THREE.MeshStandardMaterial({ color: '#dfeef0', metalness: 1, roughness: 0.06, emissive: '#6fa3a8', emissiveIntensity: 0.03 });
   const mirrors = Q.mirrors.map((m) => {
     add(new THREE.CylinderGeometry(0.34, 0.46, 0.55, 14), dark, m.x, F + 0.27, m.z);
     const g = new THREE.Group();
@@ -80,7 +80,6 @@ export function createPonienteView({ inside, outside, add, box, stone, dark, iro
       const m = add(rayGeo, mat, 0, 0, 0, g);
       m.scale.set(r, r, 1);
       m.castShadow = m.receiveShadow = false;
-      m.userData.noAO = true;
     }
     inside.add(g);
     return g;
@@ -125,7 +124,6 @@ export function createPonienteView({ inside, outside, add, box, stone, dark, iro
       }`,
   }), 0, 0, 0, lens);
   beam.castShadow = beam.receiveShadow = false;
-  beam.userData.noAO = true;
 
   // ---------------- La boca del pozo, en la isla ----------------
   const E = Q.entrance;
@@ -152,10 +150,29 @@ export function createPonienteView({ inside, outside, add, box, stone, dark, iro
   for (let i = 0; i < 5; i++) add(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6), iron, 0, 0.5 - i * 0.35, -1.1, well).rotation.z = Math.PI / 2;
   outside.add(well);
 
+  // ---------------- Reflejos ----------------
+  // Los espejos y el agua reflejan la galería: una sola foto en redondo desde su centro, hecha
+  // durante la carga (main.js). Aquí abajo, el reflejo del cielo los dejaba como pantallas apagadas.
+  const takeReflection = (renderer, scene) => {
+    const target = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }); // 256, como el del cielo: así valen los mismos programas
+    const eye = new THREE.CubeCamera(0.1, 60, target);
+    eye.position.set(2020, BEAM_Y, 138);
+    const hidden = [...scene.children.filter((o) => o !== inside && !o.isLight), ...mirrors.map((m) => m.g), ...rays, ...water.map((w) => w.m)].filter((o) => o.visible);
+    for (const o of hidden) o.visible = false;
+    scene.add(eye);
+    eye.update(renderer, scene);
+    scene.remove(eye);
+    for (const o of hidden) o.visible = true;
+    glass.envMap = waterMat.envMap = target.texture;
+    glass.envMapIntensity = 4;
+    waterMat.envMapIntensity = 1.3;
+  };
+
   // ---------------- Cada fotograma ----------------
   let shape = '';
   let on = 0;
   return {
+    takeReflection,
     fires: [{ x: Q.crystal.x, y: F + 2, z: Q.crystal.z }],
     updateOutside(dt, time, s) {
       // con Halmar encendido el agua del pozo baja y se ve la luz del fondo

@@ -14,6 +14,7 @@ import { onAudioReady } from './audio.js';
 // bar: segundos por compás · density: cuántas notas tiene la melodía (0 = ninguna, 1 = todas)
 // pluck/pad/bass/drum: volumen de cada instrumento · wind/crickets/drips: sonidos del lugar
 export const MOODS = {
+  vigilia: { root: 146.8, scale: [0, 2, 3, 7, 8], chords: [[0, 7, 12], [-4, 3, 8], [-5, 2, 7], [-2, 5, 10]], bar: 7, pluck: 0.08, density: 0.32, pad: 0.075, bass: 0.055, wind: 0.07 },
   dia: { root: 146.8, scale: [0, 3, 5, 7, 10], chords: [[0, 7, 12], [-4, 3, 8], [-2, 5, 10], [0, 3, 7]], bar: 7.5, pluck: 0.06, density: 0.18, pad: 0.05, bass: 0.045, wind: 0.075 },
   noche: { root: 130.8, scale: [0, 3, 5, 7, 10], chords: [[0, 7, 10], [-4, 3, 8], [-2, 5, 10], [0, 3, 7]], bar: 8.5, pluck: 0.045, density: 0.12, pad: 0.05, bass: 0.04, wind: 0.055, crickets: 1 },
   aldea: { root: 164.8, scale: [0, 2, 3, 5, 7, 8, 10], chords: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]], bar: 6, pluck: 0.075, density: 0.3, pad: 0.045, bass: 0.05, wind: 0.045 },

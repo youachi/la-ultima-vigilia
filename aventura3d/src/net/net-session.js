@@ -13,6 +13,11 @@ import { NPCS } from '../sim/npcs-data.js';
 import { DungeonState } from '../sim/dungeon.js';
 import { inDungeon } from '../sim/dungeon-data.js';
 import { ChallengeState } from '../sim/challenges.js';
+import { dockShip } from '../sim/ship.js';
+import { placeStand } from '../sim/vigil.js';
+import { SerenoState } from '../sim/sereno.js';
+import { FlockState } from '../sim/flock.js';
+import { RamState } from '../sim/ram.js';
 import { PlayerState, stepPlayer, ITEMS, NO_CMD, shortestAngle } from '../sim/player.js';
 import { pushOutOfNpc } from '../sim/npc.js';
 import {
@@ -38,15 +43,25 @@ export class NetSession {
     this.phys = new Physics(phys);
     this.dungeon = new DungeonState(this.phys);
     this.challenges = new ChallengeState(); // copia de lo que dice el servidor
+    this.sereno = new SerenoState();        // y esta también
+    this.flock = new FlockState();
+    this.ram = new RamState();
     this.flags = new Set();
     this.talked = new Set();
     this.collected = new Set();
     this.kills = {};
     this.coins = 0;
     this.hours = 9.5;
+    this.rain = 0;       // ver sim/weather.js
+    this.candles = 0;    // ver sim/vigil.js
+    this.memory = { best: {}, now: null }; // ver sim/memory.js
+    this.names = [];     // quienes firman la carta (chart.js)
     this.members = [];
+    this.marks = new Map(); // marcas del mapa de cada jugador (marks.js)
     this.hostId = null;
+    this.group = null;   // qué partida guardada es (la misma otro día, aunque cambie el código)
     this.started = false;
+    this.arrival = null; // 'tarde' (la partida ya iba) o 'inicio'; null si se vuelve de un corte (recap.js)
     this.players = new Map();
     this.enemies = [];
     this.shots = [];
@@ -81,8 +96,11 @@ export class NetSession {
       case 'joined': {
         const again = this.me?.id === msg.id;
         this.resetClock();
-        if (!again) this.me = new PlayerState(this.phys, msg.id);
+        if (!again) { this.me = new PlayerState(this.phys, msg.id); this.myMark = null; }
         this.started = msg.started;
+        if (!again) this.arrival = msg.late ? 'tarde' : null;
+        this.group = msg.group ?? null;
+        if (this.myMark) this.setMark(this.myMark.at); // la pudo cambiar durante el corte
         break;
       }
       case 'members': {
@@ -90,14 +108,17 @@ export class NetSession {
         this.hostId = msg.host;
         const mine = msg.list.find((m) => m.id === this.id);
         if (mine) Object.assign(this.me, { name: mine.name, look: mine.look });
+        this.readMarks(msg.list);
         break;
       }
-      case 'started': this.started = true; break;
+      case 'started': this.started = true; this.arrival = 'inicio'; break;
       case 'progress':
         this.flags = new Set(msg.flags);
         this.talked = new Set(msg.talked);
         this.collected = new Set(msg.collected);
         this.kills = msg.kills;
+        this.memory.best = msg.best;
+        this.names = msg.names;
         this.dungeon.apply(this.flags);
         break;
       case 'ev':
@@ -106,6 +127,26 @@ export class NetSession {
         break;
       case 's': this.snapshot(msg); break;
     }
+  }
+
+  // Las marcas de los demás las dice el servidor. La propia solo al entrar (tras recargar la página):
+  // luego manda la de aquí, que puede ser más nueva
+  readMarks(list) {
+    const before = this.marks;
+    this.marks = new Map();
+    for (const m of list) {
+      const at = m.id === this.id && this.myMark ? this.myMark.at : m.mark && { x: m.mark[0], z: m.mark[1] };
+      if (!at) continue;
+      this.marks.set(m.id, at);
+      const old = before.get(m.id);
+      if (m.id !== this.id && !(old && old.x === at.x && old.z === at.z)) this.events.push({ t: 'mark', p: m.id, moved: !!old, at });
+    }
+  }
+
+  setMark(at) {
+    this.myMark = { at };
+    if (at) this.marks.set(this.id, at); else this.marks.delete(this.id);
+    this.connection.send({ k: 'mark', at: at && [at.x, at.z] });
   }
 
   snapshot(s) {
@@ -120,9 +161,17 @@ export class NetSession {
     if (s.i) this.pickups = s.i.map(decodePickup);
     this.coins = s.c;
     this.hours = s.h;
+    this.rain = s.w ?? 0;
+    this.candles = s.v ?? 0;
+    this.memory.now = s.u ? { id: s.u[0], t: s.u[1] } : null;
+    placeStand(this.phys, (f) => this.flags.has(f));
+    dockShip(this.phys, this.hours, (f) => this.flags.has(f));
     if (s.b) s.b.forEach(([x, z], i) => this.dungeon.moveBlock(this.dungeon.blocks[i], x, z));
     this.dungeon.tide.decode(s.q);
     this.challenges.decode(s.r);
+    this.sereno.decode(s.f);
+    this.flock.decode(s.g, s.o);
+    this.ram.decode(s.d);
     if (s.l !== undefined) this.dungeon.lit = this.dungeon.lit.map((_, i) => !!(s.l & (1 << i)));
 
     // ¿Cuánto se retrasan las fotos respecto a lo esperado? Si van a tirones, más colchón
@@ -255,6 +304,7 @@ export class NetSession {
   }
 
   endTalk(cancel = false) { this.connection.send({ k: 'endTalk', ...(cancel && { cancel }) }); }
+  call(aim) { this.connection.send({ k: 'call', aim }); } // avisar al grupo (sim/call.js)
   journey(id) { this.connection.send({ k: 'journey', id }); }
   rest(to) { this.connection.send({ k: 'rest', ...(to && { to }) }); }
   buy(id) { this.connection.send({ k: 'buy', id }); }

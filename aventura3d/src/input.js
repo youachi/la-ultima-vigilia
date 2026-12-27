@@ -7,16 +7,12 @@
 // derecho. Las teclas se pueden cambiar (ver settings.js).
 
 import { settings, onSettings, keysFor, ACTIONS } from './settings.js';
+import { PAD, PLAYING, padKind, setPadKind } from './pad.js';
 
 const MOUSE_SENSITIVITY = 0.0025;
 const STICK_SPEED = 3.2;  // giro de la cámara con el stick (radianes por segundo)
 const DEAD_ZONE = 0.18;
 
-// Mando estándar: botón -> acción
-const PAD = {
-  0: 'jump', 1: 'roll', 2: 'attack', 3: 'interact', 4: 'item', 5: 'use', 6: 'lock', 7: 'sprint', 8: 'map', 9: 'menu', 10: 'sprint', 11: 'lock',
-  12: 'menuUp', 13: 'menuDown', 14: 'menuLeft', 15: 'menuRight',
-};
 const MOUSE = { 0: 'attack', 1: 'lock', 2: 'use' };
 
 // ¿La tecla es para el control elegido (escribir, mover un deslizador...)? Esc solo lo es al escribir
@@ -30,6 +26,9 @@ export class Input {
     this.buttons = new Set();   // acciones pulsadas con el ratón
     this.pad = new Set();       // acciones pulsadas con el mando
     this.stick = { x: 0, z: 0 };
+    this.rumbleForce = 0;       // la vibración en marcha: su fuerza y cuándo acaba
+    this.rumbleEnd = 0;
+    this.scroll = 0;            // stick derecho, arriba o abajo, en los menús
     this.pressed = new Set();
     this.released = new Set();
     this.yaw = 0;
@@ -38,7 +37,9 @@ export class Input {
     this.dragging = false;
     this.dragDistance = 0;
     this.onFirstInput = null;
-    this.usingPad = false;
+    this.device = null;         // con qué se juega: 'xbox', 'play' (mandos) o null (teclado y ratón)
+    this.onDevice = null;       // se ha pasado del teclado al mando o al revés
+    this.onPadLost = null;      // el mando con el que se jugaba se ha apagado o desconectado
     this.enabled = true;        // false mientras se elige una tecla nueva
     this.onUnlock = null;       // el navegador ha soltado el ratón (tecla Esc)
     let wasLocked = false;
@@ -51,7 +52,9 @@ export class Input {
     });
     onSettings(() => {
       this.bindings = {};
-      for (const a of Object.keys(ACTIONS)) for (const code of keysFor(a)) this.bindings[code] = a;
+      // las cambiadas, al final: si una acción nueva trae de fábrica una tecla que ya se había elegido para otra, manda la elegida
+      const actions = Object.keys(ACTIONS).sort((a, b) => (a in settings.keys) - (b in settings.keys));
+      for (const a of actions) for (const code of keysFor(a)) this.bindings[code] = a;
     });
 
     window.addEventListener('keydown', (e) => {
@@ -61,7 +64,7 @@ export class Input {
       const onButton = e.target?.tagName === 'BUTTON';
       if (onButton && ['Enter', 'NumpadEnter', 'Space', 'Tab'].includes(e.code)) return;
       e.preventDefault();
-      this.usingPad = false;
+      this.setDevice(null);
       this.onFirstInput?.();
       if (e.repeat) return;
       this.codes.add(e.code);
@@ -77,7 +80,7 @@ export class Input {
     canvas.addEventListener('mousedown', (e) => {
       e.preventDefault();
       document.activeElement?.blur?.();
-      this.usingPad = false;
+      this.setDevice(null);
       this.onFirstInput?.();
       this.dragging = true;
       this.dragDistance = 0;
@@ -108,6 +111,15 @@ export class Input {
     }, { passive: false });
   }
 
+  get usingPad() { return this.device !== null; }
+
+  setDevice(device) {
+    if (device === this.device) return;
+    this.device = device;
+    setPadKind(device);
+    this.onDevice?.(device);
+  }
+
   capture() {
     this.wantLock = true;
     try {
@@ -134,12 +146,15 @@ export class Input {
     this.dragging = false;
   }
 
-  // Lee el mando (hay que preguntarle en cada paso; no avisa solo)
-  pollPad(dt) {
-    const gp = [...(navigator.getGamepads?.() ?? [])].find((g) => g && g.connected && g.mapping === 'standard');
+  findPad() { return [...(navigator.getGamepads?.() ?? [])].find((g) => g && g.connected && g.mapping === 'standard'); }
+
+  // Lee el mando (hay que preguntarle en cada paso; no avisa solo). inMenu: el stick derecho no gira la cámara
+  pollPad(dt, inMenu = false) {
+    const gp = this.findPad();
     if (!gp) {
       this.pad.clear();
-      this.stick.x = this.stick.z = 0;
+      this.stick.x = this.stick.z = this.scroll = 0;
+      if (this.usingPad) { this.setDevice(null); this.onPadLost?.(); }
       return;
     }
     const axis = (i) => {
@@ -150,18 +165,39 @@ export class Input {
     this.stick.z = axis(1);
     const rx = axis(2);
     const ry = axis(3);
-    if (rx || ry) this.look(-rx * Math.abs(rx) * STICK_SPEED * settings.sensitivity * dt, -ry * Math.abs(ry) * STICK_SPEED * 0.6 * settings.sensitivity * dt);
+    this.scroll = inMenu ? ry : 0;
+    if ((rx || ry) && !inMenu) this.look(-rx * Math.abs(rx) * STICK_SPEED * settings.sensitivity * dt, -ry * Math.abs(ry) * STICK_SPEED * 0.6 * settings.sensitivity * dt);
     const now = new Set();
     gp.buttons.forEach((b, i) => { if (PAD[i] && (b.pressed || b.value > 0.4)) now.add(PAD[i]); });
     for (const a of now) {
       if (this.pad.has(a)) continue;
       this.pressed.add(a);
-      if (a === 'jump') this.pressed.add('padAccept'); // A también acepta en los menús
+      if (PLAYING[a]) this.pressed.add(PLAYING[a]);
+      if (a === 'jump') this.pressed.add('padAccept'); // en los menús, A acepta y B vuelve
+      if (a === 'roll') this.pressed.add('padBack');
       this.onFirstInput?.();
     }
     for (const a of this.pad) if (!now.has(a)) this.released.add(a);
-    if (now.size || rx || ry || this.stick.x || this.stick.z) this.usingPad = true;
+    // un stick gastado que se mueve solo no cuenta: cambiaría los rótulos a quien juega con teclado
+    if (now.size || Math.max(...[rx, ry, this.stick.x, this.stick.z].map(Math.abs)) > 0.3) this.setDevice(padKind(gp.id));
     this.pad = now;
+  }
+
+  // Vibra el mando con el que se juega. force: 0..1. Un golpe flojo no corta la vibración de uno más fuerte
+  rumble(force) {
+    if (!this.usingPad || !settings.rumble || !(force >= 0.08)) return;
+    const now = performance.now();
+    if (now < this.rumbleEnd && force < this.rumbleForce) return;
+    const gp = this.findPad();
+    const strong = Math.min(1, force * 1.1);
+    const weak = Math.min(1, 0.25 + force * 0.6);
+    const duration = Math.round(60 + Math.min(1, force) * 260);
+    this.rumbleForce = force;
+    this.rumbleEnd = now + duration;
+    try {
+      if (gp?.vibrationActuator?.playEffect) gp.vibrationActuator.playEffect('dual-rumble', { duration, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {});
+      else gp?.hapticActuators?.[0]?.pulse?.(strong, duration)?.catch?.(() => {}); // Firefox
+    } catch { /* un mando que no vibra */ }
   }
 
   isDown(action) {

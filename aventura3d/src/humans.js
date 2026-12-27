@@ -18,7 +18,7 @@ const HAIRS = ['Hair_Long', 'Hair_Buns', 'Hair_SimpleParted', 'Hair_Buzzed', 'Ha
 const CLIPS = [
   'Idle_Loop', 'Idle_Talking_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop',
   'Jump_Start', 'Jump_Loop', 'Jump_Land', 'Swim_Fwd_Loop', 'Swim_Idle_Loop',
-  'Sword_Attack', 'Sword_Idle', 'Hit_Chest', 'Death01', 'Roll', 'Push_Loop', 'Pistol_Aim_Neutral',
+  'Sword_Attack', 'Sword_Idle', 'Hit_Chest', 'Death01', 'Roll', 'Push_Loop', 'Pistol_Aim_Neutral', 'Spell_Simple_Shoot',
 ];
 
 let A = null; // recursos cargados
@@ -590,6 +590,16 @@ export function createRealHuman(look) {
   root.add(model);
   root.scale.setScalar(look.scale ?? 1);
 
+  // Fuera de la vista no se dibuja. Al animarse se sale de su caja original, así que se le da una
+  // esfera en la que cabe en cualquier postura
+  root.updateMatrixWorld(true);
+  const all = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.9).applyMatrix4(root.matrixWorld);
+  model.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    o.boundingSphere = all.clone().applyMatrix4(o.matrixWorld.clone().invert());
+    o.frustumCulled = true;
+  });
+
   const anim = new Animator(model);
   anim.play('Idle_Loop', { fade: 0 });
   let wasOnGround = true;
@@ -635,6 +645,8 @@ export function createRealHuman(look) {
         anim.play('Push_Loop', { fade: 0.15 });
       } else if (landT > 0 && s.speed < 1) {
         anim.play('Jump_Land', { once: true, fade: 0.08 });
+      } else if (s.speed < 0.25 && s.pointing) {
+        anim.play('Spell_Simple_Shoot', { once: true, fade: 0.12 });
       } else if (s.speed < 0.25) {
         // en guardia solo con la espada en la mano; si no, de pie y tranquila
         const idle = s.talking ? 'Idle_Talking_Loop' : s.armed ? 'Sword_Idle' : 'Idle_Loop';

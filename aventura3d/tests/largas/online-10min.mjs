@@ -2,7 +2,7 @@
 // de pérdida. Dos sufren reenvíos (como en internet de verdad) y a los otros dos se les tiran
 // mensajes enteros. Cada segundo se compara lo que VE cada uno con lo que tenía el servidor en
 // ese mismo instante.
-//   node tests/largas/online-10min.mjs [minutos]
+//   node tests/largas/online-10min.mjs [minutos]   (con 14 o más, la historia tiene que acabar)
 
 import { testServer, party, sleep } from '../helpers/robots.mjs';
 import { Bot } from '../helpers/bot.mjs';
@@ -129,6 +129,9 @@ const uniq = [...new Set(problems)];
 if (finalGap > 0.05) uniq.push('posiciones finales distintas');
 if (pct(errors.jugadores, 0.99) > 0.25) uniq.push('los compañeros se ven fuera de sitio');
 if (speed < 0.98) uniq.push('el servidor va lento');
+// en 14 minutos da tiempo de sobra a terminarla: si no, algo la atasca
+if (story) console.log(`la historia se quedó en: ${last}`);
+if (story && minutes >= 14) uniq.push('la historia no se ha terminado');
 console.log(uniq.length ? `PROBLEMAS (${problems.length}): ${uniq.slice(0, 10).join(' · ')}` : 'SIN PROBLEMAS');
 stop();
 await server.close();

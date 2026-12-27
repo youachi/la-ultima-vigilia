@@ -10,6 +10,8 @@ export const SWIM_DEPTH = 1.05;     // al nadar, los pies quedan a esta profundi
 export const WORLD_BOUND = 700;     // radio máximo al que se puede llegar (nadando)
 export const MAP_SIZE = 1400;       // lado del cuadrado de terreno que se dibuja (m)
 
+export const MAX_NAMES = 12;        // firmas que caben en la carta (chart.js)
+
 export const PLAYER = {
   radius: 0.35,
   height: 1.8,

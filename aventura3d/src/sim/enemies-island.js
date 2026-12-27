@@ -54,7 +54,7 @@ class Vilano extends Flyer {
     this.tick(dt);
     const { player, dist } = sim.nearestTarget(this.pos);
     const fromHome = Math.hypot(this.pos.x - this.home.x, this.pos.z - this.home.z);
-    const sees = player && dist < 16 && fromHome < 26 && Math.abs(player.pos.y - this.pos.y) < 8;
+    const sees = player && dist < this.notices(16, sim) && fromHome < 26 && Math.abs(player.pos.y - this.pos.y) < 8;
     const height = this.pos.y - this.floor();
     let v = { x: 0, y: 0, z: 0 };
     const drift = (tx, tz, speed, up) => {
@@ -117,11 +117,11 @@ export class Rodapiedra extends Enemy {
 
   get armored() { return true; } // los golpes que no cuentan suenan a piedra
 
-  hurt(amount, x, z, kind) {
+  hurt(amount, x, z, kind, by) {
     if (this.mode === 'sleep' && !this.dead) this.setMode('windup'); // despertarla a golpes no le hace nada
     if (kind === 'bomb') this.setMode('dazed');
     if (this.mode !== 'dazed') return false;
-    return super.hurt(amount, x, z, kind);
+    return super.hurt(amount, x, z, kind, by);
   }
 
   update(dt, sim) {
@@ -132,7 +132,7 @@ export class Rodapiedra extends Enemy {
     let speed = 0;
     switch (this.mode) {
       case 'sleep':
-        if (sees && dist < 6.5) this.setMode('windup');
+        if (sees && dist < this.notices(6.5, sim)) this.setMode('windup');
         break;
       case 'windup': // se levanta y coge impulso
         if (player) this.turnTowards(this.angleTo(player.pos), dt, 9);
@@ -185,7 +185,7 @@ export class Candelilla extends Flyer {
   update(dt, sim) {
     this.tick(dt);
     const { player, dist } = sim.nearestTarget(this.pos);
-    const sees = player && dist < 14 && Math.abs(player.pos.y - this.pos.y) < 5;
+    const sees = player && dist < this.notices(14, sim) && Math.abs(player.pos.y - this.pos.y) < 5;
     if (sees) this.turnTowards(this.angleTo(player.pos), dt, 7);
     this.angle += dt;
     let vx = 0;

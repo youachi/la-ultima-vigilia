@@ -6,20 +6,23 @@
 
 import * as THREE from 'three';
 import { WORLD } from './sim/world-data.js';
-import { HOUSES, FIRES, PIER } from './sim/village-data.js';
+import { HOUSES, FIRES, PIER, WALL_CHART } from './sim/village-data.js';
 import { houseBase, houseAt, doorPoint, DOOR, DOOR_HEIGHT, FLOOR, WALL } from './sim/village.js';
 import { terrainHeight } from './sim/terrain.js';
 import { pbrMaterial } from './assets.js';
 import { getTextures } from './textures.js';
 import { Batch } from './batch.js';
 import { buildHouse } from './village-house.js';
-import { BUILD } from './village-furniture.js';
+import { BUILD, STOCK } from './village-furniture.js';
 import { addYard, addPier, buildBoat } from './village-yard.js';
 import { createSmoke } from './smoke.js';
 import { Hens } from './hens.js';
-import { skipWhenHidden } from './views/asleep.js';
+import { skipWhenHidden, still } from './views/asleep.js';
+import { createWallChart } from './views/wall-chart.js';
 
-const INSIDE_SEEN = 26;  // los muebles se dibujan a esta distancia de la casa
+const INSIDE_SEEN = 26;  // los muebles se dibujan a esta distancia de la casa, si la puerta deja verlos
+// Sacos del granero según las marcas del grupo: lo que queda de harina se ve
+export const flourLeft = (flags) => (flags.has('barco:hablado') ? 'lleno' : flags.has('aldea:saqueada') ? 'falta' : 'poco');
 const DOOR_OPENS = 2.6;  // la puerta se abre al acercarse alguien
 
 // Material PBR cuya textura se repite cada "meters" metros (para geometrías con UV en metros)
@@ -57,6 +60,8 @@ export function addVillage(scene, sets) {
   const outside = new Batch(M.paint);
   const inside = new Batch(M.paint);
   const chimneys = [];
+  let wallChart = null; // la carta terminada (views/wall-chart.js)
+  const stock = {}; // lo que hay en el granero en cada caso: solo se ve uno
 
   // ---------------- Casas ----------------
   const houses = HOUSES.map((h) => {
@@ -65,13 +70,28 @@ export function addVillage(scene, sets) {
     const [set, meters, extra] = ROOFS[h.roof[0]];
     const R = metric(set, meters, { color: tint(set, h.roof[1]), roughness: 1, ...extra });
     chimneys.push(...buildHouse(outside, inside, h, M, W, R, y));
-    for (const [type, x, z, turn, color] of h.inside) {
+    const furnish = ([type, x, z, turn, color]) => {
       inside.at(h.x + x, y + FLOOR, h.z + z, (turn * Math.PI) / 2);
       BUILD[type](inside, M, h.h - FLOOR, color);
-    }
-    scene.add(outside.build());
-    const rooms = skipWhenHidden(inside.build({ shadow: false }));
+    };
+    const drafts = h.id === WALL_CHART.house ? h.inside.filter(([t]) => t === 'mapa') : []; // va aparte: se quita al final
+    h.inside.filter((f) => !drafts.includes(f)).forEach(furnish);
+    scene.add(still(outside.build()));
+    const rooms = skipWhenHidden(still(inside.build({ shadow: false })));
     scene.add(rooms);
+    if (drafts.length) {
+      drafts.forEach(furnish);
+      const old = still(inside.build({ shadow: false }));
+      rooms.add(old);
+      const at = [h.x + WALL_CHART.x, y + FLOOR + WALL_CHART.y, h.z + WALL_CHART.z];
+      wallChart = createWallChart(inside.at(...at, Math.PI), M, rooms, old, ...at);
+    }
+    if (h.id === 'granero') {
+      for (const [k, build] of Object.entries(STOCK)) {
+        build(inside.at(h.x, y + FLOOR, h.z));
+        rooms.add(stock[k] = still(inside.build({ shadow: false })));
+      }
+    }
     const [type, fx, fz, turn] = h.inside.find(([t]) => FIRES.includes(t));
     const out = type === 'farol' ? 0 : 0.6; // la luz sale un poco por delante del fuego
     const fire = new THREE.Vector3(h.x + fx + Math.sin((turn * Math.PI) / 2) * out, y + (type === 'farol' ? 2 : 1), h.z + fz + Math.cos((turn * Math.PI) / 2) * out);
@@ -80,9 +100,9 @@ export function addVillage(scene, sets) {
 
   // ---------------- Fuera ----------------
   const spots = addYard(outside, M);
-  scene.add(outside.build());
+  scene.add(still(outside.build()));
   const pierLamps = addPier(outside, M);
-  scene.add(outside.build());
+  scene.add(still(outside.build()));
   const boats = PIER.boats.map((B, i) => {
     buildBoat(outside, M, B);
     const g = outside.build();
@@ -110,6 +130,7 @@ export function addVillage(scene, sets) {
 
   return {
     hearth, // la aprovechan también las hogueras (views/fires-view.js)
+    wallChart,
     get night() { return night; },
     setNight(n) {
       night = n;
@@ -118,16 +139,21 @@ export function addVillage(scene, sets) {
       M.glass.emissiveIntensity = 0.12 + n * 1.6;
       M.pane.emissiveIntensity = 0.95 - n * 0.9;
     },
-    // people: posiciones de quienes abren puertas (jugadores y vecinos)
-    update(dt, time, me, people) {
+    showAll() { for (const s of houses) s.rooms.visible = true; for (const g of Object.values(stock)) g.visible = true; wallChart.showAll(); },
+    // people: posiciones de quienes abren puertas (jugadores y vecinos). session: la partida. rain: ¿caen gotas?
+    update(dt, time, me, people, session, rain = false) {
+      const left = flourLeft(session.flags);
+      for (const k in stock) stock[k].visible = k === left;
       hearth.distance = 11;
       let best = null;
       let bestD = INSIDE_SEEN;
       for (const s of houses) {
         const d = Math.hypot(me.x - s.h.x, me.z - s.h.z);
-        s.rooms.visible = d < INSIDE_SEEN;
         if (d < bestD) { best = s; bestD = d; }
         if (d < 80) s.door.update(dt, people);
+        // las ventanas son opacas desde fuera: con la puerta cerrada, dentro no hay nada que ver
+        if (s.h.id === WALL_CHART.house) wallChart.update(dt, session, d < INSIDE_SEEN);
+        s.rooms.visible = d < INSIDE_SEEN && (s.door.open > 0.001 || houseAt(me.x, me.z) === s.h);
       }
       // de día la farola del embarcadero no necesita luz de verdad; de noche, si no hay casa cerca, es para ella
       const pier = !best && night > 0.05 && Math.hypot(me.x + 50, me.z + 16) < 45;
@@ -147,7 +173,7 @@ export function addVillage(scene, sets) {
         b.g.rotation.x = Math.sin(t * 0.6) * 0.018 * b.size;
       }
       smoke.update(time, 1 - night);
-      hens.update(dt, me);
+      hens.update(dt, me, rain);
     },
   };
 }
@@ -202,7 +228,7 @@ function addSignText(scene, p) {
     m.position.set(p.x, y, p.z + (s ? -0.045 : 0.045));
     m.rotation.y = s * Math.PI;
     m.receiveShadow = true;
-    scene.add(m);
+    scene.add(still(m));
   }
 }
 

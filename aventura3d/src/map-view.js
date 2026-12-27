@@ -8,17 +8,21 @@ import { PLACES, placeFlag, placeChestFlag } from './sim/places-data.js';
 import { placesFound, cachesOpen } from './sim/places.js';
 import { terrainHeight, slopeAt, regionAt } from './sim/terrain.js';
 import { DUNGEON as D, inDungeon, cryptAt } from './sim/dungeon-data.js';
-import { mainStep, SIDE_QUESTS, sideState, sideProgress } from './sim/quests-data.js';
+import { MEMORIES, MEMORY_IDS, MEMORY_NEEDS, clock } from './sim/memory.js';
+import { mainStep, lastStep, SIDE_QUESTS, sideState, sideProgress } from './sim/quests-data.js';
 import { CHALLENGES, chestFlag } from './sim/challenges-data.js';
 import { LOOKS } from './looks.js';
 import { CAMPFIRES, isLit } from './sim/campfires.js';
+import { usingPad, actionName } from './pad.js';
 
 const RES = 360;        // puntos por lado del dibujo del relieve
 const SPAN = 1320;      // metros que abarca el mapa
 const $ = (id) => document.getElementById(id);
-let paper = null;       // el relieve se dibuja una sola vez, la primera vez que se abre
+let paper = null;       // el relieve se dibuja una sola vez, a ratos mientras se está en el título (preparePaper)
+let drawing = null;     // el dibujo a medias
 
-function drawPaper() {
+// Dibuja el relieve por filas: cada next() es una
+function* paperRows() {
   const c = document.createElement('canvas');
   c.width = c.height = RES;
   const ctx = c.getContext('2d');
@@ -44,10 +48,27 @@ function drawPaper() {
       const k = (j * RES + i) * 4;
       img.data[k] = r + n; img.data[k + 1] = g + n; img.data[k + 2] = b + n; img.data[k + 3] = 255;
     }
+    yield;
   }
   ctx.putImageData(img, 0, 0);
-  return c;
+  paper = c;
 }
+
+// Un trozo que dure como mucho esos milisegundos. Devuelve true cuando está entero
+function drawPaper(ms = Infinity) {
+  drawing ??= paperRows();
+  const end = performance.now() + ms;
+  while (!paper && performance.now() < end) drawing.next();
+  return !!paper;
+}
+
+// De golpe son unos 300 ms (más de un segundo en un equipo modesto) con el juego parado al abrir el mapa. Si se abre
+// antes de acabar, se termina en ese momento
+export function preparePaper() {
+  if (!drawPaper(2)) setTimeout(preparePaper, 30);
+}
+
+export const paperReady = () => !!paper;
 
 const INK = '#2a2019';
 
@@ -98,6 +119,29 @@ function star(ctx, x, y) {
   ctx.fill();
   ctx.stroke();
   ctx.restore();
+}
+
+// Marca de un jugador: un banderín del color de su ropa, clavado en el sitio
+function pennant(ctx, x, y, color, name) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x, y - 30);
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#fff4dc';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x, y - 31); ctx.lineTo(x + 24, y - 23); ctx.lineTo(x, y - 14);
+  ctx.closePath();
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x, y + 1); ctx.lineTo(x, y - 31);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  if (name) label(ctx, name, x, y + 18, 18);
 }
 
 // Cofre de un reto pendiente (o una marca de "hecho")
@@ -183,15 +227,52 @@ function drawFireMarks(ctx, size, s) {
   if (f) { const [x, y] = onMap(f.x, f.z, size); label(ctx, f.name, x, y + 34, 22); }
 }
 
+// Dónde está Maren en el mapa, de 0 a 1 (null bajo tierra): de ahí sale la mira del mando
+export function meOnMap({ player }) {
+  return inDungeon(player.pos.x) ? null : onMap(player.pos.x, player.pos.z, 1);
+}
+
+// Punto del dibujo que hay bajo el ratón (o bajo la mira del mando)
+function mouseOn(c, e) {
+  const r = c.getBoundingClientRect();
+  const k = c.width / c.clientWidth;
+  return [(e.clientX - r.left - c.clientLeft) * k, (e.clientY - r.top - c.clientTop) * k];
+}
+
+// Sitio de la isla que hay bajo el ratón, para marcarlo. Cerca de un lugar que sale en el mapa, ese lugar
+const SNAP = 13;
+export function spotAtPoint(game, e) {
+  const { flags } = game.session;
+  if (inDungeon(game.player.pos.x)) return null;
+  const c = $('map-canvas');
+  const [mx, my] = mouseOn(c, e);
+  const x = (mx / c.width) * SPAN - SPAN / 2;
+  const z = (my / c.height) * SPAN - SPAN / 2;
+  const seen = [
+    ...PLACES.filter((p) => flags.has(placeFlag(p)) || flags.has('catalejo')),
+    ...WORLD.regions.filter((r) => r.r < 50 && flags.has(`visto:${r.name}`)),
+  ];
+  const reach = (SNAP / c.width) * SPAN;
+  const near = seen.map((p) => ({ p, d: Math.hypot(p.x - x, p.z - z) })).filter((q) => q.d < reach).sort((a, b) => a.d - b.d)[0];
+  return near ? { x: near.p.x, z: near.p.z } : { x, z };
+}
+
+// ¿Se ha pinchado en la marca propia? (se quita)
+export function onMyMark(game, e) {
+  const at = game.marks.mine;
+  if (!at || inDungeon(game.player.pos.x)) return false;
+  const c = $('map-canvas');
+  const [mx, my] = mouseOn(c, e);
+  const [x, y] = onMap(at.x, at.z, c.width);
+  return Math.hypot(mx - x, my - (y - 12)) < 20;
+}
+
 // Hoguera encendida que hay bajo el ratón en el mapa (o null)
 export function fireAtPoint(game, e) {
   const { session, player } = game;
   if (inDungeon(player.pos.x)) return null;
   const c = $('map-canvas');
-  const r = c.getBoundingClientRect();
-  const k = c.width / c.clientWidth;
-  const mx = (e.clientX - r.left - c.clientLeft) * k;
-  const my = (e.clientY - r.top - c.clientTop) * k;
+  const [mx, my] = mouseOn(c, e);
   let best = null;
   let bestD = 24;
   for (const f of CAMPFIRES) {
@@ -206,18 +287,18 @@ export function fireAtPoint(game, e) {
 // Los nombres de los sitios. Si dos se pisan, el segundo se aparta hacia arriba o hacia abajo; los
 // sitios pequeños eligen primero. Los que tienen una prueba llevan su cofre al lado del nombre.
 const SHIFTS = [0, 22, -22, 44, -44, 66, -66, 88, -88];
-function drawNames(ctx, at, s) {
+function drawNames(ctx, at, s, all = false) {
   const taken = [];
   const free = (b) => taken.every((o) => b.x1 < o.x0 || b.x0 > o.x1 || b.y1 < o.y0 || b.y0 > o.y1);
   for (const r of [...WORLD.regions].sort((a, b) => a.r - b.r)) {
     const [x, y] = at(r.x, r.z);
-    if (!s.flags.has(`visto:${r.name}`) && r.name !== 'Aldea de Halmar') {
+    if (!all && !s.flags.has(`visto:${r.name}`) && r.name !== 'Aldea de Halmar') {
       if (r.r < 100 && (!r.hidden || s.flags.has(r.hidden))) label(ctx, '?', x, y + 8, 26, '#5c4934');
       continue;
     }
     const size = r.r > 100 ? 23 : 19;
     ctx.font = `italic ${size}px Georgia, serif`;
-    const c = CHALLENGES.find((q) => q.place === r.name);
+    const c = !all && CHALLENGES.find((q) => q.place === r.name);
     const half = ctx.measureText(r.name).width / 2 + 3;
     const box = (dy) => ({ x0: x - half - (c ? 30 : 0), x1: x + half, y0: y - 12 + dy - size * 0.8, y1: y - 12 + dy + size * 0.2 });
     const dy = SHIFTS.find((d) => free(box(d))) ?? 0;
@@ -227,8 +308,9 @@ function drawNames(ctx, at, s) {
   }
 }
 
-function drawIsland(ctx, size, s, goal) {
-  paper ??= drawPaper();
+// El papel con los caminos, en un cuadrado de ese tamaño. Devuelve dónde cae cada punto de la isla
+function drawLand(ctx, size) {
+  drawPaper();
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(paper, 0, 0, size, size);
   const at = (x, z) => onMap(x, z, size);
@@ -241,6 +323,20 @@ function drawIsland(ctx, size, s, goal) {
     ctx.stroke();
   }
   ctx.setLineDash([]);
+  return at;
+}
+
+// La isla sin nadie en ella y con todos los nombres: para la carta terminada (chart.js).
+// under(at): lo que se dibuja debajo de los nombres
+export function drawWholeIsland(ctx, size, s, under) {
+  const at = drawLand(ctx, size);
+  drawPlaces(ctx, at, s);
+  under(at);
+  drawNames(ctx, at, s, true);
+}
+
+function drawIsland(ctx, size, s, goal) {
+  const at = drawLand(ctx, size);
   if (s.flags.has('catalejo')) drawTreasures(ctx, at, s);
   drawPlaces(ctx, at, s);
   drawNames(ctx, at, s);
@@ -248,6 +344,10 @@ function drawIsland(ctx, size, s, goal) {
   for (const n of s.npcs) { const [x, y] = at(n.pos.x, n.pos.z); ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
   drawFireMarks(ctx, size, s);
   if (goal && !inDungeon(goal.x)) star(ctx, ...at(goal.x, goal.z));
+  for (const [id, m] of s.marks) {
+    const who = s.players.get(id);
+    if (who) pennant(ctx, ...at(m.x, m.z), LOOKS[who.look ?? 0].color, id === s.me.id ? '' : who.name);
+  }
   for (const p of s.players.values()) {
     const pos = inDungeon(p.pos.x) ? cryptAt(p.pos.z).entrance : p.pos;
     person(ctx, p, ...at(pos.x, pos.z), p.id === s.me.id);
@@ -289,11 +389,18 @@ function drawCrypt(ctx, size, s, goal) {
   for (const p of s.players.values()) if (mine(p.pos)) person(ctx, p, ...at(p.pos.x, p.pos.z), p.id === s.me.id);
 }
 
-// Lista de misiones, a la derecha del mapa
-function writeQuests(s, hints) {
+// Lista de misiones, a la derecha del mapa. Solo se rehace si cambia algo: si no, se perdería el botón elegido
+let written = '';
+function writeQuests(s, hints, marks) {
+  const rows = [];
+  listQuests(s, hints, (...row) => rows.push(row));
+  const key = JSON.stringify([rows, marks.quest?.id]);
+  if (key === written) return;
+  written = key;
   const list = $('quest-list');
+  const chosen = document.activeElement?.dataset?.quest;
   list.replaceChildren();
-  const add = (title, body, state = '') => {
+  for (const [title, body, state = '', quest = null] of rows) {
     const el = document.createElement('div');
     el.className = `quest-item ${state}`;
     const h = document.createElement('b');
@@ -301,8 +408,22 @@ function writeQuests(s, hints) {
     const t = document.createElement('p');
     t.textContent = body;
     el.append(h, t);
+    if (quest) {
+      const on = marks.quest?.id === quest;
+      const b = document.createElement('button');
+      b.textContent = on ? 'Dejar de señalar' : 'Señalar';
+      b.dataset.quest = quest;
+      b.setAttribute('aria-label', `${b.textContent}: ${title}`);
+      if (on) el.classList.add('followed');
+      el.append(b);
+    }
     list.append(el);
-  };
+  }
+  if (chosen) list.querySelector(`[data-quest="${chosen}"]`)?.focus();
+}
+
+// Cada fila: título, texto, estado y, si se puede señalar, qué encargo es
+function listQuests(s, hints, add) {
   const step = mainStep(s);
   add('Los faros apagados', step ? `${step.text}.${hints.helping ? ` ${step.help}.` : ''}` : 'Terminada: los dos faros arden.', step ? 'main' : 'done');
   for (const q of SIDE_QUESTS) {
@@ -310,17 +431,25 @@ function writeQuests(s, hints) {
     if (st === 'oculto') continue;
     const giver = NPCS.find((n) => n.id === q.giver).name;
     if (st === 'hecho') add(q.name, `Hecho. ${q.rewardText}`, 'done');
-    else if (st === 'listo') add(q.name, `Cumplido. Vuelve a hablar con ${giver}.`, 'ready');
-    else add(q.name, `${q.text}. ${sideProgress(q, s)}`);
+    else if (st === 'listo') add(q.name, `Cumplido. Vuelve a hablar con ${giver}.`, 'ready', q.id);
+    else add(q.name, `${q.text}. ${sideProgress(q, s)}`, '', q.id);
   }
   const read = notesRead(s);
   if (read) add('Notas de las criptas', `Has leído ${read} de ${NOTES.length}.`, read === NOTES.length ? 'done' : '');
   const heard = notesRead(s, ISLAND_NOTES);
   if (heard) add('Notas de la isla', `Has leído ${heard} de ${ISLAND_NOTES.length}.`, heard === ISLAND_NOTES.length ? 'done' : '');
   const found = placesFound(s);
-  if (found) add('Lugares de la isla', `Has encontrado ${found} de ${PLACES.length} y abierto ${cachesOpen(s)} cofres.`, cachesOpen(s) === PLACES.length ? 'done' : '');
+  const rest = found === PLACES.length ? '' : s.flags.has('catalejo') ? ' Los que faltan salen en el mapa, más tenues.'
+    : s.flags.has('poniente') ? ' El catalejo de la Torre de los Caídos enseña dónde están los demás.' : '';
+  if (found) add('Lugares de la isla', `Has encontrado ${found} de ${PLACES.length} y abierto ${cachesOpen(s)} cofres.${rest}`, cachesOpen(s) === PLACES.length ? 'done' : '');
   const mine = CHALLENGES.filter((c) => s.flags.has(chestFlag(c))).map((c) => c.prize.name);
   if (mine.length) add('Reliquias', mine.join(' · '));
+  if (s.flags.has(MEMORY_NEEDS)) {
+    const best = MEMORY_IDS.filter((id) => s.memory.best[id]).map((id) => `${MEMORIES[id].name}: ${clock(s.memory.best[id])}`);
+    add('Los recuerdos', `Arde una vela en la cámara de cada jefe: ante ella se le vuelve a plantar cara.${best.length ? ` Mejores marcas · ${best.join(' · ')}` : ''}`, best.length === MEMORY_IDS.length ? 'done' : '');
+  }
+  const last = lastStep(s);
+  if (last) add('La carta de Halmar', `${last.text}.`, 'ready');
 }
 
 export function drawMap(game) {
@@ -328,8 +457,12 @@ export function drawMap(game) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const { session, player } = game;
-  const goal = mainStep(session) ? game.hints.goal ?? mainStep(session).at : null;
+  const step = mainStep(session) ?? lastStep(session);
+  const goal = step ? game.hints.goal ?? step.at : null;
   (inDungeon(player.pos.x) ? drawCrypt : drawIsland)(ctx, canvas.width, session, goal);
   $('map-place').textContent = inDungeon(player.pos.x) ? cryptAt(player.pos.z).name : regionAt(player.pos.x, player.pos.z);
-  writeQuests(session, game.hints);
+  canvas.classList.toggle('crypt', inDungeon(player.pos.x));
+  const how = usingPad() ? `Lleva la mira con el stick y pulsa ${actionName('jump')}` : 'Pincha en el mapa';
+  $('mark-note').textContent = inDungeon(player.pos.x) ? '' : `${how} para poner una marca${session.online ? ': la ve todo el grupo' : ''}. Otra vez en ella, para quitarla.`;
+  writeQuests(session, game.hints, game.marks);
 }

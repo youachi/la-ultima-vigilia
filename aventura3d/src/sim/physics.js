@@ -7,6 +7,7 @@
 
 import { terrainHeight, slopeAt } from './terrain.js';
 import { inDungeon, DUNGEON } from './dungeon-data.js';
+import { PIER } from './village-data.js';
 import { GRAVITY, STEP_UP, MAX_SLOPE, WATER_LEVEL, SWIM_DEPTH, WORLD_BOUND } from './config.js';
 
 const CELL = 8; // tamaño de las celdas de la cuadrícula de búsqueda (m)
@@ -15,6 +16,8 @@ export class Physics {
   // solids: lista de sólidos fijos, u otra Physics de la que aprovechar los suyos (el servidor
   // tiene muchas partidas a la vez y todas comparten la misma isla)
   constructor(solids) {
+    this.docked = null; // lo que hay en el embarcadero mientras está el barco (ship.js)
+    this.stand = null;  // el candelero de la plaza, si se ha comprado (vigil.js)
     this.dynamic = []; // sólidos que cambian: puertas, bloques... (los apagados llevan on: false)
     if (solids instanceof Physics) {
       this.grid = solids.grid;
@@ -45,7 +48,12 @@ export class Physics {
         for (const s of this.grid.get(`${cx + i},${cz + j}`) ?? []) out.add(s);
       }
     }
-    if (inDungeon(x)) for (const s of this.dynamic) if (s.on && Math.abs(s.x - x) < 10 && Math.abs(s.z - z) < 10) out.add(s);
+    if (inDungeon(x)) {
+      for (const s of this.dynamic) if (s.on && Math.abs(s.x - x) < 10 && Math.abs(s.z - z) < 10) out.add(s);
+    } else {
+      if (this.docked && Math.abs(x - PIER.x0) < 14 && Math.abs(z - PIER.z) < 14) for (const s of this.docked) out.add(s);
+      if (this.stand && Math.abs(x) < 20 && Math.abs(z - 30) < 14) for (const s of this.stand) out.add(s);
+    }
     return out;
   }
 

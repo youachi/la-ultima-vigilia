@@ -81,9 +81,15 @@ export class SiraView extends EnemyView {
     this.body.add(this.ember);
     // el agua que la envuelve y la protege; con la luz, se abre
     this.veilMat = new THREE.MeshPhysicalMaterial({ color: '#7fc0c4', roughness: 0.05, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, emissive: '#2c6a70', emissiveIntensity: 0.35 });
-    this.veil = mesh(new THREE.SphereGeometry(1, 30, 22).scale(1, 1.5, 1), this.veilMat, 0, 1.35, 0);
+    // se ve por los bordes, como una burbuja, y de frente deja verla a ella
+    this.veilMat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+        float facing = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+        diffuseColor.a *= 0.25 + 3.2 * pow(1.0 - facing, 2.0) * smoothstep(0.0, 0.3, facing);
+        #include <opaque_fragment>`);
+    };
+    this.veil = mesh(new THREE.SphereGeometry(1, 40, 28).scale(1, 1.5, 1), this.veilMat, 0, 1.35, 0);
     this.veil.castShadow = false;
-    this.veil.userData.noAO = true;
     this.root.add(this.veil);
     this.veilRest = Float32Array.from(this.veil.geometry.attributes.position.array);
     this.open = 0;

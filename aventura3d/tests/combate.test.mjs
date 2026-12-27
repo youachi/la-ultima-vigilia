@@ -233,3 +233,39 @@ test('el contraataque pega el doble y se gasta con el primer golpe', () => {
   assert.ok(p.counter <= 0);
   assert.equal(strike(), 1);
 });
+
+test('dos que pegan a la vez cuentan los dos; el mismo jugador, tras su golpe, tiene que esperar', () => {
+  const g = startedGame();
+  g.clearEnemies();
+  g.place(24, 34);
+  const { sim } = g;
+  const [a, b] = [g.game.player, sim.addPlayer({ name: 'Brisa' })];
+  for (const type of ['crab', 'ahogado', 'losero', 'rodapiedra', 'boss', 'sira']) {
+    const e = addEnemy(g, type, 24, 30);
+    e.hp = e.maxHp = 24;
+    e.facing = 0; // de espaldas a quien pega: el losero no se cubre
+    e.setMode('dazed');
+    const hit = (p) => sim.hitEnemy(e, 1, 24, 32, 'sword', p);
+    assert.deepEqual([hit(a), hit(a), hit(b), hit(b)], [true, false, true, false], type);
+    assert.equal(e.hp, 22, type);
+    e.flash = 0;
+    assert.ok(hit(b), type);
+  }
+});
+
+test('la vida de los jefes al acabar cada fase es un número entero, sean cuantos sean', () => {
+  const g = startedGame();
+  for (const type of ['boss', 'sira']) {
+    for (const n of [1, 2, 3, 4]) {
+      const e = addEnemy(g, type, 2000, 106);
+      e.scaleHp(1 + 0.6 * (n - 1));
+      for (let i = 0; i < 3; i++) {
+        e.setMode('dazed');
+        e.flash = 0;
+        g.sim.hitEnemy(e, 99, 2000, 108, 'sword', g.game.player);
+        assert.ok(Number.isInteger(e.hp), `${type}, ${n} jugadores: ${e.hp}`);
+      }
+      assert.ok(e.dead);
+    }
+  }
+});

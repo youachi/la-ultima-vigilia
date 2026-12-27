@@ -135,6 +135,33 @@ test('la onda del Enlosador se salta', () => {
   assert.equal(p.hp, p.maxHp);
 });
 
+test('la onda del Enlosador y la de El Extinto golpean cuando llegan, y no a todos a la vez', () => {
+  for (const type of ['enlosador', 'boss']) {
+    const g = field();
+    const p = g.game.player;
+    const [x, z] = type === 'boss' ? [2000, -65] : [24, 30];
+    const e = type === 'boss' ? g.sim.enemies.find((q) => q.type === 'boss') : g.addEnemy(type, x, z);
+    // golpea con el jugador a esa distancia; devuelve cuánto tarda en doler (o null)
+    const wave = (dist) => {
+      p.hp = p.maxHp;
+      p.invuln = p.calm = 0;
+      Object.assign(e.pos, { x, z });
+      g.place(x, z + dist);
+      e.phase = 1;
+      e.setMode('windup');
+      e.modeT = 0.81;
+      for (let i = 0; i < 40; i++) {
+        g.run(1 / 60);
+        if (p.hp < p.maxHp) return i / 60;
+      }
+      return null;
+    };
+    const [near, far] = [wave(2), wave(4.5)];
+    assert.ok(near !== null && near < 0.25 && far > 0.3 && far < 0.45, `${type}: ${near} ${far}`);
+    assert.equal(wave(6.5), null, type);
+  }
+});
+
 test('las cinco criaturas fuertes están en su zona, en sitio llano y despejado, y caen una sola vez', () => {
   const phys = makePhysics();
   for (const [type, el] of Object.entries(ELITES)) {

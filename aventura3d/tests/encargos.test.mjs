@@ -7,7 +7,7 @@ import { SIDE_QUESTS, sideState } from '../src/sim/quests-data.js';
 // Habla con alguien hasta el final, pulsando E como un jugador
 function talk(g, id) {
   const n = g.game.npcs.find((q) => q.id === id);
-  g.place(n.pos.x, n.pos.z + 1.4);
+  g.placeBeside(n);
   g.lookAt(n.pos.x, n.pos.z);
   g.press('interact');
   g.run(0.1); // si acaba de golpear, la pulsación espera a que termine la micropausa del impacto

@@ -7,6 +7,9 @@ import { buildWorld } from './world.js';
 import { setShadowQuality } from './sky.js';
 import { installGrade } from './mood.js';
 import { createPostFX, QUALITIES } from './postfx.js';
+import { createDetailBudget } from './detail-budget.js';
+import { createFrameLimit } from './frame-limit.js';
+import { settings, onSettings } from './settings.js';
 import { createAutoQuality } from './auto-quality.js';
 import { Input } from './input.js';
 import { initAudio, sfx } from './audio.js';
@@ -17,6 +20,8 @@ import { setupMenus } from './menus.js';
 import { loadQuality, writeQuality } from './save.js';
 import { createEnemyView, ENEMY_TYPES } from './views/enemy-view.js';
 import { PlayerView } from './views/player-view.js';
+import { preparePaper } from './map-view.js';
+import { rehearse } from './rehearse.js';
 import * as ui from './ui.js';
 
 const debug = import.meta.env.DEV || new URLSearchParams(location.search).has('debug');
@@ -65,6 +70,7 @@ await progress(0.82);
 
 // Calidad gráfica: alta / media / baja (en Opciones, o tecla G). Se recuerda en este navegador.
 // Si el jugador no la ha elegido, empieza en alta y baja sola si el ordenador va justo.
+const budget = createDetailBudget(scene, camera, world.sun);
 let quality = loadQuality();
 const autoQuality = createAutoQuality(!QUALITIES.includes(quality));
 if (!QUALITIES.includes(quality)) quality = 'alta';
@@ -72,7 +78,10 @@ function applyQuality(q, chosen = false) {
   quality = q;
   postfx.setQuality(q);
   setShadowQuality(world.sun, q);
+  world.sun.shadow.needsUpdate = true;
   world.grass.setQuality(q);
+  world.rain.setQuality(q);
+  budget.setQuality(q);
   if (chosen) {
     writeQuality(q);
     autoQuality.stop();
@@ -88,12 +97,24 @@ const game = new Game({ scene, camera, world, input, sfx, music });
 const online = new OnlineGame(game);
 const menus = setupMenus({ game, online, input, quality: { get: () => quality, set: (q) => applyQuality(q, true) } });
 game.onPad = menus.padMenu;
+// Los rótulos enseñan las teclas o los botones del mando, según con qué se esté jugando
+onSettings(ui.drawKeyNames);
+input.onDevice = (device) => {
+  document.body.classList.toggle('pad', !!device);
+  ui.drawKeyNames();
+  if (device) ui.remindKeys();
+};
+input.onPadLost = () => {
+  if (game.state === 'play') game.setState('pause');
+  ui.toast('El mando se ha desconectado', 5000);
+};
 // Esc suelta el ratón (lo hace el propio navegador): aprovechamos para abrir la pausa
 input.onUnlock = () => { if (game.state === 'play') game.setState('pause'); else game.endIntro(); };
 game.skipIntro = debug && !new URLSearchParams(location.search).has('intro'); // las pruebas van directas a jugar
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat || !input.enabled || /^(INPUT|SELECT)$/.test(e.target?.tagName ?? '')) return;
+  if ((e.code === 'F2' || !input.bindings[e.code]) && game.cheats.key(e.code)) { e.preventDefault(); return; }
   if (e.code === 'KeyG' && !input.bindings.KeyG) {
     applyQuality(QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length], true);
     ui.toast(`Calidad gráfica: ${quality}`);
@@ -112,7 +133,7 @@ window.addEventListener('resize', () => {
   postfx.setSize(window.innerWidth, window.innerHeight);
 });
 
-if (debug) Object.assign(window, { __game: game, __online: online, __renderer: renderer, __world: world, __music: music }); // para depurar y para las pruebas
+if (debug) Object.assign(window, { __game: game, __online: online, __renderer: renderer, __world: world, __music: music, __postfx: postfx }); // para depurar y para las pruebas
 
 // Bruma atmosférica y sombras de montaña en todos los materiales (ver atmosphere.js)
 world.atmosphere.patchScene(scene);
@@ -139,17 +160,30 @@ async function warmUp() {
     world.setInside(inside);
     world.challenges.showAll();
     world.places.showAll();
+    world.village.showAll();
     for (const v of game.view.enemies.values()) v.root.visible = true;
-    game.view.sync(game.view.shots, inside ? ['arrow', 'mist', 'bomb'].map((kind, i) => ({ id: -1 - i, kind })) : [], (s) => game.view.makeShot(s));
+    game.view.sync(game.view.shots, inside ? ['arrow', 'mist', 'bomb'].map((kind, i) => ({ id: -1 - i, kind, fire: true })) : [], (s) => game.view.makeShot(s));
     world.update(0, 0, game.player.pos, camera);
+    world.rain.showAll();
   };
   // primero se piden todos los programas, y la tarjeta los va compilando a la vez...
   const ready = [];
-  for (const inside of [true, false]) { scenery(inside); ready.push(renderer.compileAsync(scene, camera)); }
+  // Cada material lleva uno para dibujar en pantalla (calidad baja) y otro para el lienzo de los efectos (postfx.js). Se
+  // piden los dos: si no, al bajar la calidad o al aparecer algo escondido hasta entonces, habría que hacerlos en plena partida
+  const targets = quality === 'baja' ? [null] : [null, postfx.target];
+  for (const inside of [true, false]) {
+    scenery(inside);
+    for (const target of targets) { renderer.setRenderTarget(target); ready.push(renderer.compileAsync(scene, camera)); }
+  }
+  renderer.setRenderTarget(null);
   await Promise.all(ready);
   await progress(0.95);
   // ...y después se dibuja cada decorado una vez
-  for (const inside of [true, false]) { scenery(inside); postfx.render(); }
+  for (const inside of [true, false]) {
+    scenery(inside);
+    if (inside) world.dungeon.takeReflection(renderer, scene);
+    postfx.render();
+  }
   for (const s of samples) s.root.visible = false;
   for (const o of changed) o.frustumCulled = true;
   game.effects.clear();
@@ -160,6 +194,8 @@ performance.mark('preparar la partida');
 await progress(0.9);
 await warmUp();
 performance.mark('calentar la gráfica');
+await rehearse();
+performance.mark('ensayar los rótulos');
 await progress(1);
 document.getElementById('loading').remove();
 if (!online.tryResume(menus.invited)) {
@@ -172,11 +208,15 @@ if (!online.tryResume(menus.invited)) {
 let last = performance.now();
 let accumulator = 0;
 let patchTimer = 0;
+const limit = createFrameLimit();
 function frame(now) {
   requestAnimationFrame(frame); // lo primero: si un fotograma falla, el juego no se queda congelado
+  const relaxed = { chosen: settings.fps, menu: game.inMenu, away: !document.hasFocus() };
+  if (!limit.ready(now, relaxed)) return;
   const dt = Math.min((now - last) / 1000, 0.25);
-  if (autoQuality.tooSlow(now - last) && quality !== 'baja') {
-    applyQuality(QUALITIES[QUALITIES.indexOf(quality) + 1]);
+  const drop = relaxed.chosen || relaxed.menu || relaxed.away || quality === 'baja' ? 0 : autoQuality.drop(now - last);
+  if (drop) {
+    applyQuality(QUALITIES[Math.min(QUALITIES.indexOf(quality) + drop, QUALITIES.length - 1)]);
     ui.toast(`Calidad gráfica: ${quality} (ajuste automático)`);
   }
   accumulator += dt;
@@ -193,10 +233,12 @@ function frame(now) {
     patchTimer = 1;
     world.atmosphere.patchScene(scene);
   }
+  budget.update(dt);
   postfx.setDarkness(game.inside ? 1 : world.sky.state.night);
   postfx.render();
 }
 requestAnimationFrame(frame);
+preparePaper();
 
 // ---------------- Imprevistos ----------------
 window.addEventListener('storage', () => game.storageChanged()); // otra pestaña ha guardado

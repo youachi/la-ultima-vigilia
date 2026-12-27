@@ -79,6 +79,18 @@ export function makeGame({ keepSave = false, intro = false } = {}) {
     release() { input.down.clear(); },
     // coloca a Maren en un punto, quieta y sin invulnerabilidad
     place(x, z) { game.player.respawn(x, z); },
+    // al lado de un vecino, por donde haya suelo libre (Lena pasea junto al pozo, y encima del pozo no vale)
+    placeBeside(n, d = 1.4) {
+      const { phys } = game.session;
+      for (let i = 0; i < 12; i++) {
+        const p = { x: n.pos.x + Math.sin(i * 0.524) * d, z: n.pos.z + Math.cos(i * 0.524) * d };
+        p.y = phys.standAt(p.x, p.z);
+        const free = { ...p };
+        phys.pushOut(free, 0.35, 1.8);
+        if (Math.abs(p.y - n.pos.y) < 0.5 && Math.hypot(free.x - p.x, free.z - p.z) < 0.05) { api.place(p.x, p.z); return; }
+      }
+      throw new Error(`no hay sitio junto a ${n.name}`);
+    },
     lookAt(x, z) {
       const p = game.player.pos;
       input.yaw = Math.atan2(-(x - p.x), -(z - p.z));

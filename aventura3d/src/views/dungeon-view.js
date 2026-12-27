@@ -12,6 +12,7 @@ import { pbrMaterial, worldBoxUVs } from '../assets.js';
 import { createChest } from './chest-model.js';
 import { NOTES, noteFlag } from '../sim/notes-data.js';
 import { isBoss } from '../sim/elites-data.js';
+import { MEMORIES, MEMORY_NEEDS, recalling } from '../sim/memory.js';
 import { createPonienteView } from './poniente-view.js';
 import { skipWhenHidden } from './asleep.js';
 
@@ -53,7 +54,6 @@ function scratches(n) {
   const mat = new THREE.MeshStandardMaterial({ map, emissive: '#d8c8a8', emissiveMap: map, emissiveIntensity: 0.4, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), mat);
   m.position.set(n.x, F + 1.45, n.z - 0.28);
-  m.userData.noAO = true;
   return m;
 }
 
@@ -255,7 +255,6 @@ export function createDungeonView(scene, sets, outside) {
     const m = new THREE.Mesh(flameGeo, flameMat);
     m.position.set(x, y, z);
     m.scale.setScalar(size);
-    m.userData.noAO = true;
     group.add(m);
     const f = { m, x, y: y + size * 0.6, z, size };
     flames.push(f);
@@ -276,6 +275,21 @@ export function createDungeonView(scene, sets, outside) {
     bowl(x, z, 0.55, 1.2);
     flame(x, F + 1.05, z, 1.2);
   }
+  // la vela de los recuerdos (sim/memory.js), en su pie de hierro. No alumbra: las luces son pocas
+  const wax = new THREE.MeshStandardMaterial({ color: '#c9b78c', roughness: 0.7, emissive: '#ff9a4a', emissiveIntensity: 0.12 });
+  const candles = Object.entries(MEMORIES).map(([id, m]) => {
+    const g = new THREE.Group();
+    g.position.set(m.x, F, m.z);
+    add(new THREE.CylinderGeometry(0.2, 0.26, 0.08, 14), iron, 0, 0.04, 0, g);
+    add(new THREE.CylinderGeometry(0.045, 0.06, 0.8, 10), iron, 0, 0.46, 0, g);
+    add(new THREE.CylinderGeometry(0.2, 0.09, 0.09, 14), iron, 0, 0.89, 0, g);
+    add(new THREE.CylinderGeometry(0.075, 0.095, 0.3, 12), wax, 0, 1.08, 0, g);
+    add(new THREE.SphereGeometry(0.13, 12, 6).scale(1, 0.3, 1), wax, 0, 0.95, 0, g); // la cera que ha ido cayendo
+    inside.add(g);
+    const f = flame(m.x, F + 1.2, m.z, 0.3);
+    f.outside = true;
+    return { f, crypt: D.crypts.find((c) => c.boss.type === id) };
+  });
   // antorchas de pared, solo decoración: dos por sala
   for (const r of D.rooms) {
     const zs = [r.z0 + (r.z1 - r.z0) * 0.25, r.z0 + (r.z1 - r.z0) * 0.75];
@@ -332,6 +346,17 @@ export function createDungeonView(scene, sets, outside) {
   return {
     inside, entrance,
     pull() { leverT = 0.6; },
+    // la foto de la galería que reflejan los espejos y el agua, con sus antorchas encendidas
+    takeReflection(renderer, scene) {
+      const room = D.rooms.find((r) => r.id === 'galeria');
+      const lit = flames.filter((f) => !f.outside && f.x > room.x0 && f.x < room.x1 && f.z > room.z0 && f.z < room.z1);
+      lights.forEach((l, i) => {
+        l.intensity = lit[i] ? 42 : 0;
+        if (lit[i]) l.position.set(lit[i].x, lit[i].y + 0.3, lit[i].z);
+      });
+      poniente.takeReflection(renderer, scene);
+      for (const l of lights) { l.intensity = 0; l.userData.f = null; }
+    },
     // s: la partida (LocalSession o NetSession); p: posición del jugador
     update(dt, time, s, p) {
       flameMat.uniforms.uTime.value = time;
@@ -364,7 +389,11 @@ export function createDungeonView(scene, sets, outside) {
       eyeMat.emissiveIntensity = eyeOn ? 0.1 : 2 + Math.sin(time * 3) * 0.7;
       eyeball.rotation.y = time * 0.7;
       torches.forEach((t, i) => { t.m.visible = s.dungeon.lit[i]; });
-      for (const { portal, c } of portals) portal.visible = s.flags.has(c.ember);
+      for (const { portal, c } of portals) portal.visible = s.flags.has(c.ember) && !recalling(s, c);
+      for (const { f, crypt } of candles) {
+        f.m.visible = s.flags.has(MEMORY_NEEDS);
+        f.m.scale.setScalar(recalling(s, crypt) ? 0.55 : 0.3);
+      }
 
       // las luces de verdad son pocas: se ponen en las llamas más cercanas (de esta sala primero)
       const room = roomAt(p.x, p.z);

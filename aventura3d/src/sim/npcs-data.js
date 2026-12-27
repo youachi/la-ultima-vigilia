@@ -6,24 +6,39 @@
 //  wander: radio en metros por el que pasea (0 = se queda quieto)
 //  day:    su día. Cada fila dice desde qué hora está en un sitio (y ahí sigue hasta la siguiente fila):
 //          from: hora · at: [x, z] · via: por dónde va desde la plaza · face: hacia dónde mira allí
-//          (radianes, 0 = norte) · wander. La fila de las 9:30 tiene que ser su sitio de siempre (x, z)
+//          (radianes, 0 = norte) · wander · meet: corrillo al que se une (gossip-data.js) ·
+//          wet: dónde se pone a cubierto si llueve a esa hora (como una fila, sin "from"; si no lo tiene, sigue donde estaba). La fila de las 9:30 tiene que ser su sitio de siempre (x, z)
+//  voice:  tono de su murmullo cuando habla con otro vecino (Hz)
 //  talk:   lo que dice la PRIMERA vez que hablas con él (una frase por cuadro)
 //  again:  lo que dice las siguientes veces
 //  light:  lo que dice cuando ya tenéis el ascua
+//  scared: lo que dice mientras hay enemigos en la aldea (raid.js)
+//  alarm:  adónde va entonces, si no es a su casa (como una fila de "day")
+//  rainy:  lo que dice si se le vuelve a hablar mientras llueve (una vez por chubasco)
 //  half:   con un faro encendido (si no hay, dice "end")     end: con los dos
+//  daily:  lo que va contando si se le vuelve a hablar, después de lo de siempre: { text, needs, not }, con las condiciones
+//          de quests-data.js
 //  news:   noticias (una o una lista): se dan una vez, cuando el grupo tiene todas las marcas de
 //          "needs" (por ejemplo, haber leído una nota de la cripta). Dejan la marca "flag", y desde
-//          entonces sus "again", "half" y "end" sustituyen a los de siempre
+//          entonces sus "again", "half" y "end" sustituyen a los de siempre. Con allDone, además no
+//          puede quedar nada por hacer en la isla
+
+// Techos que comparten. Al granero se llega rodeando el carro; a la fragua, por su puerta
+const barn = (via, at, face) => ({ at, via: [...via, [17.2, 29.6], [17.4, 26.5], [19.3, 26.5]], face, meet: 'lumbre' });
+const FORGE = [[3, 25], [7.2, 19], [9.7, 19]];
+const PORCH = { at: [-8.45, 21], via: [[-3, 26]], face: -Math.PI / 2 }; // Edda, bajo su tejadillo
 
 export const NPCS = [
   {
     id: 'ilen',
     name: 'Aldren',
     role: 'cartógrafo',
-    x: 8, z: 41,
+    x: 8, z: 41, voice: 430,
     day: [
-      { from: 8.5, at: [8, 41], via: [[4, 36]] },
+      { from: 8.5, at: [8, 41], via: [[4, 36]], wet: { at: [14.4, 42.3], via: [[4, 36], [7.6, 42], [10.7, 42]], face: 0 } },
       { from: 14.5, at: [14.4, 42.3], via: [[4, 36], [7.6, 42], [10.7, 42]], face: 0 }, // dentro, con sus cartas
+      { from: 17.7, at: [9.9, 33.5], via: [[4, 36]], face: 0.2, meet: 'lumbre', wet: barn([[4, 36], [12.2, 33.4]], [21.4, 27.7], 0.46) },
+      { from: 19.5, at: [14.4, 42.3], via: [[4, 36], [7.6, 42], [10.7, 42]], face: 0 },
     ],
     look: {
       body: 'male', skin: '#e0ac69', hair: '#a9a9a4', hairStyle: 'short', beard: '#a9a9a4',
@@ -38,9 +53,18 @@ export const NPCS = [
       'Mis cartas de la isla están incompletas. Si llegas al Santuario de las Campanas, a la Torre de los Caídos, al Círculo de los Juramentos o al Lago de los Ahogados, toma nota de lo que veas.',
       'Llévate la espada de tu abuelo. De los que salieron sin arma no ha vuelto ninguno.',
     ],
+    daily: [
+      { text: 'Cuando dudes entre dos caminos, toma el que menos te apetezca. Suele ser el que falta en mi carta.', not: [{ flag: 'carta-completa' }] },
+      { text: 'De noche trabajo sin vela, con lo que entra del faro. Cuatro trazos, espero la vuelta, y otros cuatro.', needs: [{ flag: 'faro' }] },
+      { text: 'La Meseta la dibujé de oídas. Me daba miedo subir. Ahora que has estado tú, ya puedo decirlo.', needs: [{ visited: 'Meseta Yerma' }] },
+      { text: 'Lena me ha pedido papel. Dibuja la isla con la aldea en medio y todo lo demás muy pequeño. No la he corregido.', needs: [{ flag: 'poniente' }] },
+      { text: 'Ayer se me fue la mañana mirando la carta. No le busqué ni un error.', needs: [{ flag: 'carta-completa' }] },
+    ],
     again: [
       'Las ruinas están al norte, siguiendo el camino. Vuelve con vida, Maren. Las notas son lo de menos.',
     ],
+    rainy: 'Con lluvia no se dibuja al aire libre. La tinta se corre, y los ríos acaban donde les da la gana.',
+    scared: ['Entra o sal, Maren, pero no dejes la puerta abierta.'],
     light: [
       'Esa luz... Entonces era cierto. Llévala al faro, al sureste. No te detengas por nada.',
     ],
@@ -51,15 +75,27 @@ export const NPCS = [
     end: [
       'He trazado los dos faros en la carta con tinta negra, como los que siguen en pie. Hacía años que no usaba esa tinta.',
     ],
+    news: {
+      needs: ['poniente'], allDone: true, flag: 'carta-completa',
+      lines: [
+        'Déjame ver tus notas... Los naufragios, las tumbas, las cuevas. Hasta los campamentos de los que no volvieron.',
+        'Treinta años dibujando esta isla, y dejé en blanco todo lo que me daba miedo. Tú has ido a mirarlo.',
+        'Siéntate. Tú me dictas y yo paso a tinta. Esto lo terminamos hoy.',
+        'Ya está. Aquí abajo va una firma, y no es la mía. Las cartas las firma quien las anda.',
+      ],
+      end: ['La he colgado donde le da la luz por la mañana. Cuando entre un barco y pregunte quién hizo la carta, diré tu nombre.'],
+    },
   },
   {
     id: 'mirta',
     name: 'Edda',
     role: 'la más anciana',
-    x: -7.5, z: 21,
+    x: -7.5, z: 21, voice: 640,
     day: [
-      { from: 8, at: [-7.5, 21], via: [[-3, 26]] },
-      { from: 15, at: [-20, 21.6], via: [[-3, 26], [-10, 24.8], [-20, 24.4]], face: 0 }, // en el huerto
+      { from: 8, at: [-7.5, 21], via: [[-3, 26]], wet: PORCH },
+      { from: 10.8, at: [2.9, 22.6], via: [[-3, 26]], face: -Math.PI / 2, meet: 'camino', wet: { at: [12.3, 19.5], via: FORGE, face: -1.08, meet: 'camino' } }, // de charla con Bram
+      { from: 13, at: [-7.5, 21], via: [[-3, 26]], wet: PORCH },
+      { from: 15, at: [-20, 21.6], via: [[-3, 26], [-10, 24.8], [-20, 24.4]], face: 0, wet: PORCH }, // en el huerto
       { from: 19, at: [-13.4, 19], via: [[-3, 26], [-7.6, 20], [-10, 20]], face: 0 },    // junto al fuego
     ],
     look: {
@@ -74,10 +110,19 @@ export const NPCS = [
       'Si subes a la Colina del Faro, pon la mano en la linterna. Si está fría, le han arrancado el ascua.',
       'Hay algo más. El Vigía dejó cuatro reliquias en la isla, cada una tras una prueba: en el Santuario, en la Torre, en el Círculo y en el Lago. Quien las buscó no volvió para contarlo.',
     ],
+    daily: [
+      { text: 'Come algo antes de irte. Nadie ha encontrado nunca nada bueno con el estómago vacío.' },
+      { text: 'Por la noche dejo el fuego bajo, no apagado. Un fuego apagado hay que ir a pedirlo. Uno bajo solo hay que cuidarlo.' },
+      { text: 'Los ahogados no tienen maldad. Solo se les ha olvidado por dónde se salía.', needs: [{ kills: ['ahogado', 5] }] },
+      { text: 'He sacado las sábanas al sol. A mi edad, una celebra las cosas así.', needs: [{ flag: 'poniente' }] },
+      { text: 'Sesenta años durmiendo con la ventana cerrada. Ahora entra frío, y me da igual.', needs: [{ flag: 'poniente' }] },
+    ],
     again: [
       'Un faro no se apaga solo, Maren. Recuérdalo cuando estés ahí abajo.',
       'Las reliquias del Vigía siguen donde las dejó: el Santuario de las Campanas, la Torre de los Caídos, el Círculo de los Juramentos y el Lago de los Ahogados.',
     ],
+    rainy: 'Ponte aquí, que te mojas. La lluvia no es como la niebla, Maren. La lluvia se cansa.',
+    scared: ['He atrancado puertas peores noches que esta. Ve con cuidado.'],
     light: [
       'Está caliente. Es el ascua del faro... Mi padre lo dio todo por ella. Súbela a la colina, por él.',
     ],
@@ -120,9 +165,11 @@ export const NPCS = [
     id: 'odon',
     name: 'Bram',
     role: 'herrero',
-    x: 7, z: 19.5,
+    x: 7, z: 19.5, voice: 330,
     day: [
-      { from: 7, at: [7, 19.5], via: [[3, 25]] },
+      { from: 7, at: [7, 19.5], via: [[3, 25]], wet: { at: [14, 18.6], via: FORGE, face: -Math.PI / 2 } },
+      { from: 10.8, at: [4.4, 22.6], via: [[3, 25]], face: Math.PI / 2, meet: 'camino', wet: { at: [14, 18.6], via: FORGE, face: 2.06, meet: 'camino' } }, // de charla con Edda
+      { from: 13, at: [7, 19.5], via: [[3, 25]], wet: { at: [14, 18.6], via: FORGE, face: -Math.PI / 2 } },
       { from: 21, at: [14, 18.6], via: [[3, 25], [7.2, 19], [9.7, 19]], face: -Math.PI / 2 },
     ],
     look: {
@@ -137,9 +184,20 @@ export const NPCS = [
       'Acaba con cinco de esos animales y te templaré la hoja como es debido. Por eso no quiero dinero.',
       'Lo del banco sí se paga. El hierro no llega desde que no hay barcos. Echa un vistazo.',
     ],
+    daily: [
+      { text: 'Si la hoja te tiembla en la mano, no es la hoja.' },
+      { text: 'El limo se come el filo. Límpiala antes de envainar, que luego el que la oye quejarse soy yo.', needs: [{ kills: ['slime', 5] }] },
+      { text: 'Ese segundo temple no se lo he hecho a nadie más. No lo vayas contando.', needs: [{ flag: 'mejora:filo' }] },
+      { text: 'A aquello de la Cordillera lo llamaban el Yunque. Yo, por las noches, al mío le echo un trapo por encima.', needs: [{ flag: 'vencido:yunque' }] },
+      { text: 'El hierro de Runa es bueno. Huele a otro sitio.', needs: [{ flag: 'barco:hablado' }] },
+      { text: 'Doce anclas. Se me había olvidado cuánto pesa el trabajo de verdad.', needs: [{ flag: 'poniente' }] },
+    ],
     again: [
       'Pinzas en alto, apártate. Pinzas en el suelo, golpea. Y si traes monedas, mira en el banco.',
     ],
+    rainy: 'Con lluvia, el hierro se enfría antes de que lo mires. Espera aquí, si quieres. El fuego es gratis.',
+    scared: ['Yo hago ruido. Tú haz lo otro.'],
+    alarm: { at: [6, 21.4], via: [[3, 25]], face: Math.PI }, // al yunque, a dar la alarma
     half: [
       'Anoche pasó un barco. Vio la luz, dio dos vueltas y no se atrevió a entrar. Un faro solo no le dice a nadie dónde está.',
     ],
@@ -151,10 +209,11 @@ export const NPCS = [
     id: 'nilo',
     name: 'Osric',
     role: 'pescador',
-    x: -8.5, z: 42,
+    x: -8.5, z: 42, voice: 390,
     day: [
       { from: 7.5, at: [-8.5, 42], via: [[-3, 35]], wander: 2 },
       { from: 15, at: [-43.4, -13.6], via: [[-3, 26], [-6, 26.8], [-20, 25], [-38, 2], [-43.5, -10]], face: Math.PI / 2 }, // en el embarcadero
+      { from: 17.2, at: [11.3, 32.4], via: [[-3, 26], [6, 28], [12.2, 29.2]], face: 1.1, meet: 'lumbre', wet: barn([[-3, 26], [6, 28], [12.2, 29.2]], [22, 26.1], 1.3) },
       { from: 19.5, at: [-14.8, 42], via: [[-3, 35], [-8.6, 42], [-11.2, 42]], face: Math.PI / 2 },
     ],
     look: {
@@ -168,9 +227,19 @@ export const NPCS = [
       'Y cuidado al caer la tarde. Los limos salen con la niebla. Parecen lentos, hasta que los tienes encima.',
       'Los limos son lo de menos. Hay cinco criaturas que mandan en la isla: en Umbría, en la Meseta, bajo la Cordillera, en las Colinas y en la costa. Si algún día caen, ven a contármelo.',
     ],
+    daily: [
+      { text: 'Hoy el lago está liso. No te fíes de lo liso.' },
+      { text: 'Si sacas un pez con los ojos blancos, suéltalo. Y no le digas nada.' },
+      { text: 'Con esa escama nadas como si el agua te debiera algo. Ten cuidado igual: el lago lleva las cuentas.', needs: [{ flag: 'escama' }] },
+      { text: 'He pasado con la barca junto a la Perpetua. Por primera vez no he remado más deprisa.', needs: [{ flag: 'vencido:capitan' }] },
+      { text: 'Runa y yo hablamos poco. Nos entendemos: los dos miramos primero el cielo.', needs: [{ flag: 'barco:hablado' }] },
+      { text: 'Vuelvo a salir de noche. Hacía tanto que no, que se me había olvidado que hay estrellas.', needs: [{ flag: 'poniente' }] },
+    ],
     again: [
       'El agua no perdona, Maren. Tampoco a los que vivimos de ella.',
     ],
+    rainy: 'Llevo cuarenta años mojado, un rato más no se nota. Y con lluvia los peces suben a mirar.',
+    scared: ['Vienen por la harina. Huelen el hambre, como los peces.'],
     half: [
       'Salí a probar la luz nueva. Es buena, pero engaña: dos veces creí que volvía a casa, y eran los Riscos.',
       'Mi abuelo ponía dos luces en línea. Nunca me dijo cuál era la segunda.',
@@ -183,9 +252,10 @@ export const NPCS = [
     id: 'brisa',
     name: 'Lena',
     role: 'hija del farero',
-    x: 3, z: 28,
+    x: 3, z: 28, voice: 900,
     day: [
-      { from: 8, at: [3, 28], via: [], wander: 5 },
+      { from: 8, at: [3, 28], via: [], wander: 5, wet: { at: [12.8, 23.6], via: [[6, 25.6], [11.5, 25.4]], face: Math.PI } }, // bajo el cobertizo de la fragua
+      { from: 17.7, at: [11.4, 30.9], via: [[6, 28], [12.2, 29.2]], face: 1.9, meet: 'lumbre', wet: barn([[6, 28], [12.2, 29.2]], [19.8, 27.5], -0.49) },
       { from: 19.5, at: [-19.3, 33.3], via: [[-3, 33], [-15.4, 33], [-18, 33]], face: -Math.PI / 2 }, // en casa, junto a la ventana
     ],
     look: {
@@ -199,9 +269,19 @@ export const NPCS = [
       'Me dijo que dejaría una moneda en lo alto de una columna, para que supiera que había llegado.',
       'Yo no alcanzo. Si está allí, ¿me lo dirás?',
     ],
+    daily: [
+      { text: 'Bram dice que no salga de la plaza. No ha dicho nada de mirar.', not: [{ flag: 'faro' }] },
+      { text: 'Doy la vuelta al pozo en once pasos. Osric, en seis, pero él no salta.' },
+      { text: '¿Es verdad que con esa pluma saltas dos veces? Hazlo. Otra vez.', needs: [{ flag: 'pluma' }] },
+      { text: 'Me sé las vueltas del faro. Si un día tarda más, seré la primera en darme cuenta.', needs: [{ flag: 'faro' }] },
+      { text: 'Anoche dejé la lámpara alta. Por si alguien más la necesitaba.', needs: [{ flag: 'dicho:brisa' }] },
+      { text: 'Ya sé hacer tres nudos. El cuarto me sale, pero no sé deshacerlo.', needs: [{ flag: 'barco:hablado' }] },
+    ],
     again: [
       '¿Has mirado en las columnas? Es la más baja de todas.',
     ],
+    rainy: 'El cobertizo de Bram tiene siete goteras. Él dice que seis, pero no cuenta la que le cae a él.',
+    scared: ['No tengo miedo. Estoy contando los golpes del yunque.'],
     half: [
       'El faro está encendido, pero mi padre no ha vuelto. Bajó a la cripta. ¿No dejó nada escrito?',
     ],
