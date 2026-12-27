@@ -5,6 +5,7 @@
 //   id:     va en la partida guardada (no lo cambies)
 //   turn:   hacia dónde mira, en cuartos de vuelta (0 = la entrada da al sur)
 //   coins:  lo que hay en el cofre
+//   fire:   (campamentos) nombre corto de su hoguera en el mapa: ver campfires.js
 //   foes:   enemigos [tipo, x, z], en metros desde el centro del lugar y antes de girarlo
 //
 // Las reglas están en places.js y el dibujo en views/places-view.js.
@@ -37,16 +38,16 @@ export const PLACES = [
   { id: 'cueva-yerma', kind: 'cueva', name: 'Cueva Yerma', x: 435, z: -170, turn: 0, coins: 5, foes: [['losero', 0, 5]] },
 
   // Campamentos de quienes buscaron a Joren, o la luz
-  { id: 'campo-norte', kind: 'campamento', name: 'Campamento de los buscadores', x: -285, z: -155, turn: 0, coins: 4, foes: [['lobo', 4, 5], ['lobo', -4, 4], ['lobo', 0, 8]] },
-  { id: 'campo-pinar', kind: 'campamento', name: 'Campamento del pinar', x: 160, z: -160, turn: 1, coins: 4, foes: [['lobo', 0, 7], ['lobo', 5, 5]] },
-  { id: 'campo-joren', kind: 'campamento', name: 'Campamento de Joren', x: -410, z: 190, turn: 2, coins: 4, foes: [['candelilla', 4, 6]] },
-  { id: 'campo-cumbre', kind: 'campamento', name: 'Campamento de la loma', x: -160, z: 435, turn: 3, coins: 4, foes: [['lobo', 2, 6], ['lobo', -3, 6]] },
-  { id: 'campo-este', kind: 'campamento', name: 'Campamento de los pastores', x: 420, z: 260, turn: 0, coins: 4, foes: [['lobo', 4, 6], ['lobo', -4, 6], ['lobo', 0, 8]] },
-  { id: 'campo-riscos', kind: 'campamento', name: 'Campamento bajo los riscos', x: 230, z: -95, turn: 2, coins: 4, foes: [['slime', 3, 6]] },
-  { id: 'campo-vado', kind: 'campamento', name: 'Campamento del vado', x: -120, z: 150, turn: 0, coins: 3, foes: [['slime', 0, 7]] },
-  { id: 'campo-costa', kind: 'campamento', name: 'Campamento de los náufragos', x: 490, z: 55, turn: 1, coins: 4, foes: [['ahogado', 3, 6]] },
-  { id: 'campo-hondo', kind: 'campamento', name: 'Campamento de los leñadores', x: -450, z: -130, turn: 3, coins: 4, foes: [['lobo', 0, 7], ['lobo', 5, 4]] },
-  { id: 'campo-sur', kind: 'campamento', name: 'Campamento de la guardia', x: 210, z: 445, turn: 0, coins: 4, foes: [['crab', -4, 6], ['lobo', 4, 6]] },
+  { id: 'campo-norte', kind: 'campamento', name: 'Campamento de los buscadores', fire: 'Los buscadores', x: -285, z: -155, turn: 0, coins: 4, foes: [['lobo', 4, 5], ['lobo', -4, 4], ['lobo', 0, 8]] },
+  { id: 'campo-pinar', kind: 'campamento', name: 'Campamento del pinar', fire: 'El pinar', x: 160, z: -160, turn: 1, coins: 4, foes: [['lobo', 0, 7], ['lobo', 5, 5]] },
+  { id: 'campo-joren', kind: 'campamento', name: 'Campamento de Joren', fire: 'Joren', x: -410, z: 190, turn: 2, coins: 4, foes: [['candelilla', 4, 6]] },
+  { id: 'campo-cumbre', kind: 'campamento', name: 'Campamento de la loma', fire: 'La loma', x: -160, z: 435, turn: 3, coins: 4, foes: [['lobo', 2, 6], ['lobo', -3, 6]] },
+  { id: 'campo-este', kind: 'campamento', name: 'Campamento de los pastores', fire: 'Los pastores', x: 420, z: 260, turn: 0, coins: 4, foes: [['lobo', 4, 6], ['lobo', -4, 6], ['lobo', 0, 8]] },
+  { id: 'campo-riscos', kind: 'campamento', name: 'Campamento bajo los riscos', fire: 'Los riscos', x: 230, z: -95, turn: 2, coins: 4, foes: [['slime', 3, 6]] },
+  { id: 'campo-vado', kind: 'campamento', name: 'Campamento del vado', fire: 'El vado', x: -120, z: 150, turn: 0, coins: 3, foes: [['slime', 0, 7]] },
+  { id: 'campo-costa', kind: 'campamento', name: 'Campamento de los náufragos', fire: 'Los náufragos', x: 490, z: 55, turn: 1, coins: 4, foes: [['ahogado', 3, 6]] },
+  { id: 'campo-hondo', kind: 'campamento', name: 'Campamento de los leñadores', fire: 'Los leñadores', x: -450, z: -130, turn: 3, coins: 4, foes: [['lobo', 0, 7], ['lobo', 5, 4]] },
+  { id: 'campo-sur', kind: 'campamento', name: 'Campamento de la guardia', fire: 'La guardia', x: 210, z: 445, turn: 0, coins: 4, foes: [['crab', -4, 6], ['lobo', 4, 6]] },
 
   // Tumbas
   { id: 'tumbas-perpetua', kind: 'tumbas', name: 'Los diecinueve', x: 260, z: 0, turn: 0, coins: 4, foes: [['ahogado', 0, 6]] },
@@ -92,7 +93,8 @@ const campamento = {
     { s: 'tent', m: 'cloth', x: -3.4, y: 0, z: -1, w: 2.6, h: 1.7, d: 3, hit: true },
     { s: 'tent', m: 'cloth', x: 3.6, y: 0, z: 1.8, w: 2.6, h: 0.55, d: 2.8, ry: 0.5 },
     beam('wood', 3.4, 0.55, 1.9, 2.8, 0.3, 0.7, 0, 0.09),
-    // hoguera muerta
+    // hoguera, apagada hasta que alguien la enciende (el fuego: views/fires-view.js)
+    { s: 'cyl', m: 'ash', x: 0, y: 0, z: 0.6, r: 0.5, h: 0.9, hit: 0.5, ghost: true },
     ...Array.from({ length: 8 }, (_, i) => rock(Math.cos(i * 0.785) * 0.75, 0, 0.6 + Math.sin(i * 0.785) * 0.75, 0.2)),
     cyl('ash', 0, 0, 0.6, 0.62, 0.06), beam('char', 0.1, 0.1, 0.6, 0.9, 0.1, 0.6, 0, 0.12), beam('char', -0.1, 0.16, 0.6, 0.8, -0.1, 2.1, 0, 0.12),
     // troncos para sentarse
@@ -197,4 +199,4 @@ export const placeFlag = (p) => `lugar:${p.id}`;         // ya habéis estado al
 export const placeChestFlag = (p) => `cofre:l-${p.id}`;  // el cofre está abierto
 export const place = (id) => PLACES.find((p) => p.id === id);
 // Enemigos de todos los lugares, en coordenadas de la isla
-export const placeFoes = () => PLACES.flatMap((p) => p.foes.map(([type, x, z]) => ({ type, ...placePoint(p, { x, z }) })));
+export const placeFoes = () => PLACES.flatMap((p) => p.foes.map(([type, x, z]) => ({ type, place: p.id, ...placePoint(p, { x, z }) })));

@@ -255,6 +255,8 @@ export class NetSession {
   }
 
   endTalk(cancel = false) { this.connection.send({ k: 'endTalk', ...(cancel && { cancel }) }); }
+  journey(id) { this.connection.send({ k: 'journey', id }); }
+  rest(to) { this.connection.send({ k: 'rest', ...(to && { to }) }); }
   buy(id) { this.connection.send({ k: 'buy', id }); }
   respawn() {}            // en línea lo decide el servidor
   start() { this.connection.send({ k: 'start' }); }

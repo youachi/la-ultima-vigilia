@@ -212,6 +212,13 @@ export const sfx = {
   locked: () => { knock(190, 0.16); knock(160, 0.14, 0.11); },
   lever: (v = 1) => { knock(210, 0.16 * v); knock(130, 0.2 * v, 0.14); },
   push: (v = 1) => noise({ dur: 0.45, vol: 0.4 * v, freq: 260, to: 180, type: 'lowpass' }),
+  // hoguera: chasquidos sueltos de la leña, y el golpe de aire al prender
+  crackle: (v = 1) => noise({ dur: 0.02 + Math.random() * 0.05, vol: (0.03 + Math.random() * 0.09) * v, freq: 1200 + Math.random() * 3200, to: 700, q: 2 }),
+  kindle: () => {
+    noise({ dur: 1.4, vol: 0.32, freq: 260, to: 1300, type: 'lowpass' });
+    toll([146.8, 220, 293.7], 0.3, 0.11, 2.4);
+  },
+  rest: () => toll([220, 174.6, 146.8], 0.45, 0.09, 2.6),
   torch: (v = 1) => noise({ dur: 0.5, vol: 0.3 * v, freq: 700, to: 2200 }),
   stairs: () => [0, 0.16, 0.32].forEach((d) => noise({ dur: 0.12, vol: 0.22, freq: 420, to: 160, type: 'lowpass', delay: d })),
   quest: () => toll([220, 261.6], 0.28, 0.08, 1.5),

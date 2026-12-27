@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { DataUtils } from 'three';
 import { WORLD } from './sim/world-data.js';
 import { PLACES } from './sim/places-data.js';
-import { GARDENS } from './sim/village-data.js';
+import { GARDENS, YARD } from './sim/village-data.js';
 import { terrainHeight, fbm, roadDistance, riverDistance, smoothstep } from './sim/terrain.js';
 
 export const GRID_WORLD = 1440; // metros que cubren las texturas (centradas en el origen)
@@ -65,6 +65,7 @@ export function buildTerrainGrid() {
         if (Math.abs(wx - hs.x) < hs.w / 2 + 2 && Math.abs(wz - hs.z) < hs.d / 2 + 2) grass = 0;
       }
       for (const g of GARDENS) if (Math.abs(wx - g.x) < g.w / 2 + 1 && Math.abs(wz - g.z) < g.d / 2 + 1) grass = 0;
+      for (const p of YARD) if (p.type === 'campfire') grass *= smoothstep(1.6, 3.6, Math.hypot(wx - p.x, wz - p.z)); // alrededor del fuego
       if (Math.hypot(wx - 0, wz - 30) < 5) grass *= 0.2;   // la plaza del pozo, pisada
       for (const p of PLACES) { // los lugares: tierra casi desnuda en el centro
         const dx = wx - p.x;

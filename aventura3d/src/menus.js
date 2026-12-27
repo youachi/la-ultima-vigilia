@@ -6,7 +6,8 @@ import { parseCode } from './net/protocol.js';
 import { mainStep } from './sim/quests-data.js';
 import { LOOKS } from './looks.js';
 import { loadGroupSaves } from './save.js';
-import { drawMap } from './map-view.js';
+import { drawMap, fireAtPoint, pointFire } from './map-view.js';
+import { drawFires, drawRest, forgetFires } from './fires-menu.js';
 import * as ui from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -145,6 +146,22 @@ export function setupMenus({ game, online, input, quality }) {
   click('btn-map-close', () => game.setState('play'));
   click('btn-shop-close', () => game.setState('play'));
 
+  // ---------------- Hogueras: viajar desde el mapa y descansar ----------------
+  click('btn-rest-close', () => game.setState('play'));
+  click('btn-rest-travel', () => game.setState('map'));
+  const showMap = () => { drawMap(game); drawFires(game, (id) => { pointFire(id); drawMap(game); }); };
+  const canvas = $('map-canvas');
+  let over = null; // hoguera que tiene el ratón encima
+  canvas.addEventListener('mousemove', (e) => {
+    const id = fireAtPoint(game, e);
+    canvas.classList.toggle('over-fire', !!id);
+    if (id === over) return;
+    over = id;
+    pointFire(id);
+    drawMap(game);
+  });
+  canvas.addEventListener('click', (e) => { const id = fireAtPoint(game, e); if (id) game.journey(id); });
+
   // ---------------- La fragua de Bram ----------------
   game.onShop = () => ui.drawShop(game.session, (g, state) => {
     if (state === 'vale') game.session.buy(g.id); // el aviso llega con el suceso 'bought'
@@ -217,7 +234,7 @@ export function setupMenus({ game, online, input, quality }) {
   click('btn-options-back', () => game.closeOptions());
 
   // ---------------- Al cambiar de pantalla ----------------
-  const FIRST = { title: 'btn-new', online: 'online-name', lobby: 'btn-start', pause: 'btn-resume', options: 'btn-options-back', map: 'btn-map-close', shop: 'btn-shop-close', gameover: 'btn-retry', ending: 'btn-ending' };
+  const FIRST = { title: 'btn-new', online: 'online-name', lobby: 'btn-start', pause: 'btn-resume', options: 'btn-options-back', map: 'btn-map-close', shop: 'btn-shop-close', rest: 'btn-rest-close', gameover: 'btn-retry', ending: 'btn-ending' };
   ui.onScreen((name) => {
     stopListening();
     if (name === 'title') { closeConfirm(); if (game.savedSave) $('btn-continue').focus(); else $('btn-new').focus(); return; }
@@ -234,11 +251,12 @@ export function setupMenus({ game, online, input, quality }) {
       $('btn-leave').textContent = net ? 'Salir de la partida' : 'Guardar y salir al título';
     }
     if (name === 'options') { drawKeys(); $('opt-quality').value = quality.get(); }
-    if (name === 'map') drawMap(game);
+    if (name === 'map') { forgetFires(); pointFire(null); showMap(); }
+    if (name === 'rest') drawRest(game);
     if (name === 'shop') game.onShop();
     $(FIRST[name])?.focus();
   });
-  setInterval(() => { if (game.state === 'map') drawMap(game); }, 500);
+  setInterval(() => { if (game.state === 'map') showMap(); }, 500);
   // Tab también cierra el mapa. Se mira antes que nadie (true): si no, solo movería el botón elegido
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'Tab' || game.state !== 'map' || input.bindings.Tab !== 'map') return;

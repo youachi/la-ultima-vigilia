@@ -153,9 +153,24 @@
         <canvas id="map-canvas" width="900" height="900"></canvas>
         <div class="quests">
           <h3 id="map-place"></h3>
+          <div id="fires">
+            <div class="label">Viajar a una hoguera <span id="fires-count"></span></div>
+            <p id="fires-note"></p>
+            <div id="fires-list"></div>
+          </div>
           <div id="quest-list"></div>
           <button id="btn-map-close" class="main">Cerrar el mapa</button>
         </div>
+      </div>
+    </div>
+
+    <div id="rest-screen" class="overlay menu" hidden>
+      <div class="panel">
+        <h3 id="rest-place"></h3>
+        <p id="rest-note"></p>
+        <div id="rest-list" class="buttons"></div>
+        <button id="btn-rest-travel">Viajar a otra hoguera</button>
+        <button id="btn-rest-close" class="main">Levantarse</button>
       </div>
     </div>
 

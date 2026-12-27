@@ -43,10 +43,12 @@ export class LocalSession {
 
   takeEvents() { return this.sim.takeEvents(); }
   selectItem(i) { this.sim.selectItem(this.me, i); }
+  journey(id) { return this.sim.journey(this.me, id); }
+  rest(to) { return this.sim.rest(this.me, to); }
   buy(id) { this.sim.buy(this.me, id); }
   endTalk(cancel) { this.sim.endTalk(this.me, cancel); }
 
-  // Tras la derrota: se vuelve a empezar desde la aldea (o la entrada de la cripta), con los
+  // Tras la derrota: se vuelve a empezar desde la última hoguera (o la entrada de la cripta), con los
   // enemigos repuestos y sin perder nada de lo conseguido
   respawn() {
     this.sim.respawnPlayer(this.me);

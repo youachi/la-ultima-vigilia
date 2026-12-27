@@ -28,6 +28,7 @@ import { ChallengeState, doChallenge } from './challenges.js';
 import { CHALLENGES } from './challenges-data.js';
 import { placeFoes } from './places-data.js';
 import { doPlace, discover } from './places.js';
+import { campfire, isLit, fireFlag, seatFor, doCamp, journey, rest } from './campfires.js';
 import { NpcState, pushOutOfNpc } from './npc.js';
 import { interactionFor, REVIVE_DISTANCE } from './interactions.js';
 import { GOODS, SHOP, goodState, maxArrows, maxBombs } from './shop-data.js';
@@ -64,6 +65,7 @@ export class Simulation {
     this.dungeon.apply(this.flags);
     this.challenges = new ChallengeState();
     this.npcs = NPCS.map((def) => new NpcState(phys, def));
+    this.fire = save?.fire ?? 'aldea'; // la última hoguera usada: ahí se vuelve al caer
     this.wipeT = 0;
     this.progress = 0;           // sube con cada cambio de progreso (para saber cuándo guardar)
     this.populate();
@@ -124,8 +126,11 @@ export class Simulation {
     return safeSpot(this.phys, pos.x, pos.z) ?? WORLD.start;
   }
 
-  // Punto de salida: en una cripta, su primera sala; fuera, la plaza. Cada jugador un poco al lado.
+  // Punto de salida: en una cripta, su primera sala; fuera, la última hoguera (la de la aldea, si no
+  // se ha usado otra). Cada jugador un poco al lado.
   spawnPoint(p, crypt = null) {
+    const f = campfire(this.fire);
+    if (!crypt && f && !f.always && isLit(f, this.flags)) return seatFor(this, p, f);
     const base = crypt ? crypt.inside : WORLD.start;
     const slot = this.players.has(p.id) ? [...this.players.keys()].indexOf(p.id) : this.players.size;
     return { x: base.x + [0, 1.3, -1.3, 2.6][slot % 4], z: base.z };
@@ -260,7 +265,7 @@ export class Simulation {
 
   interact(p) {
     const it = interactionFor(p, this);
-    if (!it || doChallenge(this, p, it) || doPlace(this, p, it) || doPoniente(this, p, it)) return;
+    if (!it || doChallenge(this, p, it) || doPlace(this, p, it) || doCamp(this, p, it) || doPoniente(this, p, it)) return;
     switch (it.kind) {
       case 'talk': {
         const npc = this.npcs.find((n) => n.id === it.id);
@@ -321,16 +326,31 @@ export class Simulation {
     return true;
   }
 
+  // Hogueras: viajar a una y descansar (las reglas, en campfires.js)
+  journey(p, id) { return journey(this, p, id); }
+  rest(p, to) { return rest(this, p, to); }
+
+  // El tiempo salta hasta esa hora: los vecinos ya están donde les toca y vuelven los enemigos
+  passTime(hours) {
+    this.hours = hours;
+    for (const n of this.npcs) n.spot = null;
+    for (const s of this.spawns) if (s.enemy?.dead) s.deadT = ENEMY_RESPAWN;
+  }
+
   travel(p, to, facing) {
     const slot = [...this.players.keys()].indexOf(p.id);
-    const x = to.x + [0, 1.3, -1.3, 2.6][slot % 4];
-    Object.assign(p.pos, { x, y: this.phys.standAt(x, to.z), z: to.z });
+    this.moveTo(p, to.x + [0, 1.3, -1.3, 2.6][slot % 4], to.z, facing);
+    this.emit({ t: 'travel', p: p.id });
+  }
+
+  // Lleva a un jugador a otro sitio de golpe
+  moveTo(p, x, z, facing) {
+    Object.assign(p.pos, { x, y: this.phys.standAt(x, z), z });
     Object.assign(p.body, { vy: 0, onGround: true, swimming: false });
     p.kbX = p.kbZ = p.speed = 0;
     p.rollT = p.attackT = -1;
     p.facing = facing;
-    p.lastSafe = { x, z: to.z };
-    this.emit({ t: 'travel', p: p.id });
+    p.lastSafe = { x, z };
   }
 
   // Empieza a leer: con un habitante o con una nota. quest y flag se dan al terminar
@@ -667,7 +687,7 @@ export class Simulation {
     ];
     this.challenges.reset();
     this.enemies = [];
-    for (const s of this.spawns) if (!(s.room && this.has(D.clearRooms[s.room]))) this.spawn(s);
+    for (const s of this.spawns) if (!this.cleared(s)) this.spawn(s);
     for (const { boss } of D.crypts) if (!this.has(boss.flag)) this.addEnemy(boss.type, boss.x, boss.z);
     // las criaturas fuertes de cada zona, si aún no han caído
     for (const [type, e] of Object.entries(ELITES)) if (!this.has(e.flag)) this.addEnemy(type, e.x, e.z);
@@ -676,6 +696,9 @@ export class Simulation {
     });
     for (const h of D.hearts) this.addPickup('heart', h.x, D.floor, h.z, { renew: true });
   }
+
+  // ¿Ya no vuelve nadie a ese puesto? (sala despejada o campamento con el fuego encendido)
+  cleared(s) { return !!(s.room && this.has(D.clearRooms[s.room])) || !!(s.place && this.has(fireFlag(s.place))); }
 
   addEnemy(type, x, z) {
     const e = createEnemy(type, this.phys, x, z, isBoss(type) ? 1 : this.difficulty());
@@ -718,7 +741,7 @@ export class Simulation {
       if (!s.enemy || !s.enemy.dead) continue;
       s.deadT += 0.5;
       if (s.deadT < ENEMY_RESPAWN || this.enemies.length >= MAX_ENEMIES) continue;
-      if ((s.room && this.has(D.clearRooms[s.room])) || this.playerNear(s.x, s.z, RESPAWN_CLEAR)) continue;
+      if (this.cleared(s) || this.playerNear(s.x, s.z, RESPAWN_CLEAR)) continue;
       this.spawn(s);
     }
     // los ayudantes del jefe desaparecen con él
@@ -852,6 +875,7 @@ export class Simulation {
       flags: [...this.flags],
       kills: { ...this.kills },
       hours: Math.round(this.hours * 100) / 100,
+      fire: this.fire,
     };
   }
 }

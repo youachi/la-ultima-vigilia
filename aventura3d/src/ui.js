@@ -40,7 +40,7 @@ function flash(id, ms) {
 
 // ---------------- Pantallas ----------------
 
-const SCREENS = ['title', 'online', 'lobby', 'pause', 'options', 'map', 'shop', 'gameover', 'ending', 'intro'];
+const SCREENS = ['title', 'online', 'lobby', 'pause', 'options', 'map', 'shop', 'rest', 'gameover', 'ending', 'intro'];
 export const onScreen = (fn) => screenListeners.push(fn);
 
 export function showScreen(name, game) {
@@ -97,6 +97,8 @@ export function showCard(title, body) {
   $('card-text').textContent = body;
   flash('card', 5500);
 }
+
+export const mapKey = () => keyName(keysFor('map')[0]);
 
 // Cartel con el nombre de la zona
 export function showBanner(name) {

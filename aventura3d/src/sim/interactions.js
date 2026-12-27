@@ -7,6 +7,7 @@ import { WORLD } from './world-data.js';
 import { DUNGEON as D, inDungeon, cryptAt } from './dungeon-data.js';
 import { challengeInteraction } from './challenges.js';
 import { placeInteraction } from './places.js';
+import { campInteraction } from './campfires.js';
 import { SHOP } from './shop-data.js';
 import { NOTES } from './notes-data.js';
 import { ponienteInteraction } from './poniente.js';
@@ -43,7 +44,7 @@ export function interactionFor(p, s) {
     for (const L of WORLD.lighthouses) {
       if (s.flags.has(L.ember) && !s.flags.has(L.flag) && near(p, L, L.r + 2.2)) return { kind: 'light', id: L.flag, label: 'Encender el faro' };
     }
-    return challengeInteraction(p, s) ?? placeInteraction(p, s);
+    return challengeInteraction(p, s) ?? placeInteraction(p, s) ?? campInteraction(p, s);
   }
 
   const crypt = cryptAt(p.pos.z);

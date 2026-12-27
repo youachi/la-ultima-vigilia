@@ -7,7 +7,8 @@
 //   intro                  apertura de una partida nueva (ver intro.js)
 //   play                   jugando
 //   dialog                 hablando con alguien
-//   pause, options, map    menús durante la partida
+//   pause, options, map    menús durante la partida (desde el mapa se viaja a las hogueras)
+//   rest                   descansando junto a una hoguera
 //   dying -> gameover      derrota en solitario (en línea el servidor os levanta)
 //   ending                 el faro se enciende
 //
@@ -21,6 +22,7 @@ import { findNote } from './sim/notes-data.js';
 import { Hints } from './hints.js';
 import { ELITES, BOSSES, isBoss, sizeOf } from './sim/elites-data.js';
 import { PLACES, place } from './sim/places-data.js';
+import { campfire, CAMPFIRES, REST_TIMES, isLit, firesLit, travelBlock } from './sim/campfires.js';
 import { placesFound } from './sim/places.js';
 import { PLAYER as P, ARROW } from './sim/config.js';
 import { terrainHeight } from './sim/terrain.js';
@@ -47,7 +49,7 @@ const SLOW = 0.3;           // tras una esquiva perfecta, los enemigos van a est
 const SLOW_SECONDS = 0.9;   // ...durante este rato (solo en solitario)
 const FOE_BAR = 3.5;        // segundos que se ve la vida de un enemigo golpeado
 const HEAR = 14;            // a esta distancia los sonidos bajan a la mitad
-const MENUS = new Set(['title', 'online', 'lobby', 'pause', 'options', 'map', 'shop', 'gameover', 'ending']);
+const MENUS = new Set(['title', 'online', 'lobby', 'pause', 'options', 'map', 'shop', 'rest', 'gameover', 'ending']);
 const BEFORE_PLAYING = new Set(['title', 'online', 'lobby']);
 const OTHER_TAB = 'Has abierto esta partida en otra pestaña: sigue jugando allí.';
 const CANT_SAVE = 'No se puede guardar: el navegador no lo permite o no le queda sitio.';
@@ -136,6 +138,7 @@ export class Game {
     this.foe.id = null;
     this.inside = null;
     this.hints = new Hints();
+    this.world.fires?.reset();
     this.saveWanted = false;
     this.saveTimer = AUTOSAVE_EVERY;
     this.lastProgress = session.progress;
@@ -315,6 +318,9 @@ export class Game {
         if (input.wasPressed('menu') || input.wasPressed('interact')) this.setState('play');
         else this.onShop();
         break;
+      case 'rest':
+        if (input.wasPressed('menu') || input.wasPressed('interact')) this.setState('play');
+        break;
       case 'options':
         if (input.wasPressed('menu')) this.closeOptions();
         break;
@@ -344,6 +350,22 @@ export class Game {
     this.sfx.start();
     this.setState('play');
     this.requestSave();
+  }
+
+  // ---------------- Hogueras ----------------
+
+  // Viajar a una hoguera encendida, desde el mapa
+  journey(id) {
+    const block = travelBlock(this.player, this.session);
+    if (block) { this.sfx.locked(); ui.toast(block); return; }
+    this.setState('play');
+    this.session.journey(id);
+  }
+
+  // to: hasta cuándo (REST_TIMES), o null para curarse sin que pase el tiempo
+  rest(to) {
+    this.setState('play');
+    this.session.rest(to);
   }
 
   openOptions() {
@@ -486,7 +508,7 @@ export class Game {
   // ---------------- Sucesos de la partida: sonidos, chispas y avisos ----------------
 
   onEvent(e) {
-    const { sfx, effects, player: me } = this;
+    const { sfx, effects, input, player: me } = this;
     const mine = e.p === undefined || e.p === me.id;
     let v = 1;
     if (e.x !== undefined && e.p !== me.id) {
@@ -533,6 +555,40 @@ export class Game {
         if (e.p === me.id) { sfx.paper(); this.startTalk(n.by, n.lines); }
         break;
       }
+      // ---- hogueras ----
+      case 'camp': if (e.p === me.id) { this.lockId = null; this.restAt = e.id; this.setState('rest'); } break;
+      case 'kindle': {
+        sfx.kindle();
+        effects.sparkle(e.x, e.y + 0.6, e.z, '#ff9a4a', 30);
+        effects.ring(e.x, e.y + 0.2, e.z, 5, '#ffb15a', 0.8, 0.7);
+        const n = firesLit(this.session);
+        const first = CAMPFIRES.filter((f) => !f.always && isLit(f, this.session.flags)).length <= 1;
+        if (first && mine) ui.showCard('La hoguera vuelve a arder', `Descansa junto al fuego para curarte y viaja a él desde el mapa (${ui.mapKey()}). Si caes, volverás aquí.`);
+        else ui.toast(`${mine ? 'Has encendido' : `${who()} ha encendido`} una hoguera: ${campfire(e.id).name} · ${n} de ${CAMPFIRES.length}`, 4500);
+        this.requestSave();
+        break;
+      }
+      case 'journey':
+        if (e.p === me.id) {
+          sfx.torch();
+          ui.fade();
+          ui.showBanner(campfire(e.id).name);
+          this.cameraRig.smooth = null;
+          this.lockId = null;
+          input.yaw = e.facing;
+          this.requestSave();
+        } else ui.toast(`${who()} ha viajado a una hoguera: ${campfire(e.id).name}`);
+        break;
+      case 'rest': {
+        const time = REST_TIMES.find((r) => r.id === e.to);
+        if (e.p !== me.id && !e.passes) break;
+        sfx.rest();
+        ui.fade();
+        const told = time && !e.passes ? 'Has descansado, pero el tiempo no pasa: tenéis que estar todos junto al fuego.' : `${time ? `${time.done} ` : ''}Vida, flechas y bombas al completo.`;
+        ui.toast(e.p === me.id ? told : `${who()} descansa y el tiempo pasa para todos. ${told}`, 5000);
+        this.requestSave();
+        break;
+      }
       case 'shop': if (e.p === me.id) { this.lockId = null; this.setState('shop'); } break;
       case 'bought': {
         const g = GOODS.find((q) => q.id === e.id);
@@ -552,7 +608,12 @@ export class Game {
         break;
       }
       // ---- lugares de la isla ----
-      case 'place': ui.toast(`${place(e.id).name} · ${placesFound(this.session)} de ${PLACES.length} lugares`, 4200); sfx.paper(); break;
+      case 'place': {
+        const cold = campfire(e.id) && !isLit(campfire(e.id), this.session.flags);
+        ui.toast(`${place(e.id).name} · ${placesFound(this.session)} de ${PLACES.length} lugares${cold ? '. La hoguera está apagada: se puede encender' : ''}`, cold ? 6000 : 4200);
+        sfx.paper();
+        break;
+      }
       case 'cache':
         sfx.chest();
         effects.sparkle(e.x, e.y + 0.8, e.z, '#ffcd75', 18);
@@ -723,6 +784,8 @@ export class Game {
       world.challenges?.update(dt, this.time, session, p.pos);
       world.places?.update(dt, session, p.pos);
       world.village?.update(dt, this.time, p.pos, [...[...session.players.values()].map((q) => q.pos), ...this.npcs.map((n) => n.pos)]);
+      const fire = world.fires?.update(dt, this.time, session, p.pos, world.village.night) ?? Infinity;
+      if (fire < 14 && Math.random() < dt * 9 && this.state === 'play') this.sfx.crackle(1 / (1 + (fire / 4) ** 2));
     }
     world.setHours(this.state === 'intro' ? this.intro.hours : session.hours);
     world.setLighthouse(session.flags.has('faro'), session.flags.has('poniente'));

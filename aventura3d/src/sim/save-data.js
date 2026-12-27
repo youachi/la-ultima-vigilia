@@ -5,6 +5,7 @@
 import { WORLD } from './world-data.js';
 import { PLAYER as P } from './config.js';
 import { inDungeon, DUNGEON } from './dungeon-data.js';
+import { campfire, isLit } from './campfires.js';
 import { ENEMY_TYPES } from './enemies.js';
 import './boss.js';
 import './boss-sira.js';
@@ -53,6 +54,7 @@ export function cleanSave(data) {
     for (const type of ENEMY_TYPES()) kills[type] = int(data.kills[type], 0, 9999, 0);
   }
   const flags = [...new Set(strings(data.flags).map((f) => (f.startsWith('visto:') ? `visto:${renamed(f.slice(6))}` : f)))];
+  const fire = campfire(data.fire); // solo vale una que esté encendida
   const hearts = flags.filter((f) => f.startsWith('corazon:')).length;
   return {
     version: SAVE_VERSION,
@@ -64,6 +66,7 @@ export function cleanSave(data) {
     flags,
     kills,
     hours: Number.isFinite(data.hours) ? ((data.hours % 24) + 24) % 24 : 9.5,
+    fire: fire && isLit(fire, new Set(flags)) ? fire.id : 'aldea',
     region: typeof data.region === 'string' ? renamed(data.region.slice(0, 40)) : '',
     // partida de grupo: a cuál pertenece (la pone el servidor)
     ...(/^[a-z0-9]{8,32}$/.test(data.group) && { group: data.group }),

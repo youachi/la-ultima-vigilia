@@ -44,6 +44,12 @@ const PROPS = {
 
 // Objetos añadidos (YARD)
 const THINGS = {
+  campfire(b, M) { // el fuego lo pone views/fires-view.js
+    for (let i = 0; i < 9; i++) b.add(new THREE.IcosahedronGeometry(0.2, 1), M.stone, Math.cos(i * 0.7) * 0.72, 0.06, Math.sin(i * 0.7) * 0.72, [i, i * 2, 0], [1.1, 0.8, 1]);
+    b.cyl(0.6, 0.62, 0.06, '#2a2724', 0, 0.03, 0, null, 16);
+    for (const [r, y] of [[0.4, 0.13], [1.5, 0.17], [2.6, 0.21]]) b.cyl(0.06, 0.075, 0.95, '#2b1d15', 0, y, 0, [Q, 0, r], 7);
+  },
+  log(b, M) { b.cyl(0.2, 0.21, 1.9, M.bark, 0, 0.17, 0, [0, 0, Q], 10); for (const s of [-1, 1]) b.cyl(0.18, 0.18, 0.02, M.wood, s * 0.955, 0.17, 0, [0, 0, Q], 10); },
   woodpile(b, M) {
     for (let r = 0; r < 5; r++) for (let i = 0; i < 11 - (r % 2); i++) b.cyl(0.105, 0.105, 0.62 + ((i * 3 + r) % 4) * 0.03, (i + r) % 3 ? M.bark : M.wood, -1.15 + (i + (r % 2) / 2) * 0.225, 0.11 + r * 0.195, 0, [Q, 0, 0], 8);
     for (const x of [-1.3, 1.3]) b.box(0.08, 1.35, 0.1, M.darkWood, x, 0.65, 0);

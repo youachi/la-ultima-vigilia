@@ -109,6 +109,8 @@ export function addVillage(scene, sets) {
   let night = 0;
 
   return {
+    hearth, // la aprovechan también las hogueras (views/fires-view.js)
+    get night() { return night; },
     setNight(n) {
       night = n;
       for (const l of lamps) l.intensity = n * 9;
@@ -118,6 +120,7 @@ export function addVillage(scene, sets) {
     },
     // people: posiciones de quienes abren puertas (jugadores y vecinos)
     update(dt, time, me, people) {
+      hearth.distance = 11;
       let best = null;
       let bestD = INSIDE_SEEN;
       for (const s of houses) {

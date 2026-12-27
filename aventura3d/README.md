@@ -95,6 +95,11 @@ Se puede entrar en todas las casas de la aldea (la puerta se abre sola). Los vec
 noche están en casa, y la marca del objetivo te lleva hasta donde estén. Los planos de las conversaciones
 están en [src/talk-camera.js](src/talk-camera.js).
 
+**Hogueras.** La de la plaza arde siempre; las de los diez campamentos hay que encenderlas (sin enemigos cerca).
+Junto a una puedes descansar: cura, repone flechas y bombas y deja pasar el tiempo. Desde el mapa (M) se viaja
+a cualquiera encendida, si no hay enemigos cerca, y al caer vuelves a la última que usaste. En línea, el tiempo
+solo pasa si estáis todos junto al fuego. Las reglas están en [src/sim/campfires.js](src/sim/campfires.js).
+
 **Las monedas** se gastan en el banco de la fragua, junto a Bram: más resistencia, más flechas, más
 pólvora y un corazón. Precios y efectos en [src/sim/shop-data.js](src/sim/shop-data.js).
 

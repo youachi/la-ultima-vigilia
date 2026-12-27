@@ -139,6 +139,8 @@ export class Room {
         break;
       case 'item': this.sim.selectItem(m.player, msg.i); break;
       case 'buy': if (typeof msg.id === 'string') this.sim.buy(m.player, msg.id); break;
+      case 'journey': if (typeof msg.id === 'string') this.sim.journey(m.player, msg.id); break;
+      case 'rest': this.sim.rest(m.player, msg.to); break;
       case 'endTalk': this.sim.endTalk(m.player, msg.cancel === true); break;
       case 'start':
         if (m.player.id === this.hostId && !this.started) {

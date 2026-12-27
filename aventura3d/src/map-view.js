@@ -11,6 +11,7 @@ import { DUNGEON as D, inDungeon, cryptAt } from './sim/dungeon-data.js';
 import { mainStep, SIDE_QUESTS, sideState, sideProgress } from './sim/quests-data.js';
 import { CHALLENGES, chestFlag } from './sim/challenges-data.js';
 import { LOOKS } from './looks.js';
+import { CAMPFIRES, isLit } from './sim/campfires.js';
 
 const RES = 360;        // puntos por lado del dibujo del relieve
 const SPAN = 1320;      // metros que abarca el mapa
@@ -152,6 +153,56 @@ function drawPlaces(ctx, at, s) {
   ctx.globalAlpha = 1;
 }
 
+// Hogueras: con llama las encendidas (se puede viajar a ellas); en gris, las que habéis visto apagadas
+let pointed = null; // la elegida con el ratón o con los botones: se escribe su nombre
+export const pointFire = (id) => { pointed = id; };
+const onMap = (x, z, size) => [((x + SPAN / 2) / SPAN) * size, ((z + SPAN / 2) / SPAN) * size];
+
+function flame(ctx, x, y, k, fill) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - 15 * k);
+  ctx.bezierCurveTo(x + 3 * k, y - 7 * k, x + 10 * k, y - 3 * k, x + 8 * k, y + 4 * k);
+  ctx.bezierCurveTo(x + 7 * k, y + 11 * k, x - 7 * k, y + 11 * k, x - 8 * k, y + 4 * k);
+  ctx.bezierCurveTo(x - 9 * k, y - 1 * k, x - 3 * k, y - 3 * k, x, y - 15 * k);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function drawFireMarks(ctx, size, s) {
+  for (const f of CAMPFIRES) {
+    const lit = isLit(f, s.flags);
+    if (!lit && !s.flags.has(placeFlag(f.place))) continue;
+    const [x, y] = onMap(f.x, f.z, size);
+    const k = lit && f.id === pointed ? 1.7 : 1.15;
+    flame(ctx, x, y - 4, k * 1.25, lit ? '#fff4dc' : INK);
+    flame(ctx, x, y - 4, k, lit ? '#d8531f' : '#8f8673');
+    if (lit) flame(ctx, x, y - 1, k * 0.5, '#ffc861');
+  }
+  const f = CAMPFIRES.find((q) => q.id === pointed);
+  if (f) { const [x, y] = onMap(f.x, f.z, size); label(ctx, f.name, x, y + 34, 22); }
+}
+
+// Hoguera encendida que hay bajo el ratón en el mapa (o null)
+export function fireAtPoint(game, e) {
+  const { session, player } = game;
+  if (inDungeon(player.pos.x)) return null;
+  const c = $('map-canvas');
+  const r = c.getBoundingClientRect();
+  const k = c.width / c.clientWidth;
+  const mx = (e.clientX - r.left - c.clientLeft) * k;
+  const my = (e.clientY - r.top - c.clientTop) * k;
+  let best = null;
+  let bestD = 24;
+  for (const f of CAMPFIRES) {
+    if (!isLit(f, session.flags)) continue;
+    const [x, y] = onMap(f.x, f.z, c.width);
+    const d = Math.hypot(mx - x, my - y);
+    if (d < bestD) { best = f.id; bestD = d; }
+  }
+  return best;
+}
+
 // Los nombres de los sitios. Si dos se pisan, el segundo se aparta hacia arriba o hacia abajo; los
 // sitios pequeños eligen primero. Los que tienen una prueba llevan su cofre al lado del nombre.
 const SHIFTS = [0, 22, -22, 44, -44, 66, -66, 88, -88];
@@ -180,7 +231,7 @@ function drawIsland(ctx, size, s, goal) {
   paper ??= drawPaper();
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(paper, 0, 0, size, size);
-  const at = (x, z) => [((x + SPAN / 2) / SPAN) * size, ((z + SPAN / 2) / SPAN) * size];
+  const at = (x, z) => onMap(x, z, size);
   ctx.strokeStyle = 'rgba(110, 74, 42, 0.75)';
   ctx.lineWidth = 2;
   ctx.setLineDash([7, 5]);
@@ -195,6 +246,7 @@ function drawIsland(ctx, size, s, goal) {
   drawNames(ctx, at, s);
   ctx.fillStyle = INK;
   for (const n of s.npcs) { const [x, y] = at(n.pos.x, n.pos.z); ctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
+  drawFireMarks(ctx, size, s);
   if (goal && !inDungeon(goal.x)) star(ctx, ...at(goal.x, goal.z));
   for (const p of s.players.values()) {
     const pos = inDungeon(p.pos.x) ? cryptAt(p.pos.z).entrance : p.pos;

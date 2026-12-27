@@ -87,6 +87,8 @@ export const GARDENS = [
 
 // Objetos de fuera. w, d, h: choque. "turn" en cuartos de vuelta
 export const YARD = [
+  { type: 'campfire', x: 9.5, z: 31.5, w: 1, d: 1, h: 0.9 }, // la única hoguera que sigue ardiendo: ver campfires.js
+  { type: 'log', x: 9.5, z: 29.6, w: 1.9, d: 0.4, h: 0.34 },
   { type: 'woodpile', x: 13.6, z: 15.3, w: 2.6, d: 0.7, h: 1.1 },
   { type: 'cart', x: 15.2, z: 27.4, w: 1.7, d: 2.8, h: 0.9 },
   { type: 'hay', x: 18.8, z: 21.2, w: 1.8, d: 1.8, h: 1.3 },
