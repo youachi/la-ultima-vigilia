@@ -23,6 +23,8 @@
 //          entonces sus "again", "half" y "end" sustituyen a los de siempre. Con allDone, además no
 //          puede quedar nada por hacer en la isla
 
+import { NEIGHBORS } from './neighbors-data.js';
+
 // Techos que comparten. Al granero se llega rodeando el carro; a la fragua, por su puerta
 const barn = (via, at, face) => ({ at, via: [...via, [17.2, 29.6], [17.4, 26.5], [19.3, 26.5]], face, meet: 'lumbre' });
 const FORGE = [[3, 25], [7.2, 19], [9.7, 19]];
@@ -301,4 +303,5 @@ export const NPCS = [
       end: ['Edda dice que los dos faros ya no necesitan a nadie. Subiré igual, a verlos. Eso no quema.'],
     },
   },
+  ...NEIGHBORS, // los que llegaron después (neighbors-data.js): siempre al final
 ];

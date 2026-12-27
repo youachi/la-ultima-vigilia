@@ -74,8 +74,9 @@ test('se entra en los huertos por su hueco y se anda por todo el embarcadero', (
 
 test('cada vecino va andando de un sitio a otro sin quedarse atascado', () => {
   // alguien mira desde lejos, para que no aparezcan de golpe en su sitio
-  const players = new Map([['a', { pos: { x: -20, y: 5, z: 50 } }]]);
   for (const def of NPCS) {
+    const at = def.town ? { x: def.x + 40, z: def.z + 40 } : { x: -20, z: 50 };
+    const players = new Map([['a', { pos: { ...at, y: 5 } }]]);
     const npc = new NpcState(phys, def);
     npc.update(DT, players, def.day.at(-1).from + 0.1);
     for (const spot of def.day) {

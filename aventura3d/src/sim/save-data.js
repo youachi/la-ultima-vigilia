@@ -2,6 +2,7 @@
 // (partida de grupo). Nunca nos fiamos de lo guardado: puede ser de una versión antigua del
 // mapa o estar estropeado. Se repara lo que se pueda y se descarta lo que no tenga sentido.
 
+import { GAME } from './wildlife-data.js';
 import { WORLD } from './world-data.js';
 import { PLAYER as P, MAX_NAMES } from './config.js';
 import { inDungeon, DUNGEON } from './dungeon-data.js';
@@ -54,7 +55,7 @@ export function cleanSave(data) {
     && (inDungeon(x) ? x < DUNGEON.minX + 700 && Math.abs(z) < 200 : Math.hypot(x, z) < 700);
   const kills = {};
   if (data.kills && typeof data.kills === 'object') {
-    for (const type of ENEMY_TYPES()) kills[type] = int(data.kills[type], 0, 9999, 0);
+    for (const type of [...ENEMY_TYPES(), ...GAME]) kills[type] = int(data.kills[type], 0, 9999, 0);
   }
   const flags = [...new Set(strings(data.flags).map((f) => (f.startsWith('visto:') ? `visto:${renamed(f.slice(6))}` : f)))];
   const best = Object.fromEntries(MEMORY_IDS.map((id) => [id, int(data.best?.[id], 0, SLOWEST, 0)]).filter(([, t]) => t > 0));

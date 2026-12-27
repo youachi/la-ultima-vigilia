@@ -6,6 +6,7 @@
 //   { item }    alguien ha recogido ese objeto del mapa (item + su número en world-data.js)
 //   { visited } habéis pisado esa zona
 //   { kills: [tipo, cuántos] }
+//   { petted }  habéis acariciado a tantas especies distintas (wildlife-data.js)
 //   { rain }    está lloviendo (weather.js)
 
 import { DUNGEON } from './dungeon-data.js';
@@ -13,6 +14,7 @@ import { CHALLENGES, chestFlag } from './challenges-data.js';
 import { ELITES } from './elites-data.js';
 import { PLACES, placeFlag } from './places-data.js';
 import { WORLD } from './world-data.js';
+import { pettedKinds } from './wildlife-data.js';
 import { PONIENTE } from './poniente-data.js';
 
 const RUINS = { x: DUNGEON.entrance.x, z: DUNGEON.entrance.z };
@@ -100,12 +102,33 @@ export const SIDE_QUESTS = [
   },
 ];
 
+// Encargos de los que llegaron después (neighbors-data.js). Son como los demás, pero no cuentan entre lo que queda por hacer
+// para terminar la carta: quien ya la tenía terminada, la sigue teniendo
+export const EXTRA_QUESTS = [
+  {
+    id: 'jabalies', name: 'Los que levantan los huertos', giver: 'rufina',
+    text: 'Caza 3 jabalíes. Rondan al oeste de Tala Honda', at: { x: -240, z: 122 },
+    done: [{ kills: ['jabali', 3] }],
+    lines: ['Tres. Elías dormirá mejor, y las coles también.', 'Es un colgante de colmillo. Lo llevaba mi madre cuando salía sola. Sales sola, así que es para ti.'],
+    reward: 'corazon:rufina', rewardText: 'Tu vida máxima aumenta.',
+  },
+  {
+    id: 'cuaderno', name: 'El cuaderno de Nerea', giver: 'nerea',
+    text: 'Acaricia a 6 animales distintos. Los del monte solo se acercan a quien se queda quieta', at: { x: 11.5, z: 200 },
+    done: [{ petted: 6 }],
+    lines: ['Seis. Dime cómo era cada uno, despacio, que lo apunto.', 'Mi abuela dice que quien se gana a un animal aguanta más de pie. No sé si es verdad. Pruébalo tú.'],
+    reward: 'corazon:nerea', rewardText: 'Tu vida máxima aumenta.',
+  },
+];
+export const ALL_QUESTS = [...SIDE_QUESTS, ...EXTRA_QUESTS];
+
 // ¿Se cumple una condición? "s" es la partida: { flags, talked, collected, visited, kills }
 export function met(cond, s) {
   if (cond.flag) return s.flags.has(cond.flag);
   if (cond.talked) return s.talked.has(cond.talked);
   if (cond.item) return s.collected.has(cond.item);
   if (cond.visited) return s.flags.has(`visto:${cond.visited}`);
+  if (cond.petted) return pettedKinds(s.flags) >= cond.petted;
   if (cond.rain) return !!s.weather?.wet;
   if (cond.kills) return (s.kills[cond.kills[0]] ?? 0) >= cond.kills[1];
   return false;
@@ -134,6 +157,7 @@ export function sideState(q, s) {
 export function sideProgress(q, s) {
   const c = q.done[0];
   if (c.kills) return `${Math.min(s.kills[c.kills[0]] ?? 0, c.kills[1])}/${c.kills[1]}`;
+  if (c.petted) return `${Math.min(pettedKinds(s.flags), c.petted)}/${c.petted}`;
   return q.done.length > 1 ? `${q.done.filter((d) => met(d, s)).length}/${q.done.length}` : '';
 }
 
@@ -162,7 +186,7 @@ export function leftToDo(s) {
 // Qué dice un habitante ahora. Devuelve { lines, quest?, flag?, usual? }: el encargo que se cobra, la marca
 // que queda al terminar de leer y si es lo de siempre (entonces, al volver a hablarle, pasa a lo de diario: usualTalk)
 export function dialogFor(npc, s) {
-  const quest = SIDE_QUESTS.find((q) => q.giver === npc.id && sideState(q, s) === 'listo');
+  const quest = ALL_QUESTS.find((q) => q.giver === npc.id && sideState(q, s) === 'listo');
   if (quest) return { lines: quest.lines, quest };
   if (!s.talked.has(npc.id)) return { lines: npc.talk };
   // noticias: la primera que toque y no se haya contado

@@ -18,6 +18,7 @@ export const LESSONS = {
   lobo: { by: 'un lobo de ceniza', tip: 'El lobo se agacha antes de saltar. Esquiva con la {roll} y golpéalo cuando resbale al caer.' },
   ahogado: { by: 'un ahogado', tip: 'El ahogado echa el brazo atrás despacio, pero llega lejos. Retrocede o esquiva con la {roll}. Cuando caiga, remátalo en el suelo.' },
   losero: { by: 'un losero', tip: 'De frente, la losa lo para todo. Esquiva su golpe y ataca mientras la desclava, o rodéalo.' },
+  jabali: { by: 'un jabalí', tip: 'El jabalí rasca el suelo antes de embestir y luego va recto. Hazte a un lado y golpéalo cuando se quede resoplando.' },
   loba: { by: 'La Loba Cenicienta', tip: 'Se agacha antes de saltar, y salta más lejos que los demás. Esquiva con la {roll} y golpea cuando resbale.' },
   enlosador: { by: 'El Enlosador', tip: 'Su golpe levanta una onda por el suelo. Sáltala cuando te llegue, o crúzala con la {roll}.' },
   capitan: { by: 'el capitán de la Perpetua', tip: 'Sus zarpazos llegan muy lejos. Esquiva con la {roll} cuando eche el brazo atrás, y remátalo cada vez que caiga.' },

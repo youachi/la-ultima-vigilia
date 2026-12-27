@@ -24,7 +24,8 @@ const PAUSE = 2.5; // silencio desde que están todos hasta la primera frase
 export const isDark = (hours) => hours >= DUSK || hours < DAWN;
 
 // Dónde se pone cada vecino: en arco delante del candelero, dejando el centro a quien juega. [metros, grados, por dónde va]
-const PLACES = { odon: [3, -82], mirta: [2.9, -46], brisa: [2.5, 30], ilen: [3.1, 54], nilo: [3, 86, [[-3, 33.5]]] };
+const PLACES = { odon: [3, -82], mirta: [2.9, -46], brisa: [2.5, 30], ilen: [3.1, 54], nilo: [3, 86, [[-3, 33.5]]],
+  vega: [4.4, -30], marcial: [4.5, 20], baltasar: [4.4, 72] }; // y detrás, los que llegaron después
 export const WATCH = Object.fromEntries(Object.entries(PLACES).map(([id, [r, deg, via = []]]) => {
   const a = (deg * Math.PI) / 180;
   const [dx, dz] = [Math.cos(a) * r, Math.sin(a) * r];
@@ -74,11 +75,11 @@ export class VigilState {
     this.row = sim.has(HEART) ? again[Math.floor(Math.random() * again.length)] : VIGILS[0];
     this.line = -1;
     this.t = PAUSE;
-    for (const n of sim.npcs) n.vigil = WATCH[n.id];
+    for (const n of sim.npcs) n.vigil = WATCH[n.id] ?? null;
   }
 
   talk(dt, sim) {
-    const { npcs } = sim;
+    const npcs = sim.npcs.filter((n) => WATCH[n.id]);
     if (sim.raid.on) return; // cada uno a su casa: seguirán cuando se vaya lo que ha bajado
     const here = npcs.every((n) => n.spot === n.vigil && !n.route.length);
     for (const n of npcs) n.chatting = here; // miran a las velas, no a quien se acerca

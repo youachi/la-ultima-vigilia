@@ -21,7 +21,7 @@ console.log(await page.evaluate(() => {
   const e = gl.getExtension('WEBGL_debug_renderer_info');
   return e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL);
 }));
-const PLACES = [['aldea', 0, 48, 0, -0.1, 11], ['campos', 0, 115, 180, -0.02, 13], ['bosque', -230, 160, 40, -0.05, 12]];
+const PLACES = [['aldea', 0, 48, 0, -0.1, 11], ['campos', 0, 115, 180, -0.02, 13], ['bosque', -230, 160, 40, -0.05, 12], ['rediles', 2, 214, 0, -0.1, 12], ['vaguada', 95, 40, 0, -0.1, 12]];
 const OFF = {
   hierba: (w, on) => { w.grassOn = on; w.__scene.traverse((o) => { if (o.geometry?.isInstancedBufferGeometry && o.geometry.attributes.aSeed) o.layers.set(on ? 0 : 5); }); },
   sombras: (w, on) => { w.__world.sun.castShadow = on; },

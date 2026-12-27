@@ -6,6 +6,7 @@ import { WORLD } from './world-data.js';
 import { DUNGEON } from './dungeon-data.js';
 import { PLACES, PAD } from './places-data.js';
 import { volcanoHeight } from './volcano.js';
+import { hamletHeight } from './hamlets-data.js';
 
 const SEED = WORLD.seed;
 
@@ -100,10 +101,10 @@ export function terrainHeight(x, z) {
   let h = volcanoHeight(x, z, reliefHeight(x, z));
   // Hoyos rellenos hasta donde ya se puede salir de ellos
   for (const [fx, fz, r, y] of WORLD.fills) if (h < y && Math.hypot(x - fx, z - fz) < r) h = y;
-  return h;
+  return hamletHeight(x, z, h);
 }
 
-// Lo mismo sin el volcán, que llegó después: con esta altura se reparten los árboles y las rocas (world-gen.js),
+// Lo mismo sin el volcán ni los caseríos, que llegaron después: con esta altura se reparten los árboles y las rocas (world-gen.js),
 // para que siguieran todos en su sitio
 export function reliefHeight(x, z) {
   const h = naturalHeight(x, z);

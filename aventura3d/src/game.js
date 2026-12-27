@@ -28,6 +28,7 @@ import { actionName } from './pad.js';
 import { LOOKS } from './looks.js';
 import { LESSONS } from './lessons.js';
 import { ELITES, BOSSES, isBoss, sizeOf } from './sim/elites-data.js';
+import { ANIMALS, pettedKinds } from './sim/wildlife-data.js';
 import { WAVE_TIME } from './sim/enemies.js';
 import { PLACES, place } from './sim/places-data.js';
 import { ROUNDS } from './sim/sereno.js';
@@ -540,6 +541,14 @@ export class Game {
       const along = ex * d.x + ey * d.y + ez * d.z;
       if (along > 0 && along < t && Math.hypot(ex - d.x * along, ey - d.y * along, ez - d.z * along) < 0.2 + 0.6 * sizeOf(e.type)) t = along;
     }
+    for (const a of this.session.wildlife?.list ?? []) {
+      if (!a.shown || a.mode === 'cae' || a.kind.pet) continue;
+      const ex = a.pos.x - o.x;
+      const ey = a.pos.y + a.kind.height * 0.6 - o.y;
+      const ez = a.pos.z - o.z;
+      const along = ex * d.x + ey * d.y + ez * d.z;
+      if (along > 0 && along < t && Math.hypot(ex - d.x * along, ey - d.y * along, ez - d.z * along) < 0.25 + a.kind.radius) t = along;
+    }
     return { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t };
   }
 
@@ -876,9 +885,9 @@ export class Game {
         if (e.p === me.id) {
           this.hitStop = e.counter ? 0.11 : e.heavy ? 0.075 : 0.045;
           this.jolt(e.counter ? 0.6 : e.heavy ? 0.4 : 0.2);
-          this.foe = { id: e.id, t: FOE_BAR };
+          if (!e.animal) this.foe = { id: e.id, t: FOE_BAR };
         }
-        this.fightT = 7;
+        if (!e.animal || ANIMALS[e.animal].charges) this.fightT = 7; // cazar un conejo no es una pelea
         break;
       case 'perfect': {
         const view = this.view.players.get(e.p);
@@ -911,6 +920,27 @@ export class Game {
         this.taughtArrows.add(e.id);
         break;
       case 'torn': sfx.torn(v); effects.mist(e.x, e.y, e.z, 26); effects.ring(e.x, e.y - 0.3, e.z, 2.4, '#dfe8ec', 0.45, 0.7); break;
+      // ---- los animales (sim/wildlife.js) ----
+      case 'startle': sfx.rustle(v); if (Math.random() < 0.4) sfx.animal(e.kind, v * 0.8); break;
+      case 'snort': sfx.animal('jabali', Math.max(v, 0.3)); effects.dust(e.x, e.y, e.z, 7); break;
+      case 'bark': sfx.animal('perro', v); break;
+      case 'yelp': sfx.yelp(v); if (mine) ui.toast(e.kind === 'perro' ? 'El perro se aparta y te mira desde lejos.' : 'El gato bufa y se va.', 3500); break;
+      case 'slain': {
+        const { owner, price } = ANIMALS[e.kind];
+        sfx.enemyDie(v * 0.5);
+        effects.dust(e.x, e.y - 0.3, e.z, 8);
+        if (mine && owner) ui.toast(e.owed ? `Era ${owner}. Le has dejado ${e.owed} ${e.owed === 1 ? 'moneda' : 'monedas'}${e.owed < price ? ', todo lo que llevabas' : ''}.` : `Era ${owner}, y no llevas con qué pagarlo.`, 5000);
+        break;
+      }
+      case 'pet': {
+        sfx.animal(e.kind === 'cabra' ? 'oveja' : e.kind, Math.max(v, 0.3) * 0.7);
+        effects.sparkle(e.x, e.y, e.z, '#ffe9c4', e.first ? 14 : 5);
+        this.view.players.get(e.p)?.point();
+        const kinds = pettedKinds(this.session.flags);
+        if (e.first) ui.toast(`Primera vez que se deja acariciar ${e.kind === 'cabra' ? 'una cabra' : ANIMALS[e.kind].name}. Animales distintos: ${kinds}.`, 5000);
+        else if (mine && e.kind === 'perro') ui.toast('El perro se viene contigo un rato.', 3500);
+        break;
+      }
       case 'kill': sfx.enemyDie(v); effects.puff(e.x, e.y, e.z); break;
       case 'bossdead': {
         sfx.boom(0.6); sfx.light();
@@ -958,7 +988,7 @@ export class Game {
       case 'pickup': {
         const kind = e.kind;
         sfx[kind](v);
-        effects.sparkle(e.x, e.y, e.z, { coin: '#ffcd75', heart: '#e0435a', light: '#fff2c0' }[kind], kind === 'light' ? 40 : 9);
+        effects.sparkle(e.x, e.y, e.z, { coin: '#ffcd75', heart: '#e0435a', light: '#fff2c0', meat: '#e0a070' }[kind], kind === 'light' ? 40 : 9);
         if (kind === 'light') ui.showCard(...(e.flag === 'luz2'
           ? ['El ascua de Poniente', 'Tiembla cuando te acercas a la puerta, como si oyera a la otra. Su faro está justo encima.']
           : ['El ascua del faro', 'Arde sin consumirse. Hay que llevarla al faro de la colina.']));
@@ -1111,6 +1141,8 @@ export class Game {
       const herd = world.flock?.update(dt, this.time, session, eye, world.village.night);
       if (herd?.caw > 0 && this.state === 'play') this.sfx.caw(herd.caw);
       if (herd?.bleat > 0 && this.state === 'play') this.sfx.bleat(herd.bleat, herd.pitch);
+      const call = world.wildlife?.update(dt, session.wildlife?.list, eye);
+      if (call?.type && this.state === 'play') this.sfx.animal(call.type, call.vol);
       if (fire < 14 && Math.random() < dt * 9 && (this.state === 'play' || this.state === 'intro')) this.sfx.crackle(1 / (1 + (fire / 4) ** 2));
     }
     const film = this.film;

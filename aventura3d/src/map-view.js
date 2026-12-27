@@ -8,9 +8,10 @@ import { PLACES, placeFlag, placeChestFlag } from './sim/places-data.js';
 import { placesFound, cachesOpen } from './sim/places.js';
 import { terrainHeight, slopeAt, regionAt } from './sim/terrain.js';
 import { VOLCANO, craterDistance } from './sim/volcano.js';
+import { LANES } from './sim/hamlets-data.js';
 import { DUNGEON as D, inDungeon, cryptAt } from './sim/dungeon-data.js';
 import { MEMORIES, MEMORY_IDS, MEMORY_NEEDS, clock } from './sim/memory.js';
-import { mainStep, lastStep, SIDE_QUESTS, sideState, sideProgress } from './sim/quests-data.js';
+import { mainStep, lastStep, ALL_QUESTS, sideState, sideProgress } from './sim/quests-data.js';
 import { CHALLENGES, chestFlag } from './sim/challenges-data.js';
 import { LOOKS } from './looks.js';
 import { CAMPFIRES, isLit } from './sim/campfires.js';
@@ -321,7 +322,7 @@ function drawLand(ctx, size) {
   ctx.strokeStyle = 'rgba(110, 74, 42, 0.75)';
   ctx.lineWidth = 2;
   ctx.setLineDash([7, 5]);
-  for (const road of [...WORLD.roads, VOLCANO.trail]) {
+  for (const road of [...WORLD.roads, ...LANES, VOLCANO.trail]) {
     ctx.beginPath();
     for (const [x, z] of road) ctx.lineTo(...at(x, z));
     ctx.stroke();
@@ -430,7 +431,7 @@ function writeQuests(s, hints, marks) {
 function listQuests(s, hints, add) {
   const step = mainStep(s);
   add('Los faros apagados', step ? `${step.text}.${hints.helping ? ` ${step.help}.` : ''}` : 'Terminada: los dos faros arden.', step ? 'main' : 'done');
-  for (const q of SIDE_QUESTS) {
+  for (const q of ALL_QUESTS) {
     const st = sideState(q, s);
     if (st === 'oculto') continue;
     const giver = NPCS.find((n) => n.id === q.giver).name;

@@ -11,7 +11,8 @@ import { PLACES, PAD } from './places-data.js';
 import { placeSolids } from './places.js';
 import { ELITES } from './elites-data.js';
 import { villageSolids, onVillage } from './village.js';
-import { trailAt } from './volcano.js';
+import { trailAt, volcanoHeight } from './volcano.js';
+import { onHamlet, hamletHeight } from './hamlets-data.js';
 import { terrainHeight, reliefHeight, slopeAt, fbm, roadDistance, riverDistance } from './terrain.js';
 
 // Generador pseudoaleatorio con semilla (mulberry32)
@@ -31,8 +32,8 @@ function reservedSpots() {
     ...WORLD.clearings,
     ...WORLD.enemies.map(([, x, z]) => ({ x, z, r: 2.5 })),
     ...WORLD.items.map(([, x, z]) => ({ x, z, r: 2 })),
-    ...NPCS.map((n) => ({ x: n.x, z: n.z, r: 2 + n.wander })),
-    ...WORLD.props.map((p) => ({ x: p.x, z: p.z, r: 2 })),
+    ...NPCS.filter((n) => !n.late).map((n) => ({ x: n.x, z: n.z, r: 2 + n.wander })),
+    ...WORLD.props.filter((p) => !p.late).map((p) => ({ x: p.x, z: p.z, r: 2 })),
     { x: WORLD.lighthouse.x, z: WORLD.lighthouse.z, r: WORLD.lighthouse.r + 3 },
     { x: WORLD.start.x, z: WORLD.start.z, r: 4 },
     { ...DUNGEON.entrance, r: 2.5 },
@@ -54,10 +55,11 @@ export { reservedSpots };
 // cambia de sitio todos los demás árboles de la isla
 const inPlace = ({ x, z }, margin) => PLACES.some((p) => Math.abs(x - p.x) < 20 && Math.hypot(x - p.x, z - p.z) < PAD.flat + margin)
   || onVillage(x, z, margin)
+  || onHamlet(x, z, margin)
   || Object.values(ELITES).some((e) => Math.hypot(x - e.x, z - e.z) < 7 + margin); // y sitio para pelear con las criaturas fuertes
 const nearLight2 = ({ x, z }) => Math.hypot(x - WORLD.lighthouse2.x, z - WORLD.lighthouse2.z) < 15;
 // donde el volcán ha cambiado el suelo, o en su sendero
-const onVolcano = ({ x, z }) => Math.abs(terrainHeight(x, z) - reliefHeight(x, z)) > 0.02 || trailAt(x, z).d < 4;
+const onVolcano = ({ x, z }) => Math.abs(volcanoHeight(x, z, reliefHeight(x, z)) - reliefHeight(x, z)) > 0.02 || trailAt(x, z).d < 4;
 
 // Medidas de choque de los objetos de la aldea
 const PROP_SHAPES = {
@@ -115,8 +117,11 @@ export function generateTrees() {
     if (!grid.has(k)) grid.set(k, []);
     grid.get(k).push(tree);
   }
-  return trees.filter((t) => !inPlace(t, 1.5) && !nearLight2(t) && !onVolcano(t));
+  return trees.filter((t) => !inPlace(t, 1.5) && !nearLight2(t) && !onVolcano(t)).map(settle);
 }
+
+// Alrededor de un caserío el suelo ha cambiado un poco: lo que queda se apoya en el de ahora
+const settle = (o) => ({ ...o, y: hamletHeight(o.x, o.z, o.y) });
 
 const STUCK = 1.4; // pendiente a partir de la que una roca no se sostiene
 
@@ -139,7 +144,7 @@ export function generateRocks() {
     rocks.push({ x, z, y, size, rotation: rand() * Math.PI * 2 });
   }
   // en una pared casi vertical se quedarían pegadas, con la base al aire. Se quitan al final para que las demás no cambien de sitio
-  return rocks.filter((r) => !inPlace(r, r.size * 0.8) && !nearLight2(r) && !onVolcano(r) && slopeAt(r.x, r.z).mag < STUCK);
+  return rocks.filter((r) => !inPlace(r, r.size * 0.8) && !nearLight2(r) && !onVolcano(r) && slopeAt(r.x, r.z).mag < STUCK).map(settle);
 }
 
 // Altura inferior y superior de una pieza de ruina. Las que apoyan en el suelo se hunden

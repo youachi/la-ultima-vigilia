@@ -17,6 +17,7 @@ import { dockShip } from '../sim/ship.js';
 import { placeStand } from '../sim/vigil.js';
 import { SerenoState } from '../sim/sereno.js';
 import { FlockState } from '../sim/flock.js';
+import { WildlifeState } from '../sim/wildlife.js';
 import { RamState } from '../sim/ram.js';
 import { PlayerState, stepPlayer, ITEMS, NO_CMD, shortestAngle } from '../sim/player.js';
 import { pushOutOfNpc } from '../sim/npc.js';
@@ -45,6 +46,7 @@ export class NetSession {
     this.challenges = new ChallengeState(); // copia de lo que dice el servidor
     this.sereno = new SerenoState();        // y esta también
     this.flock = new FlockState();
+    this.wildlife = new WildlifeState();
     this.ram = new RamState();
     this.flags = new Set();
     this.talked = new Set();
@@ -172,6 +174,7 @@ export class NetSession {
     this.sereno.decode(s.f);
     this.flock.decode(s.g, s.o);
     this.ram.decode(s.d);
+    if (s.y) this.wildlife.decode(s.y); // vienen en una foto de cada dos
     if (s.l !== undefined) this.dungeon.lit = this.dungeon.lit.map((_, i) => !!(s.l & (1 << i)));
 
     // ¿Cuánto se retrasan las fotos respecto a lo esperado? Si van a tirones, más colchón
@@ -277,15 +280,15 @@ export class NetSession {
     this.shotMap = blend(a.shots, b.shots, this.shotMap ?? new Map());
     this.shots = [...this.shotMap.values()];
     if (a.n) {
-      const nb = b.n ?? a.n;
-      this.npcs.forEach((n, j) => {
-        const p = a.n[j];
-        const q = nb[j];
+      const next = new Map((b.n ?? []).map(([j, ...q]) => [j, q]));
+      for (const [j, ...p] of a.n) { // solo vienen los que están cerca
+        const n = this.npcs[j];
+        const q = next.get(j) ?? p;
         n.pos = { x: lerp(p[0], q[0], t), y: lerp(p[1], q[1], t), z: lerp(p[2], q[2], t) };
         n.facing = p[3] + shortestAngle(p[3], q[3]) * t;
         n.speed = p[4];
         n.talking = p[5];
-      });
+      }
     }
   }
 

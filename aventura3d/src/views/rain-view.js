@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { HOUSES } from '../sim/village-data.js';
+import { HAMLETS } from '../sim/hamlets-data.js';
 import { houseBase, awningPosts } from '../sim/village.js';
 import { DROPS } from '../sim/weather.js';
 
@@ -15,11 +16,12 @@ const DRAIN = 80;         // ...y en secarse
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // Techos: [x0, z0, x1, z1] y su altura
-function roofs() {
+// town: los de ese caserío; sin él, los de Halmar
+function roofs(town) {
   const rects = [];
   const tops = [];
   const add = (x0, z0, x1, z1, top) => { rects.push(new THREE.Vector4(x0, z0, x1, z1)); tops.push(top); };
-  for (const h of HOUSES) {
+  for (const h of HOUSES.filter((q) => q.town === town)) {
     const [x, z, y] = [h.w / 2, h.d / 2, houseBase(h)];
     add(h.x - x - 0.3, h.z - z - 0.3, h.x + x + 0.3, h.z + z + 0.3, y + h.h + 0.3);
     if (h.porch) add(h.x + x, h.z - 1.85, h.x + x + 1.35, h.z + 1.85, y + 2.5); // su puerta da al este
@@ -39,7 +41,11 @@ function instanced(count) {
 }
 
 export function createRain(scene, grid) {
-  const { rects, tops } = roofs();
+  // La tarjeta gráfica solo mira los techos del sitio en el que estás. Todas las listas miden lo mismo
+  const sets = [{ x: 0, z: 30, ...roofs() }, ...HAMLETS.map((t) => ({ x: t.x, z: t.z, ...roofs(t.id) }))];
+  const most = Math.max(...sets.map((s) => s.rects.length));
+  for (const s of sets) while (s.rects.length < most) { s.rects.push(new THREE.Vector4()); s.tops.push(-1000); }
+  const { rects, tops } = sets[0];
   const uniforms = {
     uTime: { value: 0 }, uPower: { value: 0 }, uLight: { value: new THREE.Color() },
     uRoofs: { value: rects }, uTops: { value: tops },
@@ -117,12 +123,18 @@ export function createRain(scene, grid) {
     soaked,
     setQuality(q) { quality = q; },
     // level: el de sim/weather.js. sky: estado del cielo, para el color de las gotas
-    update(time, dt, level, sky) {
+    update(time, dt, level, sky, me) {
       const power = smooth(DROPS, 1, level);
       soaked.value = Math.max(0, Math.min(1, soaked.value + (power > soaked.value ? dt / SOAK : power < soaked.value ? -dt / DRAIN : 0)));
       drops.visible = power > 0;
       splashes.visible = power > 0 && COUNT[quality][1] > 0;
       if (!drops.visible) return;
+      if (me) {
+        const d = (s) => Math.hypot(me.x - s.x, me.z - s.z);
+        const here = sets.reduce((a, b) => (d(b) < d(a) ? b : a));
+        uniforms.uRoofs.value = here.rects;
+        uniforms.uTops.value = here.tops;
+      }
       drops.geometry.instanceCount = Math.ceil(COUNT[quality][0] * (0.25 + 0.75 * power));
       splashes.geometry.instanceCount = Math.ceil(COUNT[quality][1] * power);
       uniforms.uTime.value = time % 3600;

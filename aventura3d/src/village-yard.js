@@ -65,7 +65,18 @@ const THINGS = {
     b.box(1.15, 0.42, 0.06, M.wood, 0, 0.95, -1.24);
     b.add(new THREE.SphereGeometry(0.6, 10, 7), M.straw, 0, 0.95, -0.4, null, [0.85, 0.5, 1.25]);
   },
-  hay(b, M) { b.add(new THREE.SphereGeometry(1, 14, 10), M.straw, 0, 0.35, 0, null, [0.95, 1.15, 0.95]).cyl(0.03, 0.03, 2.1, M.darkWood, 0.5, 1.1, 0.7, [-0.25, 0, -0.2]); },
+  // un almiar: montón de paja con las briznas caídas alrededor y la horca clavada
+  hay(b, M) {
+    b.add(new THREE.ConeGeometry(0.8, 1.7, 12), '#7d6a40', 0, 0.78, 0).ball(0.82, '#7d6a40', 0, 0.3, 0, [1, 0.95, 1]);
+    for (let i = 0; i < 150; i++) {
+      const a = i * 2.4;
+      const up = (i + 0.5) / 150;
+      const r = 0.98 * (1 - up ** 1.7);
+      const len = 0.42 + ((i * 7) % 5) * 0.05;
+      b.add(new THREE.ConeGeometry(0.075, len, 4), ['#9c8752', '#8a7544', '#a8935e', '#786539'][i % 4], Math.sin(a) * r, 0.16 + up * 1.42, Math.cos(a) * r, [-0.5 * Math.cos(a), 0, 0.5 * Math.sin(a)], [1, 1, 0.6]);
+    }
+    b.cyl(0.03, 0.03, 2.1, M.darkWood, 0.7, 1.1, 0.7, [-0.25, 0, -0.2]);
+  },
   rack(b, M) { // pescado puesto a secar
     for (const x of [-1.45, 1.45]) b.box(0.09, 1.75, 0.09, M.darkWood, x, 0.87, 0);
     for (const y of [1.65, 1.05]) {
@@ -87,6 +98,28 @@ const THINGS = {
     b.box(0.7, 0.08, 1.6, M.wood, 0, 0.42, 0);
     for (const z of [-0.6, 0.6]) b.box(0.6, 0.4, 0.08, M.darkWood, 0, 0.2, z);
     for (const z of [-0.42, 0.42]) for (let i = 0; i < 5; i++) b.add(new THREE.TorusGeometry(0.24 - i * i * 0.012, 0.07, 6, 14), M.straw, 0, 0.53 + i * 0.12, z, [Q, 0, 0]);
+  },
+  logs(b, M) { // troncos apilados, a lo largo de X
+    for (const [n, y] of [[4, 0.24], [3, 0.63], [2, 1.02]]) for (let i = 0; i < n; i++) {
+      const z = (i - (n - 1) / 2) * 0.46;
+      const len = 4.1 + ((i * 3 + n) % 3) * 0.14;
+      b.cyl(0.21, 0.23, len, M.bark, 0, y, z, [0, 0, Q], 10);
+      for (const s of [-1, 1]) b.cyl(0.19, 0.19, 0.02, M.wood, (s * len) / 2, y, z, [0, 0, Q], 10);
+    }
+    for (const x of [-1.5, 1.5]) for (const s of [-1, 1]) b.box(0.1, 1, 0.1, M.darkWood, x, 0.5, s * 0.98);
+  },
+  chop(b, M) { // tocón con el hacha clavada
+    b.cyl(0.36, 0.42, 0.55, M.bark, 0, 0.27, 0, null, 14).cyl(0.35, 0.35, 0.02, M.wood, 0, 0.555, 0, null, 14);
+    b.box(0.04, 0.72, 0.05, M.wood, 0.2, 0.86, 0, [0, 0, -0.55]).box(0.2, 0.13, 0.035, M.iron, 0.03, 0.6, 0, [0, 0, -0.55]);
+    for (let i = 0; i < 5; i++) b.cyl(0.08, 0.1, 0.42, i % 2 ? M.wood : M.bark, Math.cos(i * 1.9 + 1) * 0.75, 0.07, Math.sin(i * 1.9 + 1) * 0.6, [Q, 0, i * 1.3], 7);
+  },
+  skins(b, M) { // pieles puestas a secar en un bastidor
+    for (const x of [-1.05, 1.05]) b.box(0.08, 1.95, 0.08, M.darkWood, x, 0.97, 0);
+    for (const y of [1.85, 0.4]) b.box(2.2, 0.07, 0.07, M.darkWood, 0, y, 0);
+    for (const [x, c] of [[-0.5, '#7a5a3c'], [0.5, '#8f7a5e']]) b.ball(0.5, c, x, 1.12, 0, [0.82, 1.15, 0.05]).box(0.24, 0.5, 0.03, c, x, 1.55, 0).box(0.9, 0.2, 0.03, c, x, 0.72, 0);
+  },
+  wool(b, M) { // sacas de lana
+    for (const [x, y, z, r] of [[-0.42, 0.34, 0, 0.44], [0.42, 0.34, 0.08, 0.42], [0, 0.75, 0.02, 0.36]]) b.ball(r, '#c9c1ad', x, y, z, [1, 0.82, 1.05]).cyl(0.07, 0.1, 0.12, '#a99f88', x, y + r * 0.82, z, null, 8);
   },
   beached(b, M) {
     b.add(hull(4.2, 1.6, 0.62), M.hull, 0, 0.82, 0, [Math.PI, 0, 0]);
@@ -157,6 +190,7 @@ const CROPS = {
 };
 
 function garden(b, M, g) {
+  if (g.pen) return; // un corral: solo la valla
   const y = terrainHeight(g.x, g.z);
   b.at(g.x, y, g.z);
   b.box(g.w - 0.3, 0.16, g.d - 0.3, M.soil, 0, 0.02, 0);
@@ -188,17 +222,18 @@ function fence(b, M, [ax, az, bx, bz]) {
   }
 }
 
-// b: piezas; devuelve dónde van las luces de las farolas
-export function addYard(b, M) {
+// b: piezas; town: de qué caserío (sin él, los de Halmar); devuelve dónde van las luces de las farolas
+export function addYard(b, M, town) {
   const lamps = [];
-  for (const p of WORLD.props) {
+  const mine = (o) => o.town === town;
+  for (const p of WORLD.props.filter(mine)) {
     const y = terrainHeight(p.x, p.z);
     b.at(p.x, y, p.z, p.type === 'crate' ? (p.x * 7 + p.z) % 0.4 : 0);
     PROPS[p.type](b, M);
     if (p.type === 'lamp') lamps.push([p.x, y + 2.6, p.z]);
   }
-  for (const p of YARD) { b.at(p.x, terrainHeight(p.x, p.z), p.z); THINGS[p.type](b, M); }
-  for (const g of GARDENS) { garden(b, M, g); for (const f of gardenFences(g)) fence(b, M, f); }
+  for (const p of YARD.filter(mine)) { b.at(p.x, terrainHeight(p.x, p.z), p.z); THINGS[p.type](b, M); }
+  for (const g of GARDENS.filter(mine)) { garden(b, M, g); for (const f of gardenFences(g)) fence(b, M, f); }
   return lamps;
 }
 

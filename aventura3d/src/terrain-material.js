@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { WORLD } from './sim/world-data.js';
+import { LANES } from './sim/hamlets-data.js';
 import { VOLCANO as V } from './sim/volcano.js';
 import { lavaGlow } from './views/volcano-view.js';
 
@@ -19,7 +20,7 @@ import { lavaGlow } from './views/volcano-view.js';
 export function createTerrainMaterial(sets, groundTex, soaked) {
   // segmentos de camino como vec4 (ax, az, bx, bz)
   const segs = [];
-  for (const road of WORLD.roads) {
+  for (const road of [...WORLD.roads, ...LANES]) {
     for (let i = 0; i < road.length - 1; i++) segs.push(new THREE.Vector4(road[i][0], road[i][1], road[i + 1][0], road[i + 1][1]));
   }
   const MAX_SEGS = segs.length;

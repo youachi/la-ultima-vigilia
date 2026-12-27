@@ -9,6 +9,7 @@ import { DataUtils } from 'three';
 import { WORLD } from './sim/world-data.js';
 import { PLACES } from './sim/places-data.js';
 import { GARDENS, YARD } from './sim/village-data.js';
+import { HAMLETS, LANE_WIDTH, laneDistance } from './sim/hamlets-data.js';
 import { STAND } from './sim/vigil.js';
 import { terrainHeight, fbm, roadDistance, riverDistance, smoothstep } from './sim/terrain.js';
 
@@ -61,11 +62,13 @@ export function buildTerrainGrid() {
       grass *= 0.65 + 0.35 * (fbm(wx / 35, wz / 35) * 0.5 + 0.5); // claros y matorrales
       const rd = roadDistance(wx, wz);
       grass *= smoothstep(halfRoad, halfRoad + 1.6, rd);    // los caminos, despejados
+      grass *= smoothstep(LANE_WIDTH / 2, LANE_WIDTH / 2 + 1.4, laneDistance(wx, wz));
+      for (const t of HAMLETS) if (Math.abs(wx - t.x) < 9 && Math.abs(wz - t.z) < 9) grass *= 0.15 + 0.85 * smoothstep(4, 9, Math.hypot(wx - t.x, wz - t.z)); // el centro, pisado
       grass *= smoothstep(4, 9, riverDistance(wx, wz));     // el cauce del río, sin hierba
       for (const hs of WORLD.houses) {
         if (Math.abs(wx - hs.x) < hs.w / 2 + 2 && Math.abs(wz - hs.z) < hs.d / 2 + 2) grass = 0;
       }
-      for (const g of GARDENS) if (Math.abs(wx - g.x) < g.w / 2 + 1 && Math.abs(wz - g.z) < g.d / 2 + 1) grass = 0;
+      for (const g of GARDENS) if (Math.abs(wx - g.x) < g.w / 2 + 1 && Math.abs(wz - g.z) < g.d / 2 + 1) grass *= g.pen ? 0.45 : 0; // en un corral se la han comido casi toda
       for (const p of YARD) if (p.type === 'campfire') grass *= smoothstep(1.6, 3.6, Math.hypot(wx - p.x, wz - p.z)); // alrededor del fuego
       grass *= smoothstep(1.3, 2.6, Math.hypot(wx - STAND.x - 0.5, wz - STAND.z)); // la plaza está pisada donde va el candelero
       if (Math.hypot(wx - 0, wz - 30) < 5) grass *= 0.2;   // la plaza del pozo, pisada

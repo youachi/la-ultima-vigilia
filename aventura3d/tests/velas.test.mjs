@@ -94,13 +94,16 @@ test('con las diecinueve sale toda la aldea, vela y vuelve a casa; la primera ve
   assert.equal(sim.candles, EXTRA);
 });
 
+// los de los caseríos quedan lejos: velan los de Halmar
+const watchers = (sim) => sim.npcs.filter((n) => !n.def.town);
+
 test('cada vecino llega andando a su sitio, venga de donde venga, y no se amontonan', () => {
   for (const hours of [18.2, 20, 22, 3]) {
     const { sim, p } = game({ hours });
     sim.timeSpeed = 0;
     light(sim, p, CANDLES);
-    assert.ok(run(sim, 60, () => sim.npcs.every((n) => n.spot === WATCH[n.id] && !n.route.length)), `no llegan a las ${hours}`);
-    for (const n of sim.npcs) {
+    assert.ok(run(sim, 60, () => watchers(sim).every((n) => n.spot === WATCH[n.id] && !n.route.length)), `no llegan a las ${hours}`);
+    for (const n of watchers(sim)) {
       const [x, z] = WATCH[n.id].at;
       assert.ok(Math.hypot(n.pos.x - x, n.pos.z - z) < 0.6, n.name);
       for (const q of sim.npcs) if (q !== n) assert.ok(Math.hypot(n.pos.x - q.pos.x, n.pos.z - q.pos.z) > 0.8, `${n.name} y ${q.name}`);

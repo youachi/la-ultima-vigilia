@@ -69,7 +69,7 @@ export class RaidState {
       e.home = { x: raid.to[0], z: raid.to[1] }; // van hacia "su casa", y la suya ahora es la aldea
       return e;
     });
-    for (const n of sim.npcs) n.alarm = true;
+    for (const n of sim.npcs) if (!n.def.town) n.alarm = true; // los de los caseríos están lejos
     this.say(raid.id);
     sim.emit({ t: 'raid', what: 'start', id: raid.id });
   }

@@ -272,6 +272,23 @@ export const sfx = {
     for (let i = 0; i < 7; i++) tone({ freq: f * (i % 2 ? 0.95 : 1.05), to: f * 0.96, dur: 0.1, type: 'sawtooth', vol: (0.055 - i * 0.004) * v, delay: i * 0.085, attack: 0.02 });
     noise({ dur: 0.6, vol: 0.05 * v, freq: 1300 * pitch, to: 900, q: 3 });
   },
+  // la voz de cada animal (views/wildlife-view.js)
+  animal: (type, v = 1) => {
+    const f = vary(1);
+    if (type === 'oveja') sfx.bleat(v, 0.78);
+    else if (type === 'vaca') { tone({ freq: 118 * f, to: 92, dur: 1.3, type: 'sawtooth', vol: 0.07 * v, attack: 0.25 }); noise({ dur: 1.2, vol: 0.12 * v, freq: 320, to: 210, q: 4 }); }
+    else if (type === 'cerdo' || type === 'jabali') for (let i = 0; i < 3; i++) { tone({ freq: (type === 'cerdo' ? 150 : 95) * f, to: 80, dur: 0.12, type: 'sawtooth', vol: 0.05 * v, delay: i * 0.17 }); noise({ dur: 0.13, vol: 0.14 * v, freq: 620, to: 380, q: 2, delay: i * 0.17 }); }
+    else if (type === 'gallina') for (let i = 0; i < 4; i++) tone({ freq: 520 * f * (i === 3 ? 1.35 : 1), to: 410, dur: i === 3 ? 0.22 : 0.07, type: 'triangle', vol: 0.05 * v, delay: i * 0.16, attack: 0.01 });
+    else if (type === 'pato') for (let i = 0; i < 3; i++) { tone({ freq: 340 * f, to: 250, dur: 0.13, type: 'sawtooth', vol: (0.05 - i * 0.01) * v, delay: i * 0.2, attack: 0.01 }); noise({ dur: 0.12, vol: 0.07 * v, freq: 1200, to: 800, q: 3, delay: i * 0.2 }); }
+    else if (type === 'perro') for (const d of [0, 0.24]) { tone({ freq: 330 * f, to: 170, dur: 0.13, type: 'sawtooth', vol: 0.08 * v, delay: d, attack: 0.012 }); noise({ dur: 0.1, vol: 0.16 * v, freq: 850, to: 420, delay: d }); }
+    else if (type === 'gato') { tone({ freq: 620 * f, to: 780, dur: 0.18, type: 'triangle', vol: 0.05 * v, attack: 0.05 }); tone({ freq: 780 * f, to: 480, dur: 0.38, type: 'triangle', vol: 0.05 * v, delay: 0.16, attack: 0.03 }); }
+    else if (type === 'zorro') tone({ freq: 700 * f, to: 420, dur: 0.24, type: 'sawtooth', vol: 0.04 * v, attack: 0.02 });
+    else if (type === 'ciervo') { tone({ freq: 210 * f, to: 160, dur: 0.5, type: 'sawtooth', vol: 0.045 * v, attack: 0.08 }); noise({ dur: 0.45, vol: 0.09 * v, freq: 520, to: 340, q: 3 }); }
+    else tone({ freq: 1500 * f, to: 1150, dur: 0.12, type: 'triangle', vol: 0.03 * v, attack: 0.02 }); // el conejo, un chillido corto
+  },
+  yelp: (v = 1) => tone({ freq: vary(900), to: 420, dur: 0.22, type: 'triangle', vol: 0.08 * v, attack: 0.01 }),
+  rustle: (v = 1) => { for (const d of [0, 0.09, 0.2]) noise({ dur: 0.09, vol: 0.1 * v, freq: 1900, to: 900, delay: d }); },
+  meat: (v = 1) => { for (const d of [0, 0.16]) noise({ dur: 0.1, vol: 0.2 * v, freq: 900, to: 500, type: 'lowpass', delay: d }); sfx.heart(v * 0.7); },
   creak: () => { tone({ freq: 210, to: 150, dur: 0.5, type: 'sawtooth', vol: 0.018, attack: 0.1 }); noise({ dur: 0.9, vol: 0.08, freq: 420, to: 240, type: 'lowpass' }); },
   titleBell: () => toll([146.8, 220, 293.7, 440], 0.5, 0.12, 4),
   torch: (v = 1) => noise({ dur: 0.5, vol: 0.3 * v, freq: 700, to: 2200 }),

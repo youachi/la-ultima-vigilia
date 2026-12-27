@@ -165,6 +165,7 @@ async function warmUp() {
     game.view.sync(game.view.shots, inside ? ['arrow', 'mist', 'bomb'].map((kind, i) => ({ id: -1 - i, kind, fire: true })) : [], (s) => game.view.makeShot(s));
     world.update(0, 0, game.player.pos, camera);
     world.rain.showAll();
+    world.wildlife.showAll();
   };
   // primero se piden todos los programas, y la tarjeta los va compilando a la vez...
   const ready = [];

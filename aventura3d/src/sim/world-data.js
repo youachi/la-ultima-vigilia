@@ -5,6 +5,7 @@
 // La isla mide unos 1,2 km de lado a lado. La aldea está cerca del centro.
 
 import { HOUSES } from './village-data.js';
+import { HAMLETS, HAMLET_PROPS } from './hamlets-data.js';
 import { VOLCANO } from './volcano.js';
 
 export const WORLD = {
@@ -87,6 +88,7 @@ export const WORLD = {
   // Nombres que aparecen al entrar en cada zona (se comprueban en este orden)
   regions: [
     { name: 'Aldea de Halmar', x: 0, z: 30, r: 24 },
+    ...HAMLETS.map((h) => ({ name: h.name, x: h.x, z: h.z, r: 24 })),
     { name: 'Ruinas del Vigía', x: -10, z: -70, r: 22 },
     { name: 'Colina del Faro', x: 60, z: 90, r: 30 },
     { name: 'Santuario de las Campanas', x: 400, z: -60, r: 40 },
@@ -184,6 +186,7 @@ export const WORLD = {
     { type: 'anvil', x: 6, z: 22.5 }, { type: 'bench', x: 10.6, z: 22.5 }, // el banco donde vende Bram (shop-data.js)
     { type: 'crate', x: 16.2, z: 22.8 }, { type: 'crate', x: 17.2, z: 22.6 }, { type: 'barrel', x: 8, z: 15.5 },
     { type: 'barrel', x: -9, z: 45.5 }, { type: 'crate', x: 9, z: 46 },
+    ...HAMLET_PROPS,
   ],
 
   // [tipo, x, z]  Los tipos están en enemies.js, enemies-island.js y enemies-dark.js. Las criaturas

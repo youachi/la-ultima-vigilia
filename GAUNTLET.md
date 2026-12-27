@@ -184,3 +184,12 @@ prueba). `npm test`: 86 de 86.
   Se recalculaba la posición de todo lo oculto. Corregido (`asleep.js`, `compact.js`): 11 y 5 ms
   (media, 1280×720, calidad alta, navegador invisible).
 - Sin probar: personas de verdad jugando la segunda parte, cómo suena, y un ordenador modesto.
+
+## Isla más viva: caseríos, vecinos y animales (27-12-2026)
+
+- Cuatro caseríos, tres casas más en Halmar, trece vecinos, unos cien animales de once especies y dos encargos.
+- `npm test`: 373 de 373. El formato en línea ha cambiado (`PROTOCOL` 23).
+- Rendimiento (media por fotograma, 1080p, alta, navegador invisible, antes y después): aldea 3,7 y 6,5 ms (unos 5 cuando
+  acaba de dibujarse el mapa) · campos 4,6 y 4,3 · bosque 4,0 y 4,0 · Los Rediles 3,6 y 5,3 · La Vaguada 3,2 y 3,9.
+  En la aldea, los animales cuestan unos 0,3 ms y los vecinos nuevos unos 0,8.
+- Sin probar: cómo suenan los animales de oído, y un ordenador modesto.

@@ -1,6 +1,7 @@
 // La carta de Halmar, terminada: la lámina que se ve cuando no queda nada por hacer en la isla y que se
 // puede guardar como imagen. Se dibuja con el mapa de siempre (map-view.js), más los faros y la firma.
 
+import { ANIMALS } from './sim/wildlife-data.js';
 import { drawWholeIsland } from './map-view.js';
 import { WORLD } from './sim/world-data.js';
 import { PLACES } from './sim/places-data.js';
@@ -43,7 +44,7 @@ export function signatureLines(s) {
 
 // Lo que cuenta la carta: solo lo que ha hecho este grupo
 export function deeds(s) {
-  const fallen = Object.values(s.kills).reduce((a, b) => a + b, 0);
+  const fallen = Object.entries(s.kills).reduce((a, [type, n]) => a + (type in ANIMALS ? 0 : n), 0); // los animales no son de la niebla
   const open = cachesOpen(s);
   const read = notesRead(s) + notesRead(s, ISLAND_NOTES);
   const notes = NOTES.length + ISLAND_NOTES.length;

@@ -28,6 +28,7 @@ export class LocalSession {
   get challenges() { return this.sim.challenges; }
   get sereno() { return this.sim.sereno; }
   get flock() { return this.sim.flock; }
+  get wildlife() { return this.sim.wildlife; }
   get ram() { return this.sim.ram; }
   get flags() { return this.sim.flags; }
   get talked() { return this.sim.talked; }

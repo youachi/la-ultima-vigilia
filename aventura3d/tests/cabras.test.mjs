@@ -171,13 +171,13 @@ test('la leche cura una vez al día, solo a quien le hace falta', () => {
   assert.notEqual(interactionFor(p, sim)?.kind, 'milk', 'aún no ha vuelto');
   sim.setFlag(flag);
   sim.npcs.forEach((n) => { n.pos.x += 500; }); // que nadie se ponga delante
-  assert.equal(interactionFor(p, sim), null);
+  assert.equal(interactionFor(p, sim)?.kind, 'pet', 'con toda la vida no hace falta leche: solo se la acaricia');
   p.hp = 1;
   assert.equal(interactionFor(p, sim)?.kind, 'milk');
   sim.interact(p);
   assert.equal(p.hp, p.maxHp);
   p.hp = 1;
-  assert.equal(interactionFor(p, sim), null, `${id} da leche dos veces`);
+  assert.equal(interactionFor(p, sim)?.kind, 'pet', `${id} da leche dos veces`);
   sim.hours = 23.999;
   g.run(0.5);
   assert.equal(interactionFor(p, sim)?.kind, 'milk', 'otro día no da');

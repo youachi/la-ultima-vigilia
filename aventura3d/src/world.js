@@ -34,6 +34,7 @@ import { createBoatView } from './views/boat-view.js';
 import { createShipView } from './views/ship-view.js';
 import { createGulls } from './views/gulls-view.js';
 import { createFlockView } from './views/flock-view.js';
+import { createWildlifeView } from './views/wildlife-view.js';
 import { skipWhenHidden, still } from './views/asleep.js';
 
 export function buildWorld(scene, renderer, assets) {
@@ -67,6 +68,7 @@ export function buildWorld(scene, renderer, assets) {
   const ship = createShipView(outside);
   const gulls = createGulls(outside);
   const flock = createFlockView(outside);
+  const wildlife = createWildlifeView(outside);
   let staged = false;
   const dungeon = createDungeonView(scene, sets, outside);
 
@@ -93,6 +95,7 @@ export function buildWorld(scene, renderer, assets) {
     ship,
     gulls,
     flock,
+    wildlife,
     rain,
     setRain(level) { sky.state.rain = level; },
     setHours(h) { sky.state.hours = h; },
@@ -149,7 +152,7 @@ export function buildWorld(scene, renderer, assets) {
       }
       for (const l of lighthouses) l.update(time);
       water.update(time);
-      rain.update(time, dt, sky.state.rain, sky.state);
+      rain.update(time, dt, sky.state.rain, sky.state, player);
       terrain.update(camera);
       windTime.value = time;
       cameraGap.value = Math.hypot(camera.position.x - player.x, camera.position.y - player.y - 1.2, camera.position.z - player.z);

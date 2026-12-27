@@ -70,7 +70,7 @@ test('todos se esconden en su casa menos Bram, que toca el yunque; después sale
   assert.ok(told.some((e) => e.t === 'raid' && e.what === 'start'));
   const seen = run(sim, 25);
   assert.ok(seen.filter((e) => e.t === 'alarm').length >= 3, 'no suena el yunque');
-  for (const n of sim.npcs) {
+  for (const n of sim.npcs.filter((q) => !q.def.town)) { // los de los caseríos quedan lejos
     assert.equal(!!houseAt(n.pos.x, n.pos.z), n.id !== 'odon', `${n.name} está en (${n.pos.x.toFixed(1)}, ${n.pos.z.toFixed(1)})`);
   }
   const lena = NPCS.find((n) => n.id === 'brisa');

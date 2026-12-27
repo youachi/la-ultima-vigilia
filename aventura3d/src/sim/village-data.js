@@ -1,6 +1,8 @@
 // La aldea como DATOS: casas (con sus muebles), huertos, vallas, embarcadero y objetos sueltos.
 // Los dibuja src/village.js; con lo que se choca lo calcula src/sim/village.js.
-//
+
+import { HAMLET_HOUSES, HAMLET_GARDENS, HAMLET_YARD } from './hamlets-data.js';
+
 // Casas. x, z: centro; w (ancho en X), d (fondo en Z), h (altura del techo por dentro)
 //   door:    lado de la puerta ('n' = norte/-Z, 's' = sur/+Z, 'e' = este/+X, 'w' = oeste/-X)
 //   wall:    material de las paredes ('yeso', 'piedra' o 'tabla') y su color
@@ -10,6 +12,7 @@
 //   inside:  muebles [tipo, x, z, giro]: x, z desde el centro de la casa; giro en cuartos de vuelta
 //            (0 = de cara al sur, 1 = al este, 2 = al norte, 3 = al oeste). Los tipos, en FURNITURE
 //   plot:    sitio reservado al colocar los árboles. No lo cambies: movería todos los de la isla
+//   town:    el caserío al que pertenece (hamlets-data.js); sin él, es de Halmar
 //   late:    casa añadida después; en vez de reservar sitio, quita los árboles que tenga encima
 
 export const HOUSES = [
@@ -56,6 +59,28 @@ export const HOUSES = [
     inside: [['sacos', 1.6, -1.9, 0], ['estante', 2.05, 0.6, 3], ['estante', 0.2, 2.35, 2], ['barril', -1.8, 2.1, 0], ['cajon', -0.4, -2.1, 0], ['farol', 0, 0, 0]],
     late: true,
   },
+  {
+    id: 'vega', name: 'Casa de Vega', x: -9.5, z: 11.4, w: 6, d: 5.2, h: 2.6, door: 'e', doorColor: '#5b4a6b',
+    wall: ['yeso', '#a9a091'], beams: 'cruz', roof: ['teja', '#4f4340'], rise: 2, chimney: true,
+    windows: { n: [-1, 1.2], w: [0.4] },
+    inside: [['hogar', -2.45, 0.2, 1], ['cama', -1.9, -1.85, 1], ['mesa', 0.6, 1.8, 0], ['banqueta', -0.5, 1.7, 0], ['alacena', 1, -2.2, 0], ['alfombra', -0.4, 0, 0, '#4d4058']],
+    late: true,
+  },
+  {
+    id: 'horno', name: 'El horno', x: 9.6, z: 10.4, w: 6, d: 4.8, h: 2.7, door: 'w', doorColor: '#6b4423',
+    wall: ['piedra', '#b3a48c'], beams: 'vigas', roof: ['teja', '#5b4034'], rise: 1.7, chimney: true, bigChimney: true,
+    windows: { n: [0.4], s: [-0.8] },
+    inside: [['hogar', 2.45, 0, 3], ['mesa', -0.2, -1.75, 0], ['sacos', 1.9, 1.7, 0], ['estante', -0.4, 2, 2], ['cama', 1.8, -1.6, 3]],
+    late: true,
+  },
+  {
+    id: 'baltasar', name: 'Casa de Baltasar', x: -6.6, z: 52.6, w: 6, d: 5, h: 2.5, door: 'e', doorColor: '#3f5560',
+    wall: ['tabla', '#878a80'], beams: 'esquinas', roof: ['paja', '#81734f'], rise: 2.1, chimney: true,
+    windows: { n: [1], s: [-0.8], w: [0] },
+    inside: [['hogar', -2.45, 0.2, 1], ['cama', -1.9, -1.75, 1], ['mesa', 0.8, 1.7, 0], ['banqueta', -0.3, 1.6, 0], ['cajon', 1.6, -1.9, 0], ['alfombra', -0.4, 0, 0, '#3f5560']],
+    late: true,
+  },
+  ...HAMLET_HOUSES,
 ];
 
 // Muebles. w, d, h: medidas de choque (sin ellas se puede pasar por encima)
@@ -83,10 +108,11 @@ export const WALL_CHART = { house: 'ilen', x: -0.58, y: 1.68, z: 3.24, w: 1.5, l
 // Fuego (o farol) que ilumina cada casa por dentro: el primero de estos muebles que tenga
 export const FIRES = ['hogar', 'fragua', 'farol'];
 
-// Huertos (la hierba no crece encima). crop: 'col', 'calabaza' o 'nabo'
+// Huertos (la hierba no crece encima). crop: 'col', 'calabaza' o 'nabo'. pen: es un corral, sin nada sembrado
 export const GARDENS = [
   { x: -20, z: 20, w: 5, d: 6, crop: ['col', 'nabo', 'col'], gate: 's' },
   { x: 6.5, z: 50.2, w: 5.4, d: 4.4, crop: ['calabaza', 'col'], gate: 'w' },
+  ...HAMLET_GARDENS,
 ];
 
 // Objetos de fuera. w, d, h: choque. "turn" en cuartos de vuelta
@@ -101,6 +127,7 @@ export const YARD = [
   { type: 'trough', x: 2.6, z: 31.8, w: 0.6, d: 1.4, h: 0.55 },
   { type: 'hives', x: -23, z: 25.2, w: 0.7, d: 1.6, h: 1.1 },
   { type: 'beached', x: -20.6, z: 47, w: 1.7, d: 4.2, h: 0.8 }, // una barca del revés, a medio arreglar
+  ...HAMLET_YARD,
 ];
 
 // Embarcadero de Lago Hondo, al final del camino. La pasarela va de x0 a x1; top: altura de las tablas

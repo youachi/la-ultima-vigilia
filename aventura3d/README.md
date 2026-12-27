@@ -145,6 +145,17 @@ menos si lo robaron, lleno desde que se habla con la patrona del barco. Mientras
 y los cuervos giran encima. Si los vences y te acercas, te sigue: llévala andando a la aldea. No pasa junto a enemigos ni viaja por
 las hogueras. Son tres; en la aldea, cada una cura del todo una vez al día. Datos y reglas en [src/sim/flock.js](src/sim/flock.js).
 
+**Los caseríos.** Cuatro grupos de casas fuera de Halmar, con su camino, su corral y su gente: Los Rediles (ovejas), Tala Honda
+(leña), Las Albarradas (cerdos) y La Vaguada (vacas y gallinas). Casas en [src/sim/hamlets-data.js](src/sim/hamlets-data.js),
+vecinos en [src/sim/neighbors-data.js](src/sim/neighbors-data.js). Para añadir otro, basta con copiar uno de los que hay.
+
+**Los animales.** Con E se acarician; con la espada, el arco o las bombas se cazan, y dejan carne que cura. Los del monte (ciervo,
+conejo, zorro, pato) huyen: corriendo te notan de lejos, andando de más cerca y con lluvia menos. Si te quedas quieta un rato, se
+fían y vienen ellos. El jabalí rasca el suelo y embiste recto. Los de granja tienen dueño: matarlos se paga. A los perros y gatos
+no se les puede hacer daño, y un perro acariciado te sigue. Dos vecinas dan encargos: Rufina (tres jabalíes) y Nerea (acariciar
+seis animales distintos). Cómo es cada uno y dónde vive, en [src/sim/wildlife-data.js](src/sim/wildlife-data.js); cómo se
+porta, en [src/sim/wildlife.js](src/sim/wildlife.js); su forma, en `src/views/wildlife-models.js`.
+
 **Las velas.** Bram vende un candelero para la plaza. De noche, cada vela cuesta una moneda; con las diecinueve encendidas, los
 vecinos salen a velarlas con vosotros. La primera vez da un corazón y las demás cura. Se apagan al amanecer; las de esa noche
 van en la partida guardada. Reglas en [src/sim/vigil.js](src/sim/vigil.js), frases en `gossip-data.js` (`VIGILS`).
@@ -266,6 +277,7 @@ quedan en `tests/salida/`):
 | `node tests/navegador/velas.mjs` | el candelero de la plaza: de día, a medias, con la aldea velando y lo que cuesta dibujarlo |
 | `node tests/navegador/barco.mjs` | el barco de noche ante la costa, en el río, amarrado y zarpando; su patrona, las gaviotas y lo que cuesta dibujarlo |
 | `node tests/navegador/cabras.mjs` | las cabras: los cuervos de lejos, cercadas, siguiendo a Maren y en la aldea, y lo que cuesta dibujarlas (`fotos`: sin medir) |
+| `node tests/navegador/animales.mjs` | cada animal de cerca y en cada postura |
 | `node tests/navegador/gallinas.mjs` | las gallinas a cubierto cuando llueve, y el mando vibrando con un golpe |
 | `node tests/navegador/sereno.mjs` | el sereno de lejos, guiando y al llegar, y lo que cuesta dibujarlo (`lejos`: solo las fotos desde la aldea) |
 | `node tests/navegador/texturas.mjs` | que hojas y pinos llegan enteros a la tarjeta gráfica |
@@ -314,6 +326,10 @@ aventura3d/
 │   │   ├── memory.js         LOS RECUERDOS DE LOS JEFES: dónde están las velas, cuánto aprietan y las marcas
 │   │   ├── call.js           LOS AVISOS DEL GRUPO: qué se puede señalar, contestar y cada cuánto
 │   │   ├── ship.js           EL BARCO QUE VUELVE: rutas, horario, bocina y lo que dice su patrona
+│   │   ├── hamlets-data.js   LOS CASERÍOS COMO DATOS: casas, corrales y caminos de los cuatro
+│   │   ├── neighbors-data.js LOS VECINOS DE LOS CASERÍOS, y tres más de Halmar
+│   │   ├── wildlife-data.js  LOS ANIMALES COMO DATOS: cómo es cada uno y dónde vive
+│   │   ├── wildlife.js       cómo huyen, se fían, embisten, se acarician y se cazan
 │   │   ├── village-data.js   LA ALDEA COMO DATOS: casas, muebles, huertos y embarcadero
 │   │   ├── quests-data.js    LAS MISIONES COMO DATOS: historia y encargos
 │   │   ├── shop-data.js      LO QUE VENDE BRAM: precios y mejoras

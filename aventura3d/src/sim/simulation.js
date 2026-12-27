@@ -35,6 +35,7 @@ import { GossipState } from './gossip.js';
 import { SerenoState, doSereno } from './sereno.js';
 import { RaidState } from './raid.js';
 import { FlockState, doFlock } from './flock.js';
+import { WildlifeState, doPet } from './wildlife.js';
 import { RamState } from './ram.js';
 import { WeatherState } from './weather.js';
 import { wearsMantle, wrapMantle, strikeMantle, SHREDS } from './mantle.js';
@@ -45,7 +46,7 @@ import { call } from './call.js';
 import { interactionFor, REVIVE_DISTANCE } from './interactions.js';
 import { GOODS, SHOP, goodState, maxArrows, maxBombs } from './shop-data.js';
 import { noteFlag } from './notes-data.js';
-import { dialogFor, usualTalk, MAIN_QUEST, SIDE_QUESTS, CHART, met } from './quests-data.js';
+import { dialogFor, usualTalk, MAIN_QUEST, ALL_QUESTS, CHART, met } from './quests-data.js';
 
 const DROP_COIN = 0.4;
 const DROP_HEART = 0.2;
@@ -81,6 +82,7 @@ export class Simulation {
     this.sereno = new SerenoState();
     this.raid = new RaidState();
     this.flock = new FlockState();
+    this.wildlife = new WildlifeState(phys);
     this.ram = new RamState();
     this.weather = new WeatherState();
     this.vigil = new VigilState(save?.candles);
@@ -315,7 +317,7 @@ export class Simulation {
 
   interact(p) {
     const it = interactionFor(p, this);
-    if (!it || doChallenge(this, p, it) || doPlace(this, p, it) || doCamp(this, p, it) || doPoniente(this, p, it) || doSereno(this, p, it) || doShip(this, p, it) || doVigil(this, p, it) || doFlock(this, p, it) || doMemory(this, p, it)) return;
+    if (!it || doChallenge(this, p, it) || doPlace(this, p, it) || doCamp(this, p, it) || doPoniente(this, p, it) || doSereno(this, p, it) || doShip(this, p, it) || doVigil(this, p, it) || doFlock(this, p, it) || doMemory(this, p, it) || doPet(this, p, it)) return;
     switch (it.kind) {
       case 'talk': {
         const npc = this.npcs.find((n) => n.id === it.id);
@@ -393,6 +395,7 @@ export class Simulation {
     for (const n of this.npcs) n.spot = null;
     this.sereno.reset();
     this.flock.passTime(this);
+    this.wildlife.refresh(this);
     this.weather.reset();
     this.vigil.snuff(this);
     for (const s of this.spawns) if (s.enemy?.dead) s.deadT = ENEMY_RESPAWN;
@@ -438,7 +441,7 @@ export class Simulation {
       this.talked.add(id);
       this.progress++;
     }
-    const quest = SIDE_QUESTS.find((q) => q.id === p.talkQuest);
+    const quest = ALL_QUESTS.find((q) => q.id === p.talkQuest);
     p.talkQuest = null;
     if (quest && this.setFlag(quest.reward)) this.emit({ t: 'reward', p: p.id, text: quest.rewardText });
   }
@@ -466,6 +469,7 @@ export class Simulation {
     }
     if (inDungeon(p.pos.x)) { swordPoniente(this, p, reach); return this.echo(p); }
     this.challenges.sword(this, p, reach);
+    this.wildlife.strikeAll(this, (a) => a.pos.y < p.pos.y + 1.6 && a.pos.y + a.kind.height > p.pos.y - 0.6 && reach(a.pos.x, a.pos.z, a.kind.radius), dmg, p, p.hitThisSwing);
     return this.echo(p);
   }
 
@@ -479,6 +483,7 @@ export class Simulation {
       p.hitThisSwing.add(e);
       this.hitEnemy(e, this.swordDamage * ECHO.damage, p.pos.x, p.pos.z, 'sword', p, { echo: true });
     }
+    this.wildlife.strikeAll(this, (a) => Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) < ECHO.radius + a.kind.radius && Math.abs(a.pos.y - p.pos.y) < ECHO.height, this.swordDamage * ECHO.damage, p, p.hitThisSwing);
   }
 
   // counter: devuelve una esquiva perfecta; echo: es la onda del Anillo
@@ -574,6 +579,7 @@ export class Simulation {
     for (const e of this.enemies) {
       if (!e.dead && near(e.pos, BOMB.radius + e.radius) && Math.abs(e.pos.y - y) < 3.5) this.hitEnemy(e, BOMB.damage, x, z, 'bomb', this.players.get(s.by));
     }
+    this.wildlife.strikeAll(this, (a) => near(a.pos, BOMB.radius + a.kind.radius) && Math.abs(a.pos.y - y) < 3.5, BOMB.damage, this.players.get(s.by));
     // solo te hieren tus propias bombas: nadie puede fastidiar a un compañero
     const owner = this.players.get(s.by);
     if (owner && near(owner.pos, BOMB.radius * 0.7) && Math.abs(owner.pos.y - y) < 2) this.hurtPlayer(owner, 2, x, z, { why: 'polvora' });
@@ -649,7 +655,7 @@ export class Simulation {
           return;
         }
         if (arrowPoniente(this, pos, s.v)) { s.life = 0; return; }
-      } else if (this.challenges.arrow(this, pos)) { s.life = 0; return; }
+      } else if (this.challenges.arrow(this, pos) || this.wildlife.arrow(this, pos, this.arrowDamage, this.players.get(s.by))) { s.life = 0; return; }
     }
     if (this.phys.blocked(pos.x, pos.y, pos.z)) {
       s.life = 0;
@@ -759,6 +765,7 @@ export class Simulation {
     this.nextThing ??= 1;
     this.raid.giveUp(this);
     this.flock.repopulate(this);
+    this.wildlife.refresh(this);
     this.shots = [];
     this.pickups = [];
     this.spawns = [
@@ -858,7 +865,7 @@ export class Simulation {
         if (Math.hypot(p.pos.x - it.pos.x, p.pos.z - it.pos.z) > 1 || p.pos.y < it.pos.y - 1 || p.pos.y > it.pos.y + 1.6) continue;
         if (it.kind === 'heart' && it.renew && p.hp >= p.maxHp) continue; // no lo desperdicies
         if (it.kind === 'coin') this.addCoins(1);
-        else if (it.kind === 'heart') p.heal(2);
+        else if (it.kind === 'heart' || it.kind === 'meat') p.heal(2);
         else if (it.kind === 'light') this.setFlag(it.flag);
         this.emit({ t: 'pickup', p: p.id, kind: it.kind, ...(it.flag && { flag: it.flag }), x: it.pos.x, y: it.pos.y + 0.6, z: it.pos.z });
         if (it.mapId) {
@@ -888,6 +895,7 @@ export class Simulation {
     this.ram.step(dt, this);
     this.flock.step(dt, this);
     this.vigil.step(dt, this);
+    this.wildlife.step(dt, this);
     this.stepEnemies(dt);
     this.stepShots(dt);
     this.memory.step(dt, this);

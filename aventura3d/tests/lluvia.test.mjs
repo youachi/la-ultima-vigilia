@@ -14,6 +14,7 @@ import { TALK_DISTANCE, interactionFor } from '../src/sim/interactions.js';
 import { MEETINGS, CHATS, heardFlag } from '../src/sim/gossip-data.js';
 import { nextChat, dailyChat } from '../src/sim/gossip.js';
 import { dialogFor, usualTalk } from '../src/sim/quests-data.js';
+import { HAMLETS } from '../src/sim/hamlets-data.js';
 import { cleanSave } from '../src/sim/save-data.js';
 import { flourLeft } from '../src/village.js';
 
@@ -89,6 +90,7 @@ test('al empezar a llover van andando a cubierto, y al escampar vuelven', () => 
   for (const hours of [9, 12, 14, 16, 18.4]) {
     const { sim } = game(hours);
     sim.timeSpeed = 0;
+    for (const h of HAMLETS) sim.addPlayer({ name: h.id, pos: { x: h.x + 30, z: h.z + 30 } }); // alguien los ve andar
     const goTo = (rain) => {
       sim.weather.level = rain ? 1 : 0;
       const before = new Map(sim.npcs.map((n) => [n.id, { ...n.pos }]));

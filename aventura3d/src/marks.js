@@ -3,7 +3,7 @@
 // Dónde están: session.marks (id de jugador -> { x, z }). La propia se recuerda en el navegador (save.js)
 // para encontrarla al volver otro día.
 
-import { SIDE_QUESTS, sideState, sideSpots, sideProgress } from './sim/quests-data.js';
+import { ALL_QUESTS, sideState, sideSpots, sideProgress } from './sim/quests-data.js';
 import { loadMark, writeMark } from './save.js';
 
 const ARRIVED = 6;   // a esta distancia (m) de un sitio marcado, la marca se quita sola
@@ -25,7 +25,7 @@ export class Marks {
   restore(key) {
     this.key = key;
     const old = loadMark(key);
-    if (SIDE_QUESTS.some((q) => q.id === old?.quest)) this.follow(old.quest);
+    if (ALL_QUESTS.some((q) => q.id === old?.quest)) this.follow(old.quest);
     else if ([old?.x, old?.z].every((v) => Number.isFinite(v) && Math.abs(v) <= EDGE)) this.put(old);
   }
 
@@ -54,7 +54,7 @@ export class Marks {
   follow(id) {
     if (this.quest?.id === id) { this.put(null); return; }
     this.put(null);
-    this.quest = SIDE_QUESTS.find((q) => q.id === id) ?? null;
+    this.quest = ALL_QUESTS.find((q) => q.id === id) ?? null;
     this.update();
     this.remember();
   }

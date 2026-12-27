@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { WORLD } from './sim/world-data.js';
 import { HOUSES, FIRES, PIER, WALL_CHART } from './sim/village-data.js';
+import { HAMLETS } from './sim/hamlets-data.js';
 import { houseBase, houseAt, doorPoint, DOOR, DOOR_HEIGHT, FLOOR, WALL } from './sim/village.js';
 import { terrainHeight } from './sim/terrain.js';
 import { pbrMaterial } from './assets.js';
@@ -16,13 +17,13 @@ import { buildHouse } from './village-house.js';
 import { BUILD, STOCK } from './village-furniture.js';
 import { addYard, addPier, buildBoat } from './village-yard.js';
 import { createSmoke } from './smoke.js';
-import { Hens } from './hens.js';
 import { skipWhenHidden, still } from './views/asleep.js';
 import { createWallChart } from './views/wall-chart.js';
 
 const INSIDE_SEEN = 26;  // los muebles se dibujan a esta distancia de la casa, si la puerta deja verlos
 // Sacos del granero según las marcas del grupo: lo que queda de harina se ve
 export const flourLeft = (flags) => (flags.has('barco:hablado') ? 'lleno' : flags.has('aldea:saqueada') ? 'falta' : 'poco');
+const HAMLET_SEEN = 520; // un caserío más lejos que esto no se dibuja: la bruma ya se lo ha tragado
 const DOOR_OPENS = 2.6;  // la puerta se abre al acercarse alguien
 
 // Material PBR cuya textura se repite cada "meters" metros (para geometrías con UV en metros)
@@ -63,9 +64,15 @@ export function addVillage(scene, sets) {
   let wallChart = null; // la carta terminada (views/wall-chart.js)
   const stock = {}; // lo que hay en el granero en cada caso: solo se ve uno
 
+  // cada caserío, en un grupo: de lejos se esconde entero. Los de Halmar van sueltos
+  const towns = new Map(HAMLETS.map((t) => [t.id, skipWhenHidden(still(new THREE.Group()))]));
+  for (const g of towns.values()) scene.add(g);
+  const placeOf = (o) => towns.get(o.town) ?? scene;
+
   // ---------------- Casas ----------------
   const houses = HOUSES.map((h) => {
     const y = houseBase(h);
+    const scene = placeOf(h);
     const W = metric(WALLS[h.wall[0]][0], WALLS[h.wall[0]][1], { color: tint(WALLS[h.wall[0]][0], h.wall[1]) });
     const [set, meters, extra] = ROOFS[h.roof[0]];
     const R = metric(set, meters, { color: tint(set, h.roof[1]), roughness: 1, ...extra });
@@ -101,6 +108,11 @@ export function addVillage(scene, sets) {
   // ---------------- Fuera ----------------
   const spots = addYard(outside, M);
   scene.add(still(outside.build()));
+  const hamletLamps = HAMLETS.flatMap((t) => {
+    const lights = addYard(outside, M, t.id);
+    towns.get(t.id).add(still(outside.build()));
+    return lights;
+  });
   const pierLamps = addPier(outside, M);
   scene.add(still(outside.build()));
   const boats = PIER.boats.map((B, i) => {
@@ -112,9 +124,8 @@ export function addVillage(scene, sets) {
     scene.add(g);
     return { g, t: i * 2.1, size: B.mast ? 0.6 : 1 };
   });
-  for (const p of WORLD.props) if (p.type === 'sign') addSignText(scene, p);
+  for (const p of WORLD.props) if (p.type === 'sign') addSignText(placeOf(p), p);
   const smoke = createSmoke(scene, chimneys);
-  const hens = new Hens(scene, M.paint);
 
   // Luces: las farolas y UNA para los interiores, que está siempre en la casa que tengas más cerca
   // (cada luz de más la pagan todos los objetos de la isla)
@@ -139,12 +150,13 @@ export function addVillage(scene, sets) {
       M.glass.emissiveIntensity = 0.12 + n * 1.6;
       M.pane.emissiveIntensity = 0.95 - n * 0.9;
     },
-    showAll() { for (const s of houses) s.rooms.visible = true; for (const g of Object.values(stock)) g.visible = true; wallChart.showAll(); },
+    showAll() { for (const g of towns.values()) g.visible = true; for (const s of houses) s.rooms.visible = true; for (const g of Object.values(stock)) g.visible = true; wallChart.showAll(); },
     // people: posiciones de quienes abren puertas (jugadores y vecinos). session: la partida. rain: ¿caen gotas?
     update(dt, time, me, people, session, rain = false) {
       const left = flourLeft(session.flags);
       for (const k in stock) stock[k].visible = k === left;
       hearth.distance = 11;
+      for (const t of HAMLETS) towns.get(t.id).visible = Math.hypot(me.x - t.x, me.z - t.z) < HAMLET_SEEN;
       let best = null;
       let bestD = INSIDE_SEEN;
       for (const s of houses) {
@@ -165,7 +177,12 @@ export function addVillage(scene, sets) {
         const [x, y, z] = pierLamps[me.x > -52 ? 0 : 1];
         hearth.position.set(x, y, z);
         hearth.intensity = night * 8;
-      } else hearth.intensity = 0;
+      } else {
+        // en los caseríos, lo mismo: la única luz de verdad es la de la farola
+        const lamp = night > 0.05 && hamletLamps.find(([x, , z]) => Math.hypot(me.x - x, me.z - z) < 45);
+        if (lamp) { hearth.position.set(...lamp); hearth.distance = 16; }
+        hearth.intensity = lamp ? night * 9 : 0;
+      }
       for (const b of boats) {
         const t = time * 0.9 + b.t;
         b.g.position.y = Math.sin(t) * 0.05 * b.size;
@@ -173,7 +190,6 @@ export function addVillage(scene, sets) {
         b.g.rotation.x = Math.sin(t * 0.6) * 0.018 * b.size;
       }
       smoke.update(time, 1 - night);
-      hens.update(dt, me, rain);
     },
   };
 }

@@ -72,8 +72,18 @@ function getShared() {
     new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 5).translate(0, 0.28, 0), wood),
     new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6).translate(0, 0.35, 0), spark),
   );
+  // carne asada en su hueso
+  const meat = new THREE.Group();
+  const roast = new THREE.MeshStandardMaterial({ color: '#8a4526', roughness: 0.55 });
+  const bone = new THREE.MeshStandardMaterial({ color: '#e6dcc6', roughness: 0.7 });
+  meat.add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12).scale(1, 1.25, 0.9).translate(0, 0.06, 0), roast),
+    new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.3, 8).translate(0, -0.26, 0), bone),
+    new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6).translate(0.03, -0.41, 0), bone),
+    new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6).translate(-0.03, -0.41, 0), bone),
+  );
   shared = {
-    coin, bomb, arrow,
+    coin, bomb, arrow, meat,
     heart: new THREE.Mesh(heartGeo, red),
     light: new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 1), light),
     mist: mistBall(),

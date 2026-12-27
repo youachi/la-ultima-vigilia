@@ -22,6 +22,7 @@ const CATCH_UP = 3;        // órdenes atrasadas que se ejecutan por paso: el re
 const IDLE_TICKS = 24;     // sin noticias de un jugador durante este tiempo, se queda quieto
 const LOBBY_MINUTES = 20;
 const VIEW = 95;           // solo se envía lo que está a menos de esta distancia (m)
+const NPC_VIEW = 130;      // los vecinos se ven desde más lejos
 const EVENT_VIEW = 80;
 const LOOKS = 8;
 const MAP_EDGE = 700;      // las marcas del mapa no van más allá (m)
@@ -288,7 +289,12 @@ export class Room {
       msg.b = sim.dungeon.blocks.map((b) => [Math.round(b.x * 100) / 100, Math.round(b.z * 100) / 100]);
       msg.q = sim.dungeon.tide.encode();
       msg.l = sim.dungeon.lit.reduce((n, on, i) => n | (on ? 1 << i : 0), 0);
-    } else if (Math.hypot(x, z - 30) < 130) msg.n = sim.npcs.map(encodeNpc);
+    } else {
+      // los vecinos que tenga cerca, cada uno con su número
+      const folk = sim.npcs.flatMap((n, i) => (Math.hypot(n.pos.x - x, n.pos.z - z) < NPC_VIEW ? [[i, ...encodeNpc(n)]] : []));
+      if (folk.length) msg.n = folk;
+      if (sim.tick % (SNAPSHOT_EVERY * 2) === 0) msg.y = sim.wildlife.encode(x, z); // los animales, a mitad de ritmo: el dibujo suaviza
+    }
     // campanas y piedras: solo a quien esté por allí
     if (CHALLENGES.some((c) => (c.bells || c.stones) && Math.hypot(x - c.area.x, z - c.area.z) < VIEW)) msg.r = sim.challenges.encode();
     // el farol del sereno se ve desde mucho más lejos que lo demás

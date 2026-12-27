@@ -16,6 +16,7 @@ import { ponienteInteraction } from './poniente.js';
 import { serenoInteraction } from './sereno.js';
 import { shipInteraction } from './ship.js';
 import { vigilInteraction } from './vigil.js';
+import { petInteraction } from './wildlife.js';
 import { flockInteraction } from './flock.js';
 import { memoryInteraction, recalling } from './memory.js';
 
@@ -52,7 +53,7 @@ export function interactionFor(p, s) {
     for (const L of WORLD.lighthouses) {
       if (s.flags.has(L.ember) && !s.flags.has(L.flag) && near(p, L, L.r + 2.2)) return { kind: 'light', id: L.flag, label: 'Encender el faro' };
     }
-    return vigilInteraction(p, s) ?? serenoInteraction(p, s) ?? shipInteraction(p, s) ?? flockInteraction(p, s) ?? challengeInteraction(p, s) ?? placeInteraction(p, s) ?? campInteraction(p, s);
+    return vigilInteraction(p, s) ?? serenoInteraction(p, s) ?? shipInteraction(p, s) ?? flockInteraction(p, s) ?? challengeInteraction(p, s) ?? placeInteraction(p, s) ?? campInteraction(p, s) ?? petInteraction(p, s);
   }
 
   const crypt = cryptAt(p.pos.z);
