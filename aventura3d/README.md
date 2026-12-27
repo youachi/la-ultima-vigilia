@@ -101,8 +101,10 @@ En grupo los enemigos aguantan más, y quien cae puede ser reanimado durante 30 
 
 **Ya está publicado: https://la-ultima-vigilia-le3v.onrender.com** (en [Render](https://render.com), plan gratuito).
 
-Cada `git push` a `main` publica la versión nueva sola, en un par de minutos. Al hacerlo se cierran las
-partidas en línea abiertas (el progreso queda guardado), así que mejor subir cuando no juegue nadie.
+Para publicar cambios: `git push` y, en el panel de Render, **Manual Deploy → Deploy latest commit**. Tarda
+alrededor de un minuto y cierra las partidas en línea abiertas (el progreso queda guardado), así que mejor
+cuando no juegue nadie. Con solo el `git push` no cambia nada: Render lee el repositorio como público y
+GitHub no le avisa. Para que fuera automático habría que conectar la cuenta de GitHub en Render.
 
 Para publicarlo desde cero en otra cuenta, con el archivo `render.yaml` de la raíz:
 
