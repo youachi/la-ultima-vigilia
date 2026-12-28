@@ -204,3 +204,16 @@ prueba). `npm test`: 86 de 86.
   campos 4,2 y 4,7 · bosque 3,9 y 3,7 · Los Rediles 5,1 y 5,1 · La Vaguada 3,7 y 3,9 · Las Eras 3,7 y 5,5 · Los Salgueros
   3,8 y 6,4 · El Portazgo 4,2 y 4,2. Carga: de 6,0 a 5,2 s.
 - Sin probar: un ordenador modesto, y personas de verdad jugando con la mochila.
+
+## Animaciones: jefes, combate y apertura (27-12-2026)
+
+- El Extinto y La Celadora tienen escena al despertar y al caer (se saltan con una tecla; en línea no quitan el control).
+  La primera vez tardan 3,2 s en levantarse; en los reintentos, 1,6 como antes.
+- Cada enemigo cae a su manera (antes desaparecían en una nube) y se tambalea al recibir un golpe. Maren se inclina al correr
+  y mete el cuerpo en los espadazos. La apertura pasa a ocho planos, unos 50 s. El formato en línea no cambia.
+- Pruebas: 390 (`tests/animaciones.test.mjs`, 8 nuevas). Dos fallan de vez en cuando por azar, también en la versión anterior o
+  con código que no se ha tocado: la del perro en `animales` (un 6 %) y la de mensajes tirados en `online` (con el equipo cargado).
+  `retos-online` tarda más de un minuto.
+- Rendimiento: con el equipo ocupado en otras cosas las medidas del navegador no son fiables. El coste de procesador por
+  fotograma, sin dibujar, es el mismo (aldea 0,29 y 0,27 ms · pelea con El Extinto 0,15 y 0,16). Repetir `perfil.mjs` y
+  `extinto.mjs` con el equipo libre.

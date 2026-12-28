@@ -83,9 +83,9 @@ export class Sira extends Enemy {
         if (target && dist < 15) this.wake(sim);
         break;
       case 'roar':
-        if (this.modeT < dt * 1.5) sim.emit({ t: 'roar', boss: 'sira', phase: this.phase, x: this.pos.x, y: F + 2, z: this.pos.z });
+        if (this.modeT < dt * 1.5) sim.emit({ t: 'roar', id: this.id, long: this.long, boss: 'sira', phase: this.phase, x: this.pos.x, y: F + 2, z: this.pos.z });
         if (target) this.turnTowards(this.angleTo(target.pos), dt, 5);
-        if (this.modeT > 1.6) { this.setMode('hover'); this.veil = 1; }
+        if (this.modeT > this.roarTime) { this.long = false; this.setMode('hover'); this.veil = 1; }
         break;
       case 'hover': // flota hacia quien tenga más cerca
         if (!target) break;

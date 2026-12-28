@@ -7,6 +7,7 @@ import { ITEMS } from '../sim/player.js';
 import { LOOKS } from '../looks.js';
 import { textSprite } from './text-sprite.js';
 import { SwordTrail } from './sword-trail.js';
+import { Springs, bump, clamp } from './motion.js';
 
 const READY = 5; // segundos que sigue con la espada en la mano después del último peligro
 
@@ -40,6 +41,9 @@ export class PlayerView {
     this.pointT = 0;     // señalando algo a los demás
     this.counterT = 0;   // acaba de hacer una esquiva perfecta: la estela sale dorada
     this.trail = new SwordTrail(scene);
+    this.model.root.rotation.order = 'YXZ'; // primero hacia dónde mira y luego cuánto se inclina
+    this.lean = new Springs();
+    this.last = null;    // cómo iba en el fotograma anterior
   }
 
   get root() { return this.model.root; }
@@ -76,6 +80,7 @@ export class PlayerView {
       attack, combo: p.combo ?? 0, roll, hurt: this.hurtT > 0, dead: p.dead || p.down > 0,
       armed, aim: this.bow.visible, pushing: !!p.pushT && p.pushT > 0.05, talking: false, pointing: this.pointT > 0,
     });
+    if (this.model.realistic) this.leanBody(dt, p, attack, roll);
     // la figura sencilla (sin esqueleto) se tumba girándola entera
     if (!this.model.realistic) {
       if (p.dead || p.down > 0) root.rotateX(Math.PI / 2 * 0.95);
@@ -88,7 +93,28 @@ export class PlayerView {
     if (!this.own) this.updateTag(p);
   }
 
-  hurt() { this.hurtT = 0.4; }
+  // El peso del cuerpo: se inclina en las curvas, se echa adelante al arrancar y atrás al frenar, carga el
+  // espadazo con el cuerpo y se dobla al recibir un golpe
+  leanBody(dt, p, attack, roll) {
+    const was = this.last ?? { facing: p.facing, speed: p.speed };
+    this.last = { facing: p.facing, speed: p.speed };
+    const turned = Math.atan2(Math.sin(p.facing - was.facing), Math.cos(p.facing - was.facing));
+    const steady = p.onGround && !p.dead && !(p.down > 0) && roll < 0 && attack < 0 && !p.swimming;
+    const h = Math.max(dt, 1 / 240);
+    const side = steady ? clamp((turned / h) * 0.03, -1, 1) * Math.min(1, p.speed / 6) * 0.24 : 0;
+    const push = steady ? clamp((p.speed - was.speed) / h / 45, -1, 1) * 0.16 + Math.min(1, p.speed / 8) * 0.05 : 0;
+    const heavy = p.combo === 2 ? 1.5 : 1;
+    const strike = attack < 0 ? 0 : (bump(attack, 0, 0.3) * -0.09 + bump(attack, 0.26, 0.85) * 0.2) * heavy;
+    const { lean, root } = this;
+    root.rotation.z = lean.to('z', side, dt, 9, 0.7);
+    root.rotation.x = -lean.to('x', push + strike, dt, attack >= 0 ? 24 : 10, 0.7);
+  }
+
+  hurt() {
+    this.hurtT = 0.4;
+    this.lean.kick('x', -3.4);
+    this.lean.kick('z', (Math.random() - 0.5) * 3);
+  }
   point() { this.pointT = 0.9; }
 
   // Nombre flotante sobre los compañeros (con aviso si han caído)

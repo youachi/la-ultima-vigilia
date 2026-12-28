@@ -134,9 +134,10 @@ export function createBoatView(scene, hearth, fogColor) {
       bank.position.set(at.x, WATER_LEVEL, at.z);
       bank.material.uniforms.uTime.value = time;
       root.position.set(at.x + at.drift[0] * t, WATER_LEVEL + 0.02 + Math.sin(time * 0.9) * 0.1, at.z + at.drift[1] * t);
-      root.rotation.set(Math.sin(time * 0.75 + 1) * 0.085, at.turn + Math.sin(time * 0.31) * 0.05, Math.sin(time * 0.62) * 0.04);
+      const roll = at.roll ?? 1;
+      root.rotation.set(Math.sin(time * 0.75 + 1) * 0.085 * roll, at.turn + Math.sin(time * 0.31) * 0.05, Math.sin(time * 0.62) * 0.04 * roll);
       lamp.rotation.set(Math.sin(time * 1.35) * 0.32, 0, Math.sin(time * 1.1 + 2) * 0.16);
-      const flick = 0.9 + 0.1 * Math.sin(time * 13) * Math.sin(time * 7.3);
+      const flick = (0.9 + 0.1 * Math.sin(time * 13) * Math.sin(time * 7.3)) * (at.lamp?.(t) ?? 1);
       light(flick);
       // la única luz suelta de la isla (la de las casas y hogueras) se presta al farol
       root.updateMatrixWorld(true);

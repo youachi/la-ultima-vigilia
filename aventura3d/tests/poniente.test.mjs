@@ -291,7 +291,7 @@ test('la onda de la Celadora golpea cuando llega: de cerca antes que de lejos, y
     return null;
   };
   g.place(2000, 117);
-  g.run(2.5, () => { p.hp = p.maxHp; });
+  g.run(4.2, () => { p.hp = p.maxHp; }); // se levanta en ENTRANCE segundos y nadie le pega a quien la mira
   const [near, far] = [wave(2), wave(5)];
   assert.ok(near < 0.25 && far > 0.3 && far < 0.45, `${near} ${far}`);
   assert.equal(wave(7), null);

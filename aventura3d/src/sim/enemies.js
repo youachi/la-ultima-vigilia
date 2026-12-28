@@ -11,6 +11,7 @@ import { shortestAngle } from './player.js';
 import { inDungeon } from './dungeon-data.js';
 
 export const HIT_FLASH = 0.3;
+export const ENTRANCE = 3.2;  // segundos que tarda un jefe en levantarse la primera vez
 export const WAVE_TIME = 0.4; // lo que tarda en abrirse una onda (lo mismo que el anillo que se ve, ver 'slam' en game.js)
 const WAVE_HEIGHT = 0.45;     // con los pies por encima, pasa por debajo
 
@@ -65,8 +66,15 @@ export class Enemy {
   wake(sim, tougher = 1) {
     this.scaleHp(sim.difficulty(0.6) * tougher);
     this.hp = this.maxHp;
+    // la primera vez que se le ve se levanta despacio (la cámara lo presenta, ver scene-camera.js). En los
+    // reintentos y en los recuerdos, que van a contrarreloj, no hace esperar
+    this.long = !this.met && !this.recalled;
+    this.met = true;
     this.setMode('roar');
   }
+
+  // Segundos que dura el rugido, en los que no hace nada
+  get roarTime() { return this.long ? ENTRANCE : 1.6; }
 
   // Mientras destella, quien le dio no puede darle otra vez. Sus compañeros sí: si no, cuatro
   // pegando a la vez harían el mismo daño que uno, contra un enemigo con más vida.

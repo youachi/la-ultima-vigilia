@@ -53,6 +53,9 @@ import { mainStep, lastStep } from './sim/quests-data.js';
 import { MEMORIES, MEMORY_COINS, clock, recalling } from './sim/memory.js';
 import { LocalSession } from './local-session.js';
 import { SessionView, CALM } from './views/session-view.js';
+import { SceneCamera } from './scene-camera.js';
+import { BOSS_SCENES } from './boss-scenes.js';
+import { CREATURE_FX } from './creature-fx.js';
 import { Effects } from './effects.js';
 import { CameraRig } from './camera.js';
 import { Dialogue } from './dialogue.js';
@@ -94,6 +97,10 @@ export class Game {
     this.effects = new Effects(scene);
     this.cameraRig = new CameraRig(camera, world.phys);
     this.view = new SessionView(scene, NPCS, (o) => world.atmosphere?.patchScene(o));
+    this.view.onFx = (what, x, y, z, power) => {
+      const d = Math.hypot(x - this.player.pos.x, z - this.player.pos.z);
+      if (d < 45) CREATURE_FX[what](this, x, y, z, power, 1 / (1 + (d / HEAR) ** 2));
+    };
     this.dialogue = new Dialogue(sfx);
     this.lockMark = this.createLockMark();
     this.time = 0;
@@ -112,7 +119,9 @@ export class Game {
     this.intro = new Film(SHOTS);
     this.titleFilm = new Film(TITLE_SHOTS, { loop: true });
     this.talkCamera = new TalkCamera(world.phys);
+    this.sceneCamera = new SceneCamera(world.phys);
     this.fov = camera.fov;
+    this.cardSoon = null;   // un cartel que espera: { t, what: [título, texto] }
     this.hitStop = 0;       // pausa brevísima al acertar un golpe: se nota el impacto
     this.inside = null;     // ¿estamos en la cripta?
     this.rained = 0;        // cuánto llovía en la imagen anterior
@@ -171,6 +180,10 @@ export class Game {
     this.view.reset();
     this.effects.clear();
     this.cameraRig.phys = session.phys;
+    if (this.sceneCamera) this.sceneCamera.phys = session.phys;
+    this.sceneCamera?.clear();
+    this.cardSoon = null;
+    ui.setFilming(false);
     this.cameraRig.smooth = null;
     this.lockId = null;
     this.slowT = 0;
@@ -320,12 +333,13 @@ export class Game {
     this.stateT += dt;
     this.view.remember(session);
 
+    this.updateScene(dt);
     const playing = this.state === 'play';
     if (this.film === this.titleFilm) this.titleFilm.update(dt);
     this.updateState(dt);
     if (this.session !== session) { input.endStep(); return; } // acaba de empezar otra partida
 
-    if (session.online || playing) session.update(this.slowed(dt), playing ? this.cheats.before(this.command(dt)) : this.idleCommand());
+    if (session.online || playing) session.update(this.slowed(dt), playing && !this.watching ? this.cheats.before(this.command(dt)) : this.idleCommand());
     else session.idle(dt);
     if (playing) this.cheats.after(dt);
     for (const e of session.takeEvents()) this.onEvent(e);
@@ -337,6 +351,32 @@ export class Game {
 
     if (playing) this.afterStep(dt);
     input.endStep();
+  }
+
+  // ¿Está Maren quieta mirando una escena? En línea no se para nadie: el tiempo es de todos
+  get watching() { return this.sceneCamera.on && !this.session.online; }
+
+  // Un jefe despierta o cae: lo enseña la cámara. what: 'wake' | 'fall'; at: dónde está; light: adonde vuelve su ascua
+  startScene(id, what, at, light = null) {
+    const { player: p } = this;
+    if (this.state !== 'play' || Math.hypot(at.x - p.pos.x, at.z - p.pos.z) > 32 || p.dead || p.down > 0) return false;
+    const angle = Math.atan2(p.pos.x - at.x, p.pos.z - at.z);
+    this.sceneCamera.start(BOSS_SCENES[id][what], at, angle, light);
+    if (!this.session.online) {
+      this.input.yaw = p.facing = angle; // al volver, el jefe sigue delante
+      p.calm = Math.max(p.calm ?? 0, BOSS_SCENES[id][what].seconds + 0.4); // nadie le pega mientras mira
+    }
+    ui.setFilming(true, !this.session.online);
+    return true;
+  }
+
+  updateScene(dt) {
+    const { sceneCamera, input } = this;
+    if (!sceneCamera.on) return;
+    const skip = !this.session.online && sceneCamera.t > 0.5 && ['start', 'interact', 'attack', 'jump', 'menu', 'roll'].some((a) => input.wasPressed(a));
+    for (const c of sceneCamera.update(dt)) ui.showSceneCard(c.name, c.text, Math.max(1, sceneCamera.left - 0.35));
+    if (skip || this.state !== 'play') { sceneCamera.stop(); ui.hideSceneCard(); input.endStep(); }
+    if (!sceneCamera.on) ui.setFilming(false);
   }
 
   // Tras una esquiva perfecta los enemigos van despacio y tú no. En línea el tiempo es de todos
@@ -357,6 +397,29 @@ export class Game {
       if (c.bars) ui.openBars();
     }
     this.actMaren(dt);
+  }
+
+  // Coloca lo que sale en el plano: vecinos, la criatura y desde dónde se mira. Los vecinos vuelven a su sitio después
+  setStage() {
+    const { film, view } = this;
+    view.eye = film?.floor !== undefined ? this.camera.position : null;
+    view.puppet = film?.puppet ?? null;
+    view.bare = !!film?.cast;
+    if (view.puppet) for (const [id, v] of view.enemies) if (this.enemies.find((e) => e.id === id)?.type === view.puppet.type) v.entrance = true;
+    const cast = this.state === 'intro' ? film.cast : null;
+    if (this.placed && this.placed.cast !== cast) {
+      for (const { n, pos, facing } of this.placed.list) { Object.assign(n.pos, pos); n.facing = facing; }
+      this.placed = null;
+    }
+    if (!cast) return;
+    this.placed ??= { cast, list: cast.map((c) => this.npcs.find((n) => n.id === c.id)).filter(Boolean).map((n) => ({ n, pos: { ...n.pos }, facing: n.facing })) };
+    for (const { n } of this.placed.list) {
+      const c = cast.find((q) => q.id === n.id);
+      Object.assign(n.pos, { x: c.x, y: this.session.phys.standAt(c.x, c.z), z: c.z });
+      n.facing = c.facing;
+      n.speed = 0;
+      n.speaking = !!c.talks;
+    }
   }
 
   // En la apertura, Maren no la mueve el jugador sino la escena
@@ -605,6 +668,7 @@ export class Game {
 
   afterStep(dt) {
     const p = this.player;
+    if (this.cardSoon && (this.cardSoon.t -= dt) <= 0) { ui.showCard(...this.cardSoon.what); this.cardSoon = null; }
     this.updateSave(dt);
     this.hints.update(dt, mainStep(this.session) ?? this.last(), inDungeon(p.pos.x) ? null : challengeStatus(p.pos, this.session)?.id);
 
@@ -635,9 +699,9 @@ export class Game {
   }
 
   // Una sacudida (0..1): tiembla la cámara y vibra el mando
-  jolt(amount) {
+  jolt(amount, rumble = true) {
     this.cameraRig.shake(amount);
-    this.input.rumble?.(amount);
+    if (rumble) this.input.rumble?.(amount);
   }
 
   // ---------------- Sucesos de la partida: sonidos, chispas y avisos ----------------
@@ -862,7 +926,7 @@ export class Game {
       case 'elitedead':
         sfx.boom(0.5);
         this.jolt(0.7);
-        ui.showCard(`${ELITES[e.id].name} ha caído`, `${ELITES[e.id].text} Había ${ELITES[e.id].coins} monedas entre sus restos.`);
+        this.cardSoon = { t: 1.9, what: [`${ELITES[e.id].name} ha caído`, `${ELITES[e.id].text} Había ${ELITES[e.id].coins} monedas entre sus restos.`] }; // cuando ya ha caído
         break;
       // ---- retos de la isla ----
       case 'bell': sfx.bell(e.i, Math.max(v, 0.35)); effects.ring(e.x, e.y, e.z, 2.4, '#ffd98a', 0.6, 0.7); effects.sparkle(e.x, e.y, e.z, '#ffd98a', 10); break;
@@ -891,7 +955,12 @@ export class Game {
       case 'travel': if (e.p === me.id) { sfx.stairs(); ui.fade(); this.cameraRig.smooth = null; this.lockId = null; } break;
       case 'hit':
         (e.counter ? sfx.counter : e.heavy ? sfx.heavy : sfx.hit)(v);
-        effects.hit(e.x, e.y, e.z, e.heavy, awayFrom(this.session.players.get(e.p)?.pos, e));
+        {
+          const away = awayFrom(this.session.players.get(e.p)?.pos, e);
+          effects.hit(e.x, e.y, e.z, e.heavy, away);
+          const foe = e.animal ? null : this.view.enemies.get(e.id);
+          if (foe && away !== null) { foe.away = away; foe.knock(away, foe.heavyBody ? 0.22 : e.heavy || e.counter ? 1 : 0.6); }
+        }
         if (e.counter) {
           effects.ring(e.x, e.y - 0.4, e.z, 2.6, '#ffb84a', 0.35, 0.9);
           const view = this.view.players.get(e.p);
@@ -957,11 +1026,21 @@ export class Game {
         else if (mine && e.kind === 'perro') ui.toast('El perro se viene contigo un rato.', 3500);
         break;
       }
-      case 'kill': sfx.enemyDie(v); effects.puff(e.x, e.y, e.z); break;
+      case 'kill': {
+        const view = this.view.enemies.get(e.id);
+        const crypt = D.crypts.find((c) => c.boss.type === e.kind);
+        const home = crypt && !this.session.memory.now && !this.session.flags.has(crypt.ember) ? { x: crypt.boss.x, y: D.floor + 1.3, z: crypt.boss.z } : null;
+        const ground = Math.min(e.y, this.session.phys.groundAt(e.x, e.z, e.y + 0.3));
+        sfx.enemyDie(v);
+        if (!this.view.die(e.id, e.kind, { ground, away: view?.away, home })) effects.puff(e.x, e.y, e.z);
+        const scene = home && this.startScene(e.kind, 'fall', { x: e.x, y: D.floor, z: e.z }, home);
+        if (!scene && (e.kind in ELITES || crypt)) this.hitStop = 0.2; // el golpe final se nota
+        break;
+      }
       case 'bossdead': {
         sfx.boom(0.6); sfx.light();
         const at = D.crypts.find((c) => c.boss.type === e.id).boss;
-        if (e.id === 'boss') effects.boom(at.x, D.floor + 1, at.z);
+        if (this.sceneCamera.on) break; // lo cuenta la escena
         effects.sparkle(at.x, D.floor + 1.5, at.z, '#ffe3a0', 40);
         this.jolt(1);
         ui.showBanner(e.id === 'boss' ? 'El Extinto ha caído' : 'La guardia de Sira ha terminado');
@@ -995,7 +1074,12 @@ export class Game {
       case 'gleam': sfx.solved(Math.max(v, 0.6)); effects.sparkle(e.x, e.y, e.z, '#ffe3a0', 36); ui.showBanner('La luz ha llegado'); break;
       case 'lens': sfx.light(); effects.sparkle(e.x, e.y, e.z, '#ffe3a0', 16); break;
       case 'revealed': sfx.echo(1); effects.sparkle(e.x, e.y, e.z, '#ffe3a0', 30); this.jolt(0.4); break;
-      case 'spit': sfx.spit(v); break;
+      case 'spit': { // El Extinto da un respingo al escupir
+        sfx.spit(v);
+        const boss = this.enemies.find((q) => q.type === 'boss' && q.mode === 'hover' && Math.hypot(q.pos.x - e.x, q.pos.z - e.z) < 2);
+        this.view.enemies.get(boss?.id)?.recoil?.();
+        break;
+      }
       case 'pop': sfx.pop(v); effects.sparkle(e.x, e.y, e.z, '#c7b8dc', 6); break;
       case 'thud': sfx.thud(v); effects.sparkle(e.x, e.y, e.z, '#e8dcc4', 3); break;
       case 'boom': sfx.boom(v); effects.boom(e.x, e.y, e.z); this.jolt(0.9 * v); break;
@@ -1015,7 +1099,15 @@ export class Game {
       case 'quest': sfx.quest(); ui.questChanged(); break;
       case 'ending': this.startEnding(e.flag); break;
       case 'chart': if (!e.again || e.p === me.id) this.openChart(); break;
-      case 'roar': sfx.roar(1); this.jolt(0.8); if (e.phase === 1) ui.showBanner(BOSSES[e.boss ?? 'boss']); break;
+      case 'roar': { // el rugido suena cuando el dibujo abre la boca (creature-fx.js)
+        const view = this.view.enemies.get(e.id);
+        if (view) view.entrance = !!e.long;
+        else { sfx.roar(1); this.jolt(0.8); }
+        const id = e.boss ?? 'boss';
+        if (e.long && this.startScene(id, 'wake', { x: e.x, y: D.floor, z: e.z })) break;
+        if (e.phase === 1) ui.showBanner(BOSSES[id]);
+        break;
+      }
       case 'slam': sfx.boom(0.8 * v); effects.wave(e.x, e.y, e.z, e.r, '#ffd98a', WAVE_TIME); effects.dust(e.x, e.y, e.z, 24); this.jolt(0.8 * v); break;
       case 'charge': sfx.charge(v); break;
       case 'puff': effects.puff(e.x, e.y, e.z); break;
@@ -1126,6 +1218,7 @@ export class Game {
   // alpha (0..1): cuánto del siguiente paso ha pasado ya (ver views/session-view.js)
   draw(dt, alpha = 1) {
     const { session, input, player: p, world, cameraRig } = this;
+    this.setStage();
     this.view.update(dt, session, alpha);
     const armed = !!this.view.players.get(p.id)?.model.sword?.visible;
     if (armed && !this.armed && this.state === 'play') this.sfx.draw(); // desenvaina
@@ -1134,12 +1227,12 @@ export class Game {
     const at = this.view.players.get(p.id)?.root.position ?? p.pos;
 
     // dentro de la cripta se esconde la isla entera, y al revés
-    const inside = inDungeon(p.pos.x);
+    const inside = this.film ? this.film.floor !== undefined : inDungeon(p.pos.x);
     if (inside !== this.inside) {
       this.inside = inside;
       world.setInside(inside);
     }
-    world.dungeon?.update(dt, this.time, session, p.pos);
+    world.dungeon?.update(dt, this.time, session, inside && this.film ? this.camera.position : p.pos);
     if (!inside) {
       world.challenges?.update(dt, this.time, session, p.pos);
       world.places?.update(dt, session, p.pos);
@@ -1175,6 +1268,7 @@ export class Game {
     }
     if (this.state !== 'dialog') this.talkCamera.stop();
     this.talkCamera.apply(dt, this.camera, at, this.dialogue.index ?? 0, this.fov + this.cameraRig.inside * INDOOR_FOV);
+    if (!film && this.state !== 'ending') this.sceneCamera.apply(dt, this.camera, this.fov);
     film?.place(this.camera, cameraRig.look, this.fov);
     world.extraFog = film ? film.fog : this.cheats.clear ? 0.08 : 1;
     this.focus = film ? this.camera.position : p.pos; // lo que rodea la hierba nítida

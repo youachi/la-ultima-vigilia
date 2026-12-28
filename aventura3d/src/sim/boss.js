@@ -97,9 +97,9 @@ export class Boss extends Enemy {
         if (target && dist < 12) this.wake(sim);
         break;
       case 'roar': // ruge al despertar y en cada cambio de fase: respiro para el jugador
-        if (this.modeT < dt * 1.5) sim.emit({ t: 'roar', phase: this.phase, x: this.pos.x, y: this.pos.y + 2, z: this.pos.z });
+        if (this.modeT < dt * 1.5) sim.emit({ t: 'roar', id: this.id, long: this.long, phase: this.phase, x: this.pos.x, y: this.pos.y + 2, z: this.pos.z });
         if (target) this.turnTowards(this.angleTo(target.pos), dt, 5);
-        if (this.modeT > 1.6) this.setMode(this.phase === 2 ? 'hover' : 'chase');
+        if (this.modeT > this.roarTime) { this.long = false; this.setMode(this.phase === 2 ? 'hover' : 'chase'); }
         break;
       case 'chase':
         if (!target) break;

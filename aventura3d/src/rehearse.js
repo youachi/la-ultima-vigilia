@@ -6,7 +6,7 @@
 const $ = (id) => document.getElementById(id);
 const FRAMES = 3; // imágenes que dura cada escena: con una sola, a veces no llega a pintarse
 // Los que aún no dicen nada: sin letras no se pinta ni su sombra ni su desenfoque
-const WORDS = ['banner', 'toast', 'overheard-text', 'card-title', 'card-text', 'prompt-text', 'dialog-name', 'dialog-text', 'marker-text', 'mark-0-text', 'call-0-text', 'quest-help', 'intro-text'];
+const WORDS = ['banner', 'toast', 'overheard-text', 'card-title', 'card-text', 'prompt-text', 'dialog-name', 'dialog-text', 'marker-text', 'mark-0-text', 'call-0-text', 'quest-help', 'intro-text', 'scene-name', 'scene-text'];
 // Los carteles y las letras de la apertura entran desenfocados (hasta 7 px), y cada grado de desenfoque lleva su programa
 const BLURS = Array.from({ length: 28 }, (_, i) => (i + 1) / 4);
 
@@ -16,6 +16,7 @@ const SCENES = [
   { show: ['hud', 'foe', 'dialog'], on: { hearts: 'low', 'damage-flash': 'show', card: 'show', quest: 'show' } },
   { show: ['intro-screen'], on: { 'intro-title': 'show' }, opaque: ['film-veil'] },
   { show: ['pause-screen'], on: { fade: 'show' } },
+  { show: [], on: { 'scene-bars': 'on', 'scene-card': 'show' } },
 ];
 
 const frame = () => new Promise((done) => {

@@ -3,8 +3,10 @@
 
 import * as THREE from 'three';
 import { EnemyView, lumpy, shade, mat, mesh, eye } from './enemy-parts.js';
+import { Springs, between, clamp } from './motion.js';
 
-const ease = (dt, k) => 1 - Math.exp(-dt * k);
+const LONG = { scream: 1.55, end: 2.85 };  // al despertar: cuándo grita y cuándo acaba
+const SHORT = { scream: 0.35, end: 1.3 };  // y en los cambios de fase
 
 export class SiraView extends EnemyView {
   constructor(scene) {
@@ -92,30 +94,62 @@ export class SiraView extends EnemyView {
     this.veil.castShadow = false;
     this.root.add(this.veil);
     this.veilRest = Float32Array.from(this.veil.geometry.attributes.position.array);
-    this.open = 0;
+    this.heavyBody = true; // un espadazo casi no la mueve
+    this.s = new Springs();
+    this.entrance = false; // lo pone la partida cuando despierta de verdad (game.js)
+    this.mode = '';
+  }
+
+  // Lo que pasa justo al cambiar de una cosa a otra
+  changed(e) {
+    const was = this.mode;
+    this.mode = e.mode;
+    this.roared = false;
+    if (was === 'roar') this.entrance = false;
+    if (was === 'aim' && e.mode === 'hover') this.s.kick('throw', 15); // suelta la niebla con todo el cuerpo
+    if (e.mode === 'dazed') this.s.kick('open', 5);
+    if (was === 'blink') this.fx('drops', 0, 0.6, 0, 0.8);
   }
 
   pose(dt, e) {
     const { t } = this;
-    const go = (key, want, k) => { this[key] = (this[key] ?? 0) + (want - (this[key] ?? 0)) * ease(dt, k); return this[key]; };
-    const open = go('open', e.mode === 'dazed' ? 1 : 0, 8);
-    const up = go('up', e.mode === 'windup' ? Math.min(1, e.modeT / 0.5) : e.mode === 'roar' ? 0.8 : 0, e.mode === 'slam' ? 30 : 8);
-    const cast = go('cast', e.mode === 'aim' ? 1 : 0, 9);
-    const sunk = go('sunk', e.mode === 'blink' ? 1 : 0, 9);
-    this.body.position.y = 0.16 + Math.sin(t * 1.3) * 0.07 + up * 0.55 - sunk * 2.9 - open * 0.16;
-    this.body.rotation.x = -open * 0.22 + up * 0.1;
-    this.body.rotation.z = Math.sin(t * 0.9) * 0.03 + (e.mode === 'dazed' ? Math.sin(t * 3) * 0.04 : 0);
-    this.head.rotation.set(open * 0.45 - up * 0.3 + (e.mode === 'sleep' ? -0.45 : 0), Math.sin(t * 0.5) * 0.1, Math.sin(t * 0.7) * 0.05);
-    this.locks.forEach((l, i) => { l.rotation.x = -0.42 - Math.sin(t * 1.4 + i * 0.8) * 0.16 - up * 0.9; l.rotation.z = Math.sin(t * 1.1 + i) * 0.12; });
-    // brazos: guardan el ascua; en alto para golpear; abiertos cuando la luz la alcanza
-    for (const { arm, fore, s } of this.arms) {
-      arm.rotation.x = 0.55 + up * 2.1 + cast * 0.75 - open * 0.6;
-      arm.rotation.z = s * (0.05 + open * 0.9 + up * 0.35 + cast * 0.25);
-      fore.rotation.x = 0.95 - up * 0.7 - cast * 0.6 - open * 0.6;
-      fore.rotation.z = -s * 0.42 * (1 - open) * (1 - up);
+    if (e.mode !== this.mode) this.changed(e);
+    const { s } = this;
+    const m = e.modeT;
+    const at = this.entrance ? LONG : SHORT;
+    const roar = e.mode === 'roar';
+    const scream = roar && m >= at.scream && m < at.end;
+    if (scream && !this.roared) { this.roared = true; this.fx('roar', 0, 2, -0.3, e.phase); this.fx('drops', 0, 1.3, 0, 1.2); }
+    const rising = roar ? between(m, 0, at.scream) : 1;
+    const wind = e.mode === 'windup';
+    const drop = wind ? between(m, 0.74, 0.92) : 0; // en el último momento, se deja caer con todo
+    // up: se alza · open: la luz la alcanza · cast: junta niebla · sunk: bajo el agua · hug: encogida sobre el ascua
+    const open = s.to('open', e.mode === 'dazed' ? 1 : 0, dt, 9, 0.6);
+    const up = s.to('up', wind ? between(m, 0, 0.5) * 1.05 - drop * 0.8 : scream ? 0.42 : e.mode === 'slam' ? -0.45 : 0, dt, e.mode === 'slam' ? 28 : 11, 0.5);
+    const cast = s.to('cast', e.mode === 'aim' ? 1 : 0, dt, 10, 0.6);
+    const throwing = s.to('throw', 0, dt, 9, 0.7);
+    const sunk = s.to('sunk', e.mode === 'blink' ? 1 : 0, dt, 9, e.mode === 'blink' ? 1 : 0.5);
+    const hug = s.to('hug', e.mode === 'sleep' ? 1 : roar ? 1 - rising : 0, dt, 7, 0.8);
+    const lean = s.to('lean', e.mode === 'hover' && e.speed > 0.3 ? -0.2 : 0, dt, 5, 0.6); // se echa hacia quien persigue
+    const spin = e.mode === 'blink' ? between(m, 0, 0.45) * 5 : 0; // se hunde girando, como en un remolino
+    const quake = scream ? 0.03 : 0;
+    const cry = s.to('cry', scream ? 1 : 0, dt, 12, 0.45); // brazos abiertos de par en par y la cara al techo
+    this.body.position.set(Math.sin(t * 57) * quake, 0.16 + Math.sin(t * 1.3) * 0.07 + up * 0.55 - sunk * 2.9 - open * 0.3 - hug * 0.45, Math.cos(t * 49) * quake);
+    this.body.rotation.set(-open * 0.3 + up * 0.16 + lean - cast * 0.12 - throwing * 0.5 - hug * 0.42, spin, Math.sin(t * 0.9) * 0.03 + (e.mode === 'dazed' ? Math.sin(t * 3) * 0.05 : 0));
+    this.head.rotation.set(open * 0.55 + up * 0.3 - hug * 0.55 + cry * 0.45 + (scream ? Math.sin(t * 43) * 0.04 : 0) - throwing * 0.3, Math.sin(t * 0.5) * 0.1 * (1 - hug), Math.sin(t * 0.7) * 0.05 + open * Math.sin(t * 1.7) * 0.12);
+    const wild = up * 1.05 + (scream ? 0.5 : 0) + (e.phase ?? 1) * 0.07 + sunk * 1.3; // el pelo, más revuelto en cada fase
+    this.locks.forEach((l, i) => { l.rotation.x = -0.42 - Math.sin(t * (1.4 + wild) + i * 0.8) * (0.16 + (scream ? 0.12 : 0)) - wild * 0.85; l.rotation.z = Math.sin(t * 1.1 + i) * 0.12 - spin * 0.05; });
+    // brazos: guardan el ascua; en alto para golpear; al frente al lanzar; abiertos cuando la luz la alcanza
+    const lift = Math.max(0, up);
+    const smash = Math.max(0, -up);
+    for (const { arm, fore, s: side } of this.arms) {
+      arm.rotation.x = 0.55 + lift * 2.1 + cast * 0.75 - open * 0.6 + throwing * 1.1 + smash * 0.7;
+      arm.rotation.z = side * (0.05 + open * 0.9 + lift * 0.45 + cast * 0.3 - throwing * 0.2 + smash * 1.1 + cry * 0.85);
+      fore.rotation.x = 0.95 - lift * 0.7 - cast * 0.6 - open * 0.6 - throwing * 0.9 - smash * 0.7 + hug * 0.45;
+      fore.rotation.z = -side * 0.42 * (1 - clamp(open)) * (1 - clamp(lift)) * (1 - clamp(smash));
     }
-    this.emberMat.emissiveIntensity = 2.6 + Math.sin(t * (e.mode === 'dazed' ? 9 : 2.4)) * 0.8 + open * 4;
-    this.ember.position.set(0, 1.42 + up * 0.75, -0.5 - cast * 0.15);
+    this.emberMat.emissiveIntensity = (2.6 + Math.sin(t * (e.mode === 'dazed' ? 9 : 2.4)) * 0.8 + open * 4 + cast * 2 + (scream ? 4 : 0)) * (1 - hug * 0.75);
+    this.ember.position.set(0, 1.42 + lift * 0.75 * (1 - cry) - smash * 0.4, -0.5 - cast * 0.15 - throwing * 0.35);
     this.ember.rotation.y = t;
     // tela viva: ondas que bajan por el capote
     const p = this.cloth.geometry.attributes.position;
@@ -138,7 +172,7 @@ export class SiraView extends EnemyView {
     }
     q.needsUpdate = true;
     this.veil.visible = e.mode !== 'blink' && open < 0.9;
-    this.veil.scale.setScalar(1 + open * 0.5 + up * 0.15);
+    this.veil.scale.set(1 + open * 0.5 + lift * 0.2 + smash * 0.5, 1 + open * 0.5 + lift * 0.3 - smash * 0.35, 1 + open * 0.5 + lift * 0.2 + smash * 0.5);
     this.veilMat.opacity = 0.22 * (1 - open) * (e.mode === 'sleep' ? 0.5 : 1);
   }
 }

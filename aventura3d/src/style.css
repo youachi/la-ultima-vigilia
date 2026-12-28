@@ -102,6 +102,22 @@ kbd { background: #2c3137; border-radius: 4px; padding: 1px 6px; font-family: sy
 #intro-screen small { position: absolute; right: 24px; bottom: 4.6vh; z-index: 1; font: 13px system-ui, sans-serif; color: var(--soft); animation: rise 1s 2s ease-out both; transition: opacity 0.4s; }
 #intro-screen.out small { opacity: 0; }
 
+#scene-bars { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#scene-bars::before, #scene-bars::after { content: ''; position: absolute; left: 0; right: 0; height: 11vh; background: #000; transform: scaleY(0); transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.2, 1); }
+#scene-bars::before { top: 0; transform-origin: top; }
+#scene-bars::after { bottom: 0; transform-origin: bottom; }
+#scene-bars.on::before, #scene-bars.on::after { transform: none; }
+#scene-bars small { position: absolute; right: 24px; bottom: 4.2vh; z-index: 1; font: 13px system-ui, sans-serif; color: var(--soft); opacity: 0; transition: opacity 0.4s; }
+#scene-bars.on:not(.fixed) small { opacity: 1; transition-delay: 0.6s; }
+#scene-card { position: fixed; left: 7vw; bottom: 15vh; pointer-events: none; opacity: 0; color: var(--light); text-shadow: 0 2px 10px #000, 0 0 3px #000; }
+#scene-card.show { animation: scene-card 2.4s ease both; }
+#scene-card b { display: block; font-size: clamp(28px, 4.6vw, 68px); font-weight: normal; color: #f0dcae; letter-spacing: 0.06em; }
+#scene-card i { display: block; height: 1px; width: min(38vw, 480px); margin: 0.8vh 0; background: linear-gradient(90deg, var(--gold), transparent); transform-origin: left; }
+#scene-card.show i { animation: rule 0.9s 0.1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+#scene-card span { font-size: clamp(15px, 1.6vw, 23px); letter-spacing: 0.08em; }
+@keyframes scene-card { 0% { opacity: 0; transform: translateX(-26px); } 9% { opacity: 1; } 14% { transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+#saved.filming, #hud.filming > * { visibility: hidden; }
+
 #hud.talking > :not(#dialog) { visibility: hidden; }
 #banner { position: absolute; top: 18%; left: 0; right: 0; text-align: center; font-size: 34px; letter-spacing: 3px; opacity: 0; }
 #banner.show { animation: banner 3.2s ease forwards; }

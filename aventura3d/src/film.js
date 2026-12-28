@@ -6,9 +6,14 @@
 //   cam       puntos por los que pasa la cámara (hace una curva suave por todos)
 //   look      puntos a los que mira           fov          [al empezar, al acabar], en grados
 //   fade      [segundos de aclarar desde negro, segundos de fundir a negro]
+//   dim       penumbra: negro que queda por encima todo el plano (0..1)
 //   lamp      función del tiempo: fuerza del faro (0 = apagado)
-//   clear     cielo despejado (0..1)          boat         { x, z, turn, drift } barco a la deriva
+//   clear     cielo despejado (0..1)          boat         { x, z, turn, drift, roll, lamp } barco (roll: cuánto cabecea; lamp: función, su farol)
+//   low       lo más cerca del suelo que puede ir la cámara (0,35 m)
 //   walk      { from, to, seconds } por dónde anda Maren     sway: cuánto tiembla la cámara
+//   cast      [{ id, x, z, facing, talks }] vecinos que salen en el plano, colocados a mano
+//   floor     altura del suelo si el plano es bajo tierra (entonces se ve la cripta y no la isla)
+//   puppet    función del tiempo: lo que hace la criatura del plano ({ type, mode, modeT })
 //   cues      [{ t, text | sfx | title | bars }] lo que pasa en cada momento
 //
 // Un punto es [x, altura sobre el suelo o el agua, z], { maren: [x, altura, z] } si va con ella, o
@@ -44,13 +49,16 @@ export class Film {
   get part() { return clamp(this.t / this.current.seconds); }
   get hours() { return mix(this.current.hours, this.part); }
   get fog() { return mix(this.current.fog ?? [1], this.part); }
+  get floor() { return this.current.floor; }
+  get puppet() { return this.current.puppet?.(this.t) ?? null; }
+  get cast() { return this.current.cast ?? null; }
   get stage() { const s = this.current; return { lamp: s.lamp?.(this.t) ?? 0, clear: s.clear ?? 0, boat: s.boat ?? null, t: this.t }; }
 
   // Negro que tapa la imagen: 1 = todo negro
   get veil() {
     const [open = 0, close = 0] = this.current.fade ?? [];
     const { t } = this;
-    return Math.max(open ? 1 - smooth(clamp(t / open)) : 0, close ? smooth(clamp((t - this.current.seconds + close) / close)) : 0);
+    return Math.max(this.current.dim ?? 0, open ? 1 - smooth(clamp(t / open)) : 0, close ? smooth(clamp((t - this.current.seconds + close) / close)) : 0);
   }
 
   // Devuelve lo que ha pasado en este paso: avisos (cues), { cut } al cambiar de plano y { end }
@@ -93,7 +101,7 @@ export class Film {
     list.forEach((p, i) => {
       const v = this.points[i];
       if (p === 'play') v.copy(own);
-      else if (Array.isArray(p)) v.set(p[0], ground(p[0], p[2]) + p[1], p[2]);
+      else if (Array.isArray(p)) v.set(p[0], (this.floor ?? ground(p[0], p[2])) + p[1], p[2]);
       else v.set(this.maren.x + p.maren[0], this.maren.y + p.maren[1], this.maren.z + p.maren[2]);
     });
     if (list.length === 1) return out.copy(this.points[0]);
@@ -111,7 +119,7 @@ export class Film {
     own.look.copy(look);
     this.along(s.look, k, own.look, this.at);
     this.along(s.cam, k, own.pos, camera.position);
-    camera.position.y = Math.max(camera.position.y, ground(camera.position.x, camera.position.z) + 0.35);
+    camera.position.y = Math.max(camera.position.y, (this.floor ?? ground(camera.position.x, camera.position.z)) + (s.low ?? 0.35));
     camera.lookAt(this.at);
     // pulso de quien lleva la cámara: muy poco, y nada al enlazar con el juego
     const sway = (s.sway ?? 1) * 0.0028 * (this.last ? 1 - smooth(part) : 1);

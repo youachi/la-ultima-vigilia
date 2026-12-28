@@ -628,6 +628,10 @@ export function createRealHuman(look) {
         // combo: tajo, revés (el mismo gesto al contrario) y giro completo
         const t = s.combo === 1 ? 1 - s.attack : s.attack;
         action.time = t * action.getClip().duration * 0.85;
+        // el cuerpo acompaña a la hoja: se carga hacia un lado y descarga hacia el otro
+        const load = Math.sin(Math.min(1, s.attack / 0.3) * Math.PI) * 0.28;
+        const follow = Math.sin(Math.min(1, Math.max(0, (s.attack - 0.25) / 0.75)) * Math.PI) * 0.42;
+        spin = (s.combo === 1 ? -1 : 1) * (load - follow);
         if (s.combo === 2) { const q = Math.min(1, s.attack / 0.7); spin = Math.PI * 2 * q * q * (3 - 2 * q); }
       } else if (s.roll >= 0) {
         const action = anim.play('Roll', { fade: 0.05, once: true });

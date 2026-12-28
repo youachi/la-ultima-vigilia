@@ -66,9 +66,14 @@ Las teclas, el volumen, la sensibilidad y la calidad se cambian en **Opciones**.
 [src/mood.js](src/mood.js). Hay un ambiente con los faros apagados y otro con los dos encendidos; con uno solo se queda a medias.
 La luz de la noche es `NIGHT`, en el mismo archivo.
 
-**La apertura** (los tres planos al empezar una partida nueva) son los `SHOTS` de [src/intro.js](src/intro.js): el texto, los
-segundos y por dónde va la cámara. **La esquiva perfecta** se ajusta en [src/sim/config.js](src/sim/config.js)
+**La apertura** (los ocho planos al empezar una partida nueva) son los `SHOTS` de [src/intro.js](src/intro.js): el texto, los
+segundos, por dónde va la cámara y quién sale. **La esquiva perfecta** se ajusta en [src/sim/config.js](src/sim/config.js)
 (`perfectTime`, `counterTime`), y la estela de la espada en [src/views/sword-trail.js](src/views/sword-trail.js).
+
+**Las escenas de los jefes** (al despertar y al caer: planos, rótulos y segundos) son datos de [src/boss-scenes.js](src/boss-scenes.js).
+Cómo se mueve El Extinto está en [src/views/boss-view.js](src/views/boss-view.js), y La Celadora en [src/views/enemy-view-sira.js](src/views/enemy-view-sira.js).
+**Cómo cae cada enemigo**: [src/views/deaths.js](src/views/deaths.js); su polvo y sus chispas, [src/creature-fx.js](src/creature-fx.js).
+Prueba: `tests/animaciones.test.mjs`.
 
 **El volcán** (El Fogón, al norte): su forma, su sendero y su lava son datos de [src/sim/volcano.js](src/sim/volcano.js); el humo, las brasas y el
 resplandor, [src/views/volcano-view.js](src/views/volcano-view.js). Prueba: `tests/volcan.test.mjs`. Fotos de noche: `HORA=23` delante de `isla.mjs`.

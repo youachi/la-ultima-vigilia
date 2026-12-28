@@ -9,6 +9,7 @@ import { PlayerView } from './player-view.js';
 import { NpcView } from './npc-view.js';
 import { createEnemyView } from './enemy-view.js';
 import { PickupView, ShotView } from './thing-views.js';
+import { Dying } from './deaths.js';
 
 const HIDE_DISTANCE = 110; // más lejos, los enemigos ni se dibujan (medirían unos pocos píxeles)
 export const CALM = new Set(['sleep', 'wander', 'idle']); // así están los enemigos que no han visto a nadie
@@ -26,6 +27,12 @@ export class SessionView {
     this.shots = new Map();
     this.pickups = new Map();
     this.npcs = npcDefs.map((def) => (def.town ? null : new NpcView(scene, def))); // los de los caseríos, al acercarse
+    this.dying = [];          // los que acaban de morir: su dibujo aún está cayendo (deaths.js)
+    this.gone = new Set();    // y sus id: en línea la partida los sigue mandando un instante
+    this.onFx = null;         // quién hace el polvo y las chispas que piden los enemigos (game.js)
+    this.eye = null;          // desde dónde se mira, si no es desde el jugador
+    this.bare = false;        // sin monedas ni corazones a la vista: en una escena distraen
+    this.puppet = null;       // una criatura que actúa en una escena: { type, mode, modeT } (film.js)
     this.before = new Map(); // id de cosa -> posición en el paso anterior
     this.point = { x: 0, y: 0, z: 0 };
   }
@@ -36,6 +43,9 @@ export class SessionView {
       for (const v of map.values()) v.remove();
       map.clear();
     }
+    for (const d of this.dying) d.remove();
+    this.dying = [];
+    this.gone.clear();
     this.before.clear();
   }
 
@@ -65,6 +75,18 @@ export class SessionView {
 
   makeShot(s) { return new ShotView(this.scene, s); }
 
+  // Ha muerto: deja de seguir a la partida y cae por su cuenta. how: ver deaths.js
+  die(id, type, how) {
+    this.gone.add(id);
+    const v = this.enemies.get(id);
+    if (!v) return null;
+    this.enemies.delete(id);
+    if (!v.root.visible || !v.ready) { v.remove(); return null; }
+    const d = new Dying(v, type, v.last, how);
+    this.dying.push(d);
+    return d;
+  }
+
   // near(o): solo se crea cuando se cumple. Los 140 enemigos de la isla de golpe paran la imagen unos 200 ms
   sync(map, list, create, near = null) {
     const alive = new Set();
@@ -80,7 +102,7 @@ export class SessionView {
   }
 
   update(dt, s, alpha = 1) {
-    const me = s.me.pos;
+    const me = this.eye ?? s.me.pos; // en una escena de cámara se mira desde otro sitio
     // jugadores (si alguien cambia de aspecto en la sala de espera, se rehace)
     for (const [id, v] of this.players) {
       const p = s.players.get(id);
@@ -95,7 +117,8 @@ export class SessionView {
         s.enemies.some((e) => !CALM.has(e.mode) && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < DANGER));
     }
 
-    this.sync(this.enemies, s.enemies, (e) => createEnemyView(e.type, this.scene), (e) => Math.hypot(e.pos.x - me.x, e.pos.z - me.z) < HIDE_DISTANCE);
+    this.dying = this.dying.filter((d) => { const on = d.update(dt); if (!on) d.remove(); return on; });
+    this.sync(this.enemies, s.enemies, (e) => Object.assign(createEnemyView(e.type, this.scene), { onFx: this.onFx }), (e) => !this.gone.has(e.id) && Math.hypot(e.pos.x - me.x, e.pos.z - me.z) < HIDE_DISTANCE);
     for (const e of s.enemies) {
       const v = this.enemies.get(e.id);
       if (!v) continue; // aún no se le ha visto
@@ -103,7 +126,8 @@ export class SessionView {
       v.root.visible = d < HIDE_DISTANCE;
       if (d < SLEEP_DISTANCE) {
         const t = this.turn(v, dt, d);
-        if (t) v.update(t, e);
+        v.last = e;
+        if (t) v.update(t, this.puppet?.type === e.type ? { ...e, pos: e.pos, ...this.puppet } : e);
         const at = this.between('e' + e.id, e.pos, alpha);
         v.root.position.set(at.x, at.y, at.z);
       } else v.root.position.set(e.pos.x, e.pos.y, e.pos.z);
@@ -120,14 +144,16 @@ export class SessionView {
     this.sync(this.pickups, s.pickups, (i) => new PickupView(this.scene, i));
     for (const i of s.pickups) {
       const v = this.pickups.get(i.id);
+      if (i.kind === 'light' && this.dying.some((d) => d.home)) { v.mesh.visible = false; continue; } // aún va por el aire
       if (Math.hypot(i.pos.x - me.x, i.pos.z - me.z) < HIDE_DISTANCE) v.update(dt, i);
       else v.mesh.visible = false;
+      if (this.bare) v.mesh.visible = false;
     }
     this.updateNpcs(dt, s);
   }
 
   updateNpcs(dt, s) {
-    const me = s.me.pos;
+    const me = this.eye ?? s.me.pos;
     let made = false;
     s.npcs.forEach((n, i) => {
       const d = Math.hypot(n.pos.x - me.x, n.pos.z - me.z);

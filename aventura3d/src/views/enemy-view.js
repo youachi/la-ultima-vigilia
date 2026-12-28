@@ -6,6 +6,7 @@ import { EnemyView, lumpy, shade, mat, mesh, eye, teeth, BONE } from './enemy-pa
 import { ISLAND_VIEWS } from './enemy-view-island.js';
 import { DARK_VIEWS } from './enemy-view-dark.js';
 import { SiraView } from './enemy-view-sira.js';
+import { BossView } from './boss-view.js';
 
 // ---------------- Babosa de niebla: gelatina turbia con huesos de lo que se ha tragado ----------------
 class SlimeView extends EnemyView {
@@ -136,7 +137,10 @@ class CrabView extends EnemyView {
     this.body.position.y = moving ? Math.abs(Math.sin(this.phase)) * 0.03 : Math.sin(this.t * 2) * 0.015;
     const raise = e.mode === 'windup' ? Math.min(1, e.modeT / 0.2) : 0;
     const snap = e.mode === 'pinch' && e.modeT < 0.2;
+    this.lunge = (this.lunge ?? 0) + ((snap ? 1 : raise * -0.45) - (this.lunge ?? 0)) * (1 - Math.exp(-dt * (snap ? 34 : 12))); // se echa atrás y se lanza
+    this.body.position.z = -this.lunge * 0.34;
     this.body.rotation.x = raise * 0.22 - (snap ? 0.18 : 0);
+    this.body.rotation.z = moving ? Math.sin(this.phase) * 0.07 : 0;
     for (const { arm, a, b, side } of this.claws) {
       arm.rotation.x += (raise * 1.0 - (snap ? 0.35 : 0) - arm.rotation.x) * (1 - Math.exp(-dt * 22));
       arm.rotation.y = -side * (snap ? 0.5 : 0.12);
@@ -188,101 +192,13 @@ class SpitterView extends EnemyView {
 
   pose(dt, e) {
     const swell = e.mode === 'windup' ? Math.min(1, e.modeT / 0.45) : 0;
+    if (this.was === 'windup' && e.mode !== 'windup') this.knock(e.facing, 0.55); // el retroceso al escupir
+    this.was = e.mode;
     this.swell = (this.swell ?? 0) + (swell - (this.swell ?? 0)) * (1 - Math.exp(-dt * 14));
     this.bulb.scale.setScalar(1 + this.swell * 0.35);
     this.head.rotation.z = Math.sin(this.t * 1.4) * 0.08;
     this.head.position.z = -0.04 + this.swell * 0.12;
     for (const p of this.petals) p.rotation.x = 0.25 + this.swell * 0.75 + Math.sin(this.t * 1.7) * 0.05;
-  }
-}
-
-// ---------------- El Extinto ----------------
-// Un ser acorazado de piedra quemada con el ascua robada brillando en su interior.
-class BossView extends EnemyView {
-  constructor(scene) {
-    super(scene);
-    const armor = this.flashy(mat({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }));
-    const skin = this.flashy(mat({ color: '#1d1a20', roughness: 0.8 }));
-    const horn = mat({ color: '#8d8270', roughness: 0.7 });
-    this.heartMat = mat({ color: '#ffd98a', emissive: '#ffb347', emissiveIntensity: 2.5, roughness: 0.3 });
-    this.body = new THREE.Group();
-    this.root.add(this.body);
-    // vientre y ascua
-    this.body.add(mesh(lumpy(new THREE.SphereGeometry(1, 28, 18), 0.05, 4).scale(1, 0.85, 1), skin, 0, 1.15, 0));
-    this.heart = mesh(new THREE.IcosahedronGeometry(0.42, 1), this.heartMat, 0, 1.25, -0.72);
-    this.heart.castShadow = false;
-    this.body.add(this.heart);
-    // placas del caparazón: se abren cuando está mareado
-    this.plates = [];
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
-      const geo = shade(lumpy(new THREE.SphereGeometry(1.28, 14, 12, 0, (Math.PI * 2) / 6.2, 0.12, 1.75), 0.09, 5), '#35312f', '#4c4a44', 0.32);
-      const pivot = new THREE.Group();
-      pivot.position.set(0, 1.1, 0);
-      pivot.rotation.y = a;
-      const plate = mesh(geo, armor);
-      const hinge = new THREE.Group();
-      hinge.add(plate);
-      for (let k = 0; k < 2; k++) {
-        const spike = mesh(new THREE.ConeGeometry(0.11, 0.6, 7), horn);
-        const ph = 0.45 + k * 0.55;
-        const th = 0.5;
-        spike.position.set(-Math.cos(th) * Math.sin(ph) * 1.36, Math.cos(ph) * 1.36, Math.sin(th) * Math.sin(ph) * 1.36);
-        spike.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), spike.position.clone().normalize());
-        hinge.add(spike);
-      }
-      pivot.add(hinge);
-      this.body.add(pivot);
-      this.plates.push(hinge);
-    }
-    // cabeza baja con cuernos y ojos
-    this.head = new THREE.Group();
-    this.head.position.set(0, 0.95, -1.15);
-    this.head.add(mesh(lumpy(new THREE.SphereGeometry(0.48, 20, 14), 0.08, 6).scale(1.1, 0.8, 1), skin));
-    for (const s of [-1, 1]) {
-      this.head.add(eye(0.13, s * 0.21, 0.1, -0.4, '#ffa030'));
-      const c = new THREE.CatmullRomCurve3([[s * 0.3, 0.2, 0], [s * 0.62, 0.42, -0.1], [s * 0.7, 0.75, -0.35]].map((p) => new THREE.Vector3(...p)));
-      this.head.add(mesh(new THREE.TubeGeometry(c, 10, 0.075, 8), horn));
-    }
-    const jaw = teeth(8, 0.27, 0.24, horn, 0.12, Math.PI - 0.12); // dientes de arriba, como una reja
-    jaw.position.set(0, -0.3, -0.42);
-    jaw.scale.y = 0.75;
-    this.head.add(jaw);
-    this.body.add(this.head);
-    // brazos gruesos
-    this.arms = [-1, 1].map((s) => {
-      const arm = new THREE.Group();
-      arm.position.set(s * 0.95, 1.2, -0.4);
-      const up = mesh(new THREE.CapsuleGeometry(0.24, 0.6, 5, 12), skin, s * 0.18, -0.35, -0.1);
-      const fist = mesh(shade(lumpy(new THREE.IcosahedronGeometry(0.42, 2), 0.12, 5), '#2f2c2b', '#4c4a44', 0.32), armor, s * 0.24, -0.9, -0.2);
-      arm.add(up, fist);
-      this.body.add(arm);
-      return { arm, s };
-    });
-    this.open = 0;
-  }
-
-  pose(dt, e) {
-    const k = 1 - Math.exp(-dt * 9);
-    const dazed = e.mode === 'dazed';
-    this.open += ((dazed ? 1 : e.mode === 'hover' ? 0.4 : e.mode === 'sleep' ? -0.05 : 0.08) - this.open) * k;
-    this.plates.forEach((p, i) => { p.rotation.x = this.open * 0.55 + Math.sin(this.t * 2 + i) * 0.015; });
-    const pulse = 0.5 + 0.5 * Math.sin(this.t * (dazed ? 9 : 2.5));
-    this.heartMat.emissiveIntensity = e.mode === 'sleep' ? 0.6 : dazed ? 4 + pulse * 3 : 1.4 + pulse;
-    this.heart.rotation.y = this.t;
-    const raise = e.mode === 'windup' ? Math.min(1, e.modeT / 0.5) : e.mode === 'roar' ? 0.7 : 0;
-    const slam = e.mode === 'slam' ? 1 : 0;
-    this.raise = (this.raise ?? 0) + (raise - slam * 0.5 - (this.raise ?? 0)) * (1 - Math.exp(-dt * (slam ? 40 : 10)));
-    const moving = e.speed > 0.5;
-    for (const { arm, s } of this.arms) {
-      arm.rotation.x = -this.raise * 2.3 + (moving ? Math.sin(this.t * 7 + s) * 0.35 : 0) + (dazed ? 0.3 : 0);
-      arm.rotation.z = s * (0.1 + (e.mode === 'hover' ? 0.8 + Math.sin(this.t * 5) * 0.3 : 0));
-    }
-    this.body.rotation.x = dazed ? Math.sin(this.t * 5) * 0.08 : this.raise * 0.25;
-    this.body.rotation.z = dazed ? Math.sin(this.t * 3.7) * 0.12 : 0;
-    this.body.position.x = e.mode === 'aim' ? Math.sin(this.t * 60) * 0.05 : 0;
-    this.body.position.y = e.mode === 'sleep' ? -0.25 + Math.sin(this.t * 1.2) * 0.03 : moving ? Math.abs(Math.sin(this.t * 7)) * 0.08 : 0;
-    this.head.rotation.x = e.mode === 'roar' ? -0.5 + Math.sin(this.t * 30) * 0.05 : dazed ? 0.4 : 0;
   }
 }
 

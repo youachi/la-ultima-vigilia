@@ -160,6 +160,10 @@ export const sfx = {
   spit: (v = 1) => noise({ dur: 0.16, vol: 0.26 * v, freq: 450, to: 1100, q: 2 }),
   pop: (v = 1) => noise({ dur: 0.12, vol: 0.18 * v, freq: 1800, to: 600 }),
   thud: (v = 1) => knock(150, 0.16 * v),
+  stomp: (v = 1) => { // una pisada pesada
+    tone({ freq: vary(74), to: 34, dur: 0.2, type: 'sine', vol: 0.34 * v });
+    noise({ dur: 0.09, vol: 0.16 * v, freq: 420, to: 120, type: 'lowpass' });
+  },
   boom: (v = 1) => {
     noise({ dur: 0.9, vol: 0.9 * v, freq: 900, to: 60, type: 'lowpass' });
     tone({ freq: 110, to: 28, dur: 0.6, type: 'sine', vol: 0.6 * v });

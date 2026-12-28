@@ -344,6 +344,21 @@ export function updateHud(game, dt) {
 
 // Texto de la apertura
 // Apertura: el texto entra palabra a palabra; '' lo hace desaparecer
+// Las escenas de los jefes: bandas negras, sin nada más en pantalla, y su nombre
+export function setFilming(on, skippable = true) {
+  $('hud').classList.toggle('filming', on);
+  $('saved').classList.toggle('filming', on);
+  $('scene-bars').classList.toggle('on', on);
+  $('scene-bars').classList.toggle('fixed', on && !skippable);
+}
+export function showSceneCard(name, line, seconds) {
+  $('scene-name').textContent = name;
+  $('scene-text').textContent = line;
+  $('scene-card').style.animationDuration = `${seconds}s`;
+  flash('scene-card', seconds * 1000);
+}
+export const hideSceneCard = () => $('scene-card').classList.remove('show');
+
 export function showIntroText(t) {
   const p = $('intro-text');
   p.classList.toggle('out', !t);

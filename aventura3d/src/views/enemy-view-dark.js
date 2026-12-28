@@ -120,7 +120,10 @@ class LoboView extends EnemyView {
     this.phase += dt * (3 + e.speed * 2.1);
     this.body.position.y = 0.72 - this.crouch * 0.2 + Math.abs(Math.sin(this.phase)) * 0.06 * run - (e.mode === 'dazed' ? 0.08 : 0);
     this.body.position.x = crouch ? Math.sin(this.t * 48) * 0.012 : 0;
-    this.body.rotation.x = this.crouch * -0.16 + this.air * 0.22 + this.howl * 0.25;
+    const skid = this.skid = (this.skid ?? 0) + ((e.mode === 'dazed' ? 1 : 0) - (this.skid ?? 0)) * ease(dt, 8);
+    this.body.position.z = this.crouch * 0.16; // coge impulso hacia atrás
+    this.body.rotation.x = this.crouch * -0.16 + this.air * 0.22 + this.howl * 0.25 + Math.sin(this.phase + 0.6) * 0.13 * run * (1 - this.air) - skid * 0.22;
+    this.body.rotation.z = skid * Math.sin(this.t * 9) * 0.09;
     for (const { leg, knee, back, s, base } of this.legs) {
       const swing = Math.sin(this.phase + (back ? 2.4 : 0) + (s > 0 ? 0.7 : 0));
       leg.rotation.x = base + swing * 0.75 * run * (1 - this.air) + this.air * (back ? 1 : -1.1) + this.crouch * (back ? -0.3 : 0.5);
@@ -207,6 +210,7 @@ class AhogadoView extends EnemyView {
       this.torso.add(arm);
       return { arm, fore, s };
     });
+    this.heavyStep = elite;
     if (elite) { // un trozo del timón, agarrado
       const iron = mat({ color: '#4b3a2a', roughness: 0.8 });
       const wheel = new THREE.Group();
@@ -233,6 +237,9 @@ class AhogadoView extends EnemyView {
     const hit = go('hit', e.mode === 'pinch' && e.modeT < 0.3 ? 1 : 0, ease(dt, 26));
     this.phase += dt * (1.4 + e.speed * 2.6);
     const step = Math.min(1, e.speed / 1.8);
+    if (this.heavyStep) this.stomp(step, 0.3);
+    if (this.was !== 'pinch' && e.mode === 'pinch') this.fx('drops', 0.3, 0.9, -0.7, 0.25);
+    this.was = e.mode;
     const guard = this.wheel ? go('guard', e.mode === 'chase' ? 1 : 0) : 0; // el capitán, con el timón por delante
     // tumbado boca abajo cuando ha caído; si va a levantarse, tiembla
     const shake = e.mode === 'fallen' && e.modeT > 2.8 ? Math.sin(this.t * 38) * 0.03 : 0;
@@ -318,6 +325,7 @@ class LoseroView extends EnemyView {
       }
     }
     this.body.add(this.slab);
+    this.heavyStep = elite;
     this.phase = Math.random() * 6;
   }
 
@@ -327,6 +335,7 @@ class LoseroView extends EnemyView {
     const planted = go('planted', e.mode === 'slam' || e.mode === 'dazed' ? 1 : 0, e.mode === 'slam' ? 34 : 7);
     this.phase += dt * (1 + e.speed * 2.4);
     const step = Math.min(1, e.speed / 2);
+    this.stomp(step, this.heavyStep ? 0.6 : 0.2);
     this.body.position.y = Math.abs(Math.sin(this.phase)) * 0.05 * step;
     this.body.rotation.z = Math.sin(this.phase) * 0.06 * step;
     this.body.rotation.x = up * 0.18 - planted * 0.28 + (e.mode === 'dazed' ? Math.sin(this.t * 13) * 0.03 : 0);

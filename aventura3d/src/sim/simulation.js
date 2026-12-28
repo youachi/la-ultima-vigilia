@@ -516,7 +516,7 @@ export class Simulation {
   }
 
   killEnemy(e) {
-    this.emit({ t: 'kill', x: e.pos.x, y: e.pos.y, z: e.pos.z, kind: e.type });
+    this.emit({ t: 'kill', id: e.id, x: e.pos.x, y: e.pos.y, z: e.pos.z, kind: e.type });
     this.kills[e.type] = (this.kills[e.type] ?? 0) + 1;
     this.progress++;
     if (e.recalled) return this.memory.won(this);

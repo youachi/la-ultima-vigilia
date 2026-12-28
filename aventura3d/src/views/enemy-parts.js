@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { compact } from './compact.js';
 import { skipWhenHidden } from './asleep.js';
 import { Mantle } from './mantle-view.js';
+import { Springs } from './motion.js';
 
 // ---------------- Herramientas de modelado ----------------
 
@@ -81,6 +82,9 @@ export const BONE = '#b7ab92';
 export class EnemyView {
   constructor(scene) {
     this.root = skipWhenHidden(new THREE.Group());
+    this.root.rotation.order = 'YXZ'; // primero hacia dónde mira y luego cuánto se inclina
+    this.onFx = null; // la partida pone aquí quién hace el polvo, las chispas y el ruido (session-view.js)
+    this.tilt = null; // el tambaleo por el último golpe
     this.flashing = []; // materiales que destellan al recibir un golpe
     this.t = Math.random() * 10;
     this.struck = false;  // ¿estaba ya destellando en el fotograma anterior?
@@ -92,8 +96,9 @@ export class EnemyView {
     if (!this.ready) { this.ready = true; compact(this); } // la primera vez, con el modelo ya montado
     this.t += dt;
     this.root.position.set(e.pos.x, e.pos.y, e.pos.z);
-    this.root.rotation.y = e.facing;
+    this.root.rotation.set(0, e.facing, 0);
     this.pose(dt, e);
+    if (this.tilt) this.reel(dt);
     if (this.downT > 0) this.lieDown(dt);
     if (e.mantle && !this.mantle) this.mantle = new Mantle(this.root, e.type);
     if (this.mantle && !this.mantle.update(dt, e.mantle)) { this.mantle.remove(); this.mantle = null; }
@@ -111,6 +116,37 @@ export class EnemyView {
     this.root.scale.set(this.size * (1 + squash), this.size * (1 - squash), this.size * (1 + squash));
   }
 
+  // Pide un efecto en un punto del cuerpo: x, y, z desde sus pies, mirando él hacia -z
+  fx(what, x = 0, y = 0, z = 0, power = 1) {
+    if (!this.onFx) return;
+    const { position: p, rotation: { y: a }, scale } = this.root;
+    const k = this.size ?? scale.x;
+    this.onFx(what, p.x + (x * Math.cos(a) + z * Math.sin(a)) * k, p.y + y * k, p.z + (z * Math.cos(a) - x * Math.sin(a)) * k, power);
+  }
+
+  // Cada vez que this.phase pasa por medio ciclo, un pie toca el suelo
+  stomp(step, power) {
+    const n = Math.floor(this.phase / Math.PI);
+    if (step > 0.4 && this.foot !== undefined && n !== this.foot) this.fx('step', n % 2 ? 0.2 : -0.2, 0, 0, power);
+    this.foot = n;
+  }
+
+  // Un golpe lo echa hacia "away" (radianes) y se tambalea hasta recuperar el equilibrio
+  knock(away, power = 1) {
+    const a = away - this.root.rotation.y;
+    this.tilt ??= new Springs();
+    this.tilt.kick('x', Math.cos(a) * 5.5 * power);
+    this.tilt.kick('z', -Math.sin(a) * 5.5 * power);
+  }
+
+  reel(dt) {
+    const x = this.tilt.to('x', 0, dt, 13, 0.32);
+    const z = this.tilt.to('z', 0, dt, 13, 0.32);
+    this.root.rotation.x += x;
+    this.root.rotation.z += z;
+    if (Math.abs(x) + Math.abs(z) < 0.002 && Math.abs(this.tilt.get('x').v) + Math.abs(this.tilt.get('z').v) < 0.02) this.tilt = null;
+  }
+
   // Lo han tumbado (Enemy.bowl): cae de lado, patalea y se levanta al final
   tumble(seconds) { this.downT = this.downFor = seconds; }
 
@@ -118,7 +154,7 @@ export class EnemyView {
     this.downT = Math.max(0, this.downT - dt);
     const gone = this.downFor - this.downT;
     const k = Math.min(1, gone / 0.22, this.downT / 0.3);
-    this.root.rotation.z = k * (1.4 + Math.sin(gone * 17) * 0.07);
+    this.root.rotation.z += k * (1.4 + Math.sin(gone * 17) * 0.07);
   }
 
   // registra un material para el destello blanco
