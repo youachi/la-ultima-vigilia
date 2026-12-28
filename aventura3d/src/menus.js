@@ -6,10 +6,10 @@ import { parseCode } from './net/protocol.js';
 import { mainStep, CHART } from './sim/quests-data.js';
 import { LOOKS } from './looks.js';
 import { loadGroupSaves } from './save.js';
-import { drawMap, fireAtPoint, spotAtPoint, onMyMark, pointFire, meOnMap } from './map-view.js';
+import { drawMap, fireAtPoint, spotAtPoint, onMyMark, pointFire, pointThing, thingAtPoint, meOnMap } from './map-view.js';
 import { drawChart, saveChart, together } from './chart.js';
 import { drawFires, drawRest, forgetFires } from './fires-menu.js';
-import { usingPad } from './pad.js';
+import { usingPad, actionName } from './pad.js';
 import { createPadKeyboard } from './pad-keyboard.js';
 import * as ui from './ui.js';
 
@@ -50,6 +50,7 @@ export function setupMenus({ game, online, input, quality }) {
     return b;
   });
   const markLook = (buttons, chosen, taken = new Set()) => buttons.forEach((b, i) => {
+    if (i === chosen) $(buttons === onlineLooks ? 'online-look-name' : 'lobby-look-name').textContent = LOOKS[i].name;
     b.classList.toggle('chosen', i === chosen);
     b.disabled = taken.has(i);
   });
@@ -172,13 +173,13 @@ export function setupMenus({ game, online, input, quality }) {
     drawFires(game, (id) => { pointFire(id); drawMap(game); });
   };
   const canvas = $('map-canvas');
-  let over = null; // hoguera que tiene el ratón encima
+  let over = null; // lo que tiene el ratón encima
   const overMap = (e) => {
-    const id = fireAtPoint(game, e);
-    canvas.classList.toggle('over-fire', !!id);
-    if (id === over) return;
-    over = id;
-    pointFire(id);
+    const thing = thingAtPoint(game, e);
+    canvas.classList.toggle('over-fire', !!thing?.fire);
+    if (thing?.id === over) return;
+    over = thing?.id;
+    pointThing(thing);
     drawMap(game);
   };
   const clickMap = (e) => {
@@ -258,18 +259,26 @@ export function setupMenus({ game, online, input, quality }) {
   slider('opt-volume', 'volume', percent);
   slider('opt-music', 'music', percent);
   slider('opt-effects', 'effects', percent);
+  slider('opt-shake', 'shake', (v) => (v ? percent(v) : 'Ninguna'));
   slider('opt-sensitivity', 'sensitivity', (v) => `${v.toFixed(1)}×`);
-  for (const [id, key] of [['opt-invert', 'invertY'], ['opt-shake', 'shake'], ['opt-rumble', 'rumble'], ['opt-marker', 'marker']]) {
+  for (const [id, key] of [['opt-invert', 'invertY'], ['opt-calm', 'calm'], ['opt-rumble', 'rumble'], ['opt-marker', 'marker']]) {
     $(id).checked = settings[key];
     $(id).addEventListener('change', (e) => changeSettings({ [key]: e.target.checked }));
   }
+  $('opt-text').value = settings.text;
+  $('opt-text').addEventListener('change', (e) => changeSettings({ text: Number(e.target.value) }));
   $('opt-fps').addEventListener('change', (e) => changeSettings({ fps: Number(e.target.value) }));
   $('opt-quality').addEventListener('change', (e) => quality.set(e.target.value));
 
+  let listening = false;
   let stopListening = () => {}; // deja de esperar una tecla (solo puede esperar un botón a la vez)
   let enableTimer = 0;
-  const drawKeys = () => {
+  const KEYS_HELP = 'Elige una acción y pulsa su tecla nueva. El ratón no cambia.';
+  const keyText = (action) => keysFor(action).map(keyName).join(' o ');
+  const drawKeys = (note = KEYS_HELP) => {
     const box = $('opt-keys');
+    const chosen = document.activeElement?.dataset?.key;
+    $('keys-note').textContent = note;
     box.replaceChildren();
     for (const [action, a] of Object.entries(ACTIONS)) {
       if (a.fixed) continue;
@@ -278,23 +287,35 @@ export function setupMenus({ game, online, input, quality }) {
       const name = document.createElement('span');
       name.textContent = a.label;
       const b = document.createElement('button');
-      b.textContent = keysFor(action).map(keyName).join(' o ');
+      b.dataset.key = action;
+      b.textContent = keyText(action);
+      b.setAttribute('aria-label', `${a.label}: ${b.textContent}`);
+      if (settings.keys[action]) row.classList.add('changed');
       b.addEventListener('click', () => {
         stopListening();
         clearTimeout(enableTimer);
         const before = b.textContent;
         b.textContent = 'Pulsa una tecla…';
+        b.classList.add('waiting');
+        $('keys-note').textContent = `${a.label}: pulsa la tecla nueva en el teclado, o ${usingPad() ? actionName('roll') : 'Esc'} para dejarla como está.`;
         input.enabled = false;
+        listening = true;
         const done = (e) => {
           e.preventDefault();
           e.stopPropagation();
           stopListening();
-          if (e.code !== 'Escape' && !bindKey(action, e.code)) ui.toast('Esa tecla no se puede usar');
-          drawKeys();
+          if (e.code === 'Escape') { drawKeys(); return; }
+          const old = Object.fromEntries(Object.keys(ACTIONS).map((k) => [k, keyText(k)]));
+          if (!bindKey(action, e.code)) { drawKeys(`${keyName(e.code)} no se puede usar: la necesita el navegador o el menú.`); return; }
+          // la que se ha quedado sin su tecla recibe otra: que no sea una sorpresa en plena pelea
+          const moved = Object.keys(ACTIONS).filter((k) => k !== action && keyText(k) !== old[k]).map((k) => `«${ACTIONS[k].label}» pasa a ${keyText(k)}`);
+          drawKeys(`«${a.label}» es ahora ${keyText(action)}.${moved.length ? ` ${moved.join('. ')}.` : ''}`);
         };
         stopListening = () => {
           window.removeEventListener('keydown', done, true);
           b.textContent = before;
+          b.classList.remove('waiting');
+          listening = false;
           enableTimer = setTimeout(() => { input.enabled = true; }, 50);
           stopListening = () => {};
         };
@@ -303,8 +324,9 @@ export function setupMenus({ game, online, input, quality }) {
       row.append(name, b);
       box.append(row);
     }
+    if (chosen) box.querySelector(`[data-key="${chosen}"]`)?.focus();
   };
-  click('btn-keys-reset', () => { changeSettings({ keys: {} }); drawKeys(); });
+  click('btn-keys-reset', () => { changeSettings({ keys: {} }); drawKeys('Todas las teclas vuelven a ser las de fábrica.'); });
   click('btn-options-back', () => game.closeOptions());
 
   // ---------------- Al cambiar de pantalla ----------------
@@ -332,7 +354,9 @@ export function setupMenus({ game, online, input, quality }) {
     if (name === 'rest') drawRest(game);
     if (name === 'shop') game.onShop();
     if (name === 'bag') game.onBag();
-    $(FIRST[name])?.focus();
+    const meat = name === 'bag' && usingPad() && $('bag-list').querySelector('button[aria-disabled="false"]'); // con hambre, lo primero es comer
+    (meat || $(FIRST[name]))?.focus();
+    if (['options', 'shop', 'bag'].includes(name)) $(`${name}-screen`).querySelector('.panel').scrollTop = 0; // se empieza por arriba: el botón de cerrar está siempre a la vista
   });
   setInterval(() => { if (game.state === 'map') showMap(); }, 500);
   // Tab también cierra el mapa. Se mira antes que nadie (true): si no, solo movería el botón elegido
@@ -370,6 +394,11 @@ export function setupMenus({ game, online, input, quality }) {
   const padMenu = (dt) => {
     const screen = $(`${game.state}-screen`);
     if (!screen) return;
+    if (listening) { // se espera una tecla del teclado: con el mando solo se puede dejar
+      if (input.wasPressed('padBack') || input.wasPressed('padAccept')) { stopListening(); drawKeys(); }
+      input.endStep();
+      return;
+    }
     if (padKeys.open) {
       if (!usingPad()) { padKeys.close(); return; } // se ha pasado al teclado, o el mando se ha apagado
       padKeys.step(padStep(), dt);
@@ -380,6 +409,7 @@ export function setupMenus({ game, online, input, quality }) {
       if (game.state === 'title' && !$('title-confirm').hidden) { $('btn-new-no').click(); $('btn-new').focus(); } else $(BACK[game.state])?.click();
       return;
     }
+    if (game.state === 'bag' && input.wasPressed('menuRight')) { $('btn-bag-close').click(); return; } // el botón que la abre la cierra
     if (game.state === 'map') {
       $('quest-list').scrollTop += input.scroll * 9; // el stick derecho pasa la lista de misiones
       if (padMap(dt)) return;

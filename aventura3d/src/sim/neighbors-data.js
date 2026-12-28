@@ -7,6 +7,7 @@
 
 import { MORE_NEIGHBORS } from './neighbors-more-data.js';
 import { hamlet } from './hamlets-data.js';
+import { hamletDays } from './hamlet-days.js';
 
 const N = 0; // hacia dónde mira
 const S = Math.PI;
@@ -356,4 +357,4 @@ const HAMLET_FOLK = [
   }),
 ];
 
-export const NEIGHBORS = [...HALMAR, ...HAMLET_FOLK, ...MORE_NEIGHBORS].map((n) => ({ ...n, late: true }));
+export const NEIGHBORS = [...HALMAR, ...hamletDays([...HAMLET_FOLK, ...MORE_NEIGHBORS])].map((n) => ({ ...n, late: true }));

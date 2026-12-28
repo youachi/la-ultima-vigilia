@@ -29,8 +29,8 @@ function meet(type, dist = 1.4, save = null) {
   const a = sim.wildlife.list.find((q) => q.type === type);
   sim.moveTo(p, a.pos.x, a.pos.z + 40, 0);
   run(sim, p, 0.6); // despierta
-  // en un llano despejado, él y ella
-  const spot = ANIMALS[type].swims ? { x: a.pos.x, z: a.pos.z } : { x: 270, z: 60 };
+  // en un llano despejado, él y ella: 45 m sin nada alrededor (el de antes, 270, 60, es hoy El Colmenar: a veces aparecían contra una casa)
+  const spot = ANIMALS[type].swims ? { x: a.pos.x, z: a.pos.z } : { x: -50, z: 230 };
   if (!a.head.pen) { Object.assign(a.pos, spot, { y: ANIMALS[type].swims ? -0.1 : sim.phys.standAt(spot.x, spot.z) }); a.head = { ...a.head, center: { ...spot } }; a.home = { ...spot }; }
   a.facing = Math.PI; // la está viendo: Maren está en +Z
   a.goal = null;

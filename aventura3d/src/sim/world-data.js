@@ -85,7 +85,7 @@ export const WORLD = {
     { x: -60, z: 110, r: 35, density: 0.7 },
   ],
 
-  // Nombres que aparecen al entrar en cada zona (se comprueban en este orden)
+  // Nombres que aparecen al entrar en cada zona (se comprueban en este orden). area: zona ancha; en el mapa solo se escribe su nombre
   regions: [
     { name: 'Aldea de Halmar', x: 0, z: 30, r: 24 },
     ...HAMLETS.map((h) => ({ name: h.name, x: h.x, z: h.z, r: 24 })),
@@ -93,20 +93,20 @@ export const WORLD = {
     { name: 'Colina del Faro', x: 60, z: 90, r: 30 },
     { name: 'Santuario de las Campanas', x: 400, z: -60, r: 40 },
     { name: 'Faro de Poniente', x: -452, z: 284, r: 30, hidden: 'dicho:poniente' }, // no sale en el mapa hasta esa marca
-    { name: 'Meseta Yerma', x: 400, z: -40, r: 150 },
+    { name: 'Meseta Yerma', x: 400, z: -40, r: 150, area: true },
     { name: 'Torre de los Caídos', x: 120, z: 260, r: 28 },
     { name: 'Círculo de los Juramentos', x: -260, z: 210, r: 28 },
-    { name: 'Lago Hondo', x: -70, z: -30, r: 40 },
-    { name: 'Laguna Fría', x: 110, z: 60, r: 28 },
+    { name: 'Lago Hondo', x: -70, z: -30, r: 40, area: true },
+    { name: 'Laguna Fría', x: 110, z: 60, r: 28, area: true },
     { name: 'Lago de los Ahogados', x: 230, z: 140, r: 60 },
-    { name: 'Campos de Halmar', x: 0, z: 30, r: 90 },
-    { name: 'Pico Velado', x: 0, z: -150, r: 80 },
-    { name: 'Riscos Quebrados', x: 150, z: -50, r: 55 },
-    { name: 'Bosque Viejo', x: -160, z: 50, r: 60 },
-    { name: 'Bosque de Umbría', x: -300, z: 140, r: 175 },
+    { name: 'Campos de Halmar', x: 0, z: 30, r: 90, area: true },
+    { name: 'Pico Velado', x: 0, z: -150, r: 80, area: true },
+    { name: 'Riscos Quebrados', x: 150, z: -50, r: 55, area: true },
+    { name: 'Bosque Viejo', x: -160, z: 50, r: 60, area: true },
+    { name: 'Bosque de Umbría', x: -300, z: 140, r: 175, area: true },
     { name: VOLCANO.name, x: VOLCANO.x, z: VOLCANO.z, r: 48 },
-    { name: 'Cordillera Blanca', x: 40, z: -430, r: 340 },
-    { name: 'Colinas Pardas', x: 110, z: 330, r: 240 },
+    { name: 'Cordillera Blanca', x: 40, z: -430, r: 340, area: true },
+    { name: 'Colinas Pardas', x: 110, z: 330, r: 240, area: true },
   ],
   defaultRegion: 'Llanuras de Halmar',
 
@@ -165,7 +165,7 @@ export const WORLD = {
   // Caminos de tierra: listas de puntos [x, z] unidos por tramos rectos
   roadWidth: 2.4,
   roads: [
-    [[0, 30], [0, 8], [-4, -20], [-8, -45], [-10, -63]],                  // aldea -> Ruinas del Vigía
+    [[0, 30], [0, 8], [-4, -20], [-8, -45], [-8.4, -62], [-7.9, -67.5]],             // aldea -> Ruinas del Vigía
     [[0, 30], [8, 34], [20, 34], [30, 48], [40, 62], [52, 78], [58, 86]], // aldea -> Colina del Faro
     [[0, 30], [-6, 27], [-20, 25.5], [-38, 2], [-44, -16]],               // aldea -> Lago Hondo
     [[0, 30], [0, 70], [40, 150], [100, 230], [118, 252]],                // aldea -> Torre de los Caídos

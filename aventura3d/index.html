@@ -33,6 +33,7 @@
       <svg id="stamina" viewBox="0 0 40 40">
         <circle class="bg" cx="20" cy="20" r="16" />
         <circle id="stamina-arc" cx="20" cy="20" r="16" />
+        <path id="stamina-tired" d="M20 12v10M20 27v1" />
       </svg>
       <div id="crosshair" hidden></div>
       <div id="mark-0" class="marker" hidden><i></i><span id="mark-0-text"></span></div>
@@ -60,7 +61,7 @@
       </div>
     </div>
 
-    <div id="scene-bars"><small>Cualquier tecla para saltar</small></div>
+    <div id="scene-bars"><small id="scene-skip">Cualquier tecla para saltar</small></div>
     <div id="scene-card"><b id="scene-name"></b><i></i><span id="scene-text"></span></div>
 
     <div id="damage-flash"></div>
@@ -100,7 +101,7 @@
         <h3>Partida en línea</h3>
         <p id="online-invite" hidden>Te han invitado a una partida. Elige tu nombre y tu ropa, y pulsa «Entrar».</p>
         <label>Tu nombre <input id="online-name" maxlength="16" placeholder="Viajera" autocomplete="off" /></label>
-        <div class="label">Tu ropa</div>
+        <div class="label">Tu ropa: <span id="online-look-name"></span></div>
         <div id="online-looks" class="looks"></div>
         <div class="row">
           <input id="online-code" placeholder="CÓDIGO" autocomplete="off" aria-label="Código de la partida" />
@@ -130,7 +131,7 @@
         <button id="btn-copy">Copiar el enlace para invitar</button>
         <input id="lobby-link" readonly hidden />
         <div id="lobby-members"></div>
-        <div class="label">Tu ropa</div>
+        <div class="label">Tu ropa: <span id="lobby-look-name"></span></div>
         <div id="lobby-looks" class="looks"></div>
         <button id="btn-start" class="main">Empezar la partida</button>
         <p id="lobby-wait" hidden></p>
@@ -156,26 +157,35 @@
         <h3>Opciones</h3>
         <div class="columns">
           <div>
+            <h4>Sonido e imagen</h4>
             <label>Volumen general <span id="opt-volume-value"></span><input id="opt-volume" type="range" min="0" max="1" step="0.05" /></label>
             <label>Música <span id="opt-music-value"></span><input id="opt-music" type="range" min="0" max="1" step="0.05" /></label>
             <label>Efectos <span id="opt-effects-value"></span><input id="opt-effects" type="range" min="0" max="1" step="0.05" /></label>
-            <label>Sensibilidad de la cámara <span id="opt-sensitivity-value"></span><input id="opt-sensitivity" type="range" min="0.2" max="3" step="0.1" /></label>
             <label>Calidad gráfica
               <select id="opt-quality"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select>
             </label>
             <label>Imágenes por segundo
               <select id="opt-fps"><option value="0">Las de la pantalla</option><option value="120">120 como mucho</option><option value="60">60 (menos calor y ruido)</option></select>
             </label>
-            <label class="check"><input id="opt-invert" type="checkbox" /> Cámara vertical invertida</label>
-            <label class="check"><input id="opt-shake" type="checkbox" /> La cámara tiembla con los golpes</label>
-            <label class="check"><input id="opt-rumble" type="checkbox" /> El mando vibra con los golpes</label>
-            <label class="check"><input id="opt-marker" type="checkbox" /> Señalar el objetivo en pantalla</label>
           </div>
           <div>
-            <div class="label">Teclas</div>
+            <h4>Ver y jugar con comodidad</h4>
+            <label>Tamaño del texto
+              <select id="opt-text"><option value="1">Normal</option><option value="1.25">Grande</option><option value="1.5">Muy grande</option></select>
+            </label>
+            <label>Sacudidas de la cámara <span id="opt-shake-value"></span><input id="opt-shake" type="range" min="0" max="1" step="0.25" /></label>
+            <label class="check"><input id="opt-calm" type="checkbox" /> Destellos y latidos suaves</label>
+            <label class="check"><input id="opt-marker" type="checkbox" /> Señalar el objetivo en pantalla</label>
+            <label>Sensibilidad de la cámara <span id="opt-sensitivity-value"></span><input id="opt-sensitivity" type="range" min="0.2" max="3" step="0.1" /></label>
+            <label class="check"><input id="opt-invert" type="checkbox" /> Cámara vertical invertida</label>
+            <label class="check"><input id="opt-rumble" type="checkbox" /> El mando vibra con los golpes</label>
+          </div>
+          <div>
+            <h4>Teclas</h4>
+            <p id="keys-note" class="note" role="status"></p>
             <div id="opt-keys"></div>
             <button id="btn-keys-reset" class="quiet">Volver a las de fábrica</button>
-            <p id="pad-note" class="note">Con mando: A saltar · B voltereta · X espada · Y hablar · LB cambiar objeto · RB usar · LT fijar · RT correr</p>
+            <p id="pad-note" class="note"></p>
           </div>
         </div>
         <button id="btn-options-back" class="main">Listo</button>
@@ -190,13 +200,13 @@
         </div>
         <div class="quests">
           <h3 id="map-place"></h3>
+          <div id="quest-list"></div>
           <div id="fires">
             <div class="label">Viajar a una hoguera <span id="fires-count"></span></div>
             <p id="fires-note"></p>
             <div id="fires-list"></div>
           </div>
           <p id="mark-note"></p>
-          <div id="quest-list"></div>
           <button id="btn-map-chart" hidden>Ver la carta terminada</button>
           <button id="btn-map-close" class="main">Cerrar el mapa</button>
         </div>

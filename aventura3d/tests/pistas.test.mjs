@@ -28,7 +28,7 @@ test('la ayuda sale tras unos minutos sin avanzar, y se quita al avanzar', () =>
   assert.ok(help.hidden);
   g.run(1.5);
   assert.ok(!help.hidden);
-  assert.equal(help.textContent, MAIN_QUEST.steps[0].help);
+  assert.equal(help.textContent, 'Acércate a Aldren y pulsa E para hablar');
   g.sim.talked.add('ilen');
   g.run(1);
   assert.ok(help.hidden);

@@ -103,13 +103,12 @@ export function createAtmosphere(grid) {
     material.needsUpdate = true;
   }
 
-  function patchScene(scene) {
-    scene.traverse((o) => {
-      if (!o.material) return;
-      if (Array.isArray(o.material)) o.material.forEach(patch);
-      else patch(o.material);
-    });
+  function patchObject(o) {
+    if (!o.material) return;
+    if (Array.isArray(o.material)) o.material.forEach(patch);
+    else patch(o.material);
   }
+  const patchScene = (scene) => scene.traverse(patchObject);
 
   // Cada fotograma: colores y dirección del sol para la bruma; y, si el sol se ha movido,
   // pedimos al trabajador nuevas sombras de montaña
@@ -124,5 +123,5 @@ export function createAtmosphere(grid) {
     }
   }
 
-  return { uniforms, patch, patchScene, update, shadeTex };
+  return { uniforms, patch, patchObject, patchScene, update, shadeTex };
 }

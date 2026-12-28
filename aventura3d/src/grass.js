@@ -207,6 +207,7 @@ const QUALITY = {
 // Además, cuanto más lejos, menos briznas (algo más anchas, ver uShare y aRank en el shader) y más
 // sencillas. Así se dibuja una séptima parte de los triángulos con el mismo aspecto.
 const CELLS = 8;
+const FLOWER_CELLS = 4; // son pocas: en trozos más grandes, la cuarta parte de dibujos
 const SIMPLE = 15;  // a partir de estos metros, briznas y flores de pocas piezas
 const THIN = [10, 38, 0.38]; // entre 10 y 38 m se va quedando en el 38 % (lo mismo que el shader)
 
@@ -215,7 +216,7 @@ const share = (d) => {
   return 1 + (THIN[2] - 1) * t * t * (3 - 2 * t);
 };
 
-function createField(parent, count, salt, near, far, material) {
+function createField(parent, count, salt, near, far, material, CELLS) {
   const all = seeds(count, salt);
   const cells = Array.from({ length: CELLS * CELLS }, () => []);
   for (let i = 0; i < count; i++) cells[Math.floor(all[i * 4 + 1] * CELLS) * CELLS + Math.floor(all[i * 4] * CELLS)].push(i);
@@ -270,8 +271,8 @@ function createField(parent, count, salt, near, far, material) {
 
 export function createGrass(scene, grid) {
   const max = QUALITY.alta;
-  const blades = createField(scene, max.blades, 12345, bladeGeometry([[0, 1], [0.35, 0.82], [0.68, 0.5]]), bladeGeometry([[0, 1], [0.5, 0.7]]), makeMaterial(grid, 'blade', max.field));
-  const flowers = createField(scene, max.flowers, 777, flowerGeometry(12), flowerGeometry(6), makeMaterial(grid, 'flower', max.field * 0.85));
+  const blades = createField(scene, max.blades, 12345, bladeGeometry([[0, 1], [0.35, 0.82], [0.68, 0.5]]), bladeGeometry([[0, 1], [0.5, 0.7]]), makeMaterial(grid, 'blade', max.field), CELLS);
+  const flowers = createField(scene, max.flowers, 777, flowerGeometry(12), flowerGeometry(6), makeMaterial(grid, 'flower', max.field * 0.85), FLOWER_CELLS);
 
   const sunView = new THREE.Vector3();
   const frustum = new THREE.Frustum();

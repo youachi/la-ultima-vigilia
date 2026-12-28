@@ -7,7 +7,11 @@ import { HOUSES, GARDENS, PIER, FURNITURE, FIRES } from '../src/sim/village-data
 import { doorPoint, houseAt, houseBase, FLOOR } from '../src/sim/village.js';
 import { terrainHeight } from '../src/sim/terrain.js';
 import { NPCS } from '../src/sim/npcs-data.js';
-import { NpcState, spotAt } from '../src/sim/npc.js';
+import { NpcState, pushOutOfNpc, spotAt } from '../src/sim/npc.js';
+import { Simulation } from '../src/sim/simulation.js';
+import { Physics } from '../src/sim/physics.js';
+import { NO_CMD } from '../src/sim/player.js';
+import { interactionFor } from '../src/sim/interactions.js';
 import { moveBody, safeSpot } from '../src/sim/physics.js';
 
 const phys = makePhysics();
@@ -117,6 +121,89 @@ test('a cualquier hora cada vecino está en un sitio libre y se puede llegar a s
         return Math.abs(y - p.y) < 0.5 && Math.hypot(r.x - q.x, r.z - q.z) < 0.05;
       });
       assert.ok(free, `${def.name}: no hay sitio para hablarle a las ${hours}`);
+    }
+  }
+});
+
+// Orden de andar en línea recta de a hasta b
+const towards = (a, b) => {
+  const d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  return { ...NO_CMD, mx: (b.x - a.x) / d, mz: (b.z - a.z) / d };
+};
+const inHouse = (at, h) => houseAt(...at) === h;
+
+test('si te cruzas con un vecino en la puerta, cede el paso y luego sigue su camino andando', () => {
+  let crossings = 0;
+  for (const def of NPCS) for (const [i, spot] of def.day.entries()) for (const enters of [true, false]) {
+    const before = def.day.at(i - 1);
+    const h = houseAt(...(enters ? spot : before).at);
+    if (!h || inHouse((enters ? before : spot).at, h)) continue;
+    const npc = new NpcState(phys, def);
+    const far = { pos: { ...doorPoint(h, 25), y: 5 } };
+    const players = new Map([['a', far]]);
+    npc.update(DT, players, (spot.from + 23.9) % 24);
+    const [from, to] = enters ? [doorPoint(h, -0.9), doorPoint(h, 1.6)] : [doorPoint(h, 1.6), doorPoint(h, -0.9)];
+    const door = doorPoint(h, 0);
+    const me = bodyAt(from); // espera al otro lado y echa a andar cuando el vecino llega a la puerta
+    let pushing = 0;
+    let crossed = false;
+    for (let t = 0; t < 200; t += DT) {
+      if (!crossed && !pushing && Math.hypot(npc.pos.x - door.x, npc.pos.z - door.z) < 2.2) { players.set('a', me); pushing = DT; }
+      if (pushing && !crossed) {
+        pushing += DT;
+        me.lastCmd = towards(me.pos, to);
+        moveBody(phys, me, me.lastCmd.mx * 4 * DT, me.lastCmd.mz * 4 * DT, DT, {});
+        pushOutOfNpc(npc.pos, me.pos, me.radius);
+        assert.ok(pushing < 4, `${def.name} tapa la puerta de ${h.id} al ${enters ? 'entrar' : 'salir'}`);
+        if (Math.hypot(me.pos.x - to.x, me.pos.z - to.z) < 0.35) { crossed = true; crossings++; players.set('a', far); }
+      }
+      const { x, z } = npc.pos;
+      npc.update(DT, players, (spot.from + 0.05) % 24);
+      assert.ok(Math.hypot(npc.pos.x - x, npc.pos.z - z) < 0.3, `${def.name} da un salto en ${h.id}`);
+      if (crossed && !npc.route.length) break;
+    }
+    if (crossed) assert.ok(Math.hypot(npc.pos.x - spot.at[0], npc.pos.z - spot.at[1]) < 0.6, `${def.name} no llega a su sitio tras dejar pasar (${h.id})`);
+  }
+  assert.ok(crossings > 100, `solo ${crossings} cruces`);
+});
+
+test('en la partida de verdad: se sale de casa de Leandro aunque él vuelva en ese momento', () => {
+  const h = HOUSES.find((q) => q.id === 'leandro');
+  const sim = new Simulation({ phys: new Physics(phys) });
+  sim.enemies = [];
+  sim.spawns = [];
+  sim.hours = 15.99;
+  const p = sim.addPlayer({ name: 'A' });
+  p.respawn(doorPoint(h, -0.9).x, doorPoint(h, -0.9).z);
+  const leandro = sim.npcs.find((n) => n.id === 'leandro');
+  const door = doorPoint(h, 0);
+  const out = doorPoint(h, 1.8);
+  let met = false;
+  let t = 0;
+  for (; t < 60 && Math.hypot(p.pos.x - out.x, p.pos.z - out.z) > 0.4; t += DT) {
+    met ||= Math.hypot(leandro.pos.x - door.x, leandro.pos.z - door.z) < 0.6;
+    sim.stepPlayerInput(p, met ? towards(p.pos, out) : NO_CMD);
+    sim.step();
+  }
+  assert.ok(met && t < 60, `sigue encerrado en (${p.pos.x.toFixed(1)}, ${p.pos.z.toFixed(1)})`);
+});
+
+test('a cualquier hora, llueva o no, con cada vecino se puede hablar: ningún otro ocupa su mismo sitio', () => {
+  const sim = new Simulation({ phys: new Physics(phys) });
+  const p = sim.addPlayer({ name: 'A' });
+  for (const rain of [false, true]) for (let hours = 0.1; hours < 24; hours += 0.5) {
+    for (const n of sim.npcs) { n.spot = null; n.update(DT, new Map(), hours, rain); }
+    for (const n of sim.npcs) {
+      const ok = [0.8, 1.2, 1.6].some((d) => [...Array(24).keys()].some((i) => {
+        const q = { x: n.pos.x + Math.cos(i * 0.262) * d, z: n.pos.z + Math.sin(i * 0.262) * d };
+        q.y = phys.standAt(q.x, q.z);
+        const free = { ...q };
+        phys.pushOut(free, 0.35, 1.7);
+        if (Math.abs(q.y - n.pos.y) > 0.6 || Math.hypot(free.x - q.x, free.z - q.z) > 0.03) return false;
+        Object.assign(p.pos, q);
+        return interactionFor(p, sim)?.id === n.id;
+      }));
+      assert.ok(ok, `con ${n.name} no se puede hablar a las ${hours.toFixed(1)}${rain ? ' si llueve' : ''}`);
     }
   }
 });

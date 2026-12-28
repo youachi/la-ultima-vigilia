@@ -8,7 +8,8 @@ import { clock } from './sim/memory.js';
 import { mainStep, leftToDo, lastStep } from './sim/quests-data.js';
 import { BIG_NAMES, isBoss } from './sim/elites-data.js';
 import { LOOKS } from './looks.js';
-import { actionName, usingPad } from './pad.js';
+import { settings } from './settings.js';
+import { actionName, buttonName, named, usingPad } from './pad.js';
 
 const $ = (id) => document.getElementById(id);
 const HEART_PATH = 'M8 14 C3 10 0 7.5 0 4.5 C0 2 2 0 4.3 0 C5.8 0 7.2 .9 8 2.2 C8.8 .9 10.2 0 11.7 0 C14 0 16 2 16 4.5 C16 7.5 13 10 8 14 Z';
@@ -58,6 +59,7 @@ export function showScreen(name, game) {
 
 export function resetHud() {
   $('overheard').classList.remove('show'); // de la partida anterior
+  waiting = [];
   shown = {};
   helpT = 45; // segundos que se ve la ayuda de teclas al empezar
 }
@@ -97,11 +99,18 @@ export function toast(message, ms = 2600) {
   flash('toast', ms);
 }
 // Lo que pasa a lo lejos (cuervos, una bocina, la lluvia) no pisa lo que se está leyendo: espera a que se vaya
+// su turno, y si se juntan muchos se quedan los últimos
 let later = 0;
+let waiting = [];
 export function toastLater(message, ms) {
+  waiting = [...waiting, [message, ms]].slice(-3);
+  nextToast();
+}
+function nextToast() {
   clearTimeout(later);
-  if ($('toast').classList.contains('show')) { later = setTimeout(toastLater, 400, message, ms); later.unref?.(); }
-  else toast(message, ms);
+  if (!waiting.length) return;
+  if (!$('toast').classList.contains('show')) toast(...waiting.shift());
+  if (waiting.length) { later = setTimeout(nextToast, 400); later.unref?.(); }
 }
 export const hideToast = () => $('toast').classList.remove('show');
 export const showSaved = () => flash('saved', 1600);
@@ -129,7 +138,7 @@ export function drawKeyNames() {
   const walk = ['forward', 'left', 'back', 'right'].map(actionName);
   const help = [
     [pad ? 'Stick' : walk.join(walk.every((k) => k?.length === 1) ? '' : ' '), 'moverse'], [pad ? 'Stick derecho' : 'Ratón', 'mirar'], [actionName('sprint'), 'correr'], [actionName('jump'), 'saltar'],
-    [pad ? actionName('attack') : 'Clic', 'espada'], [actionName('roll'), 'voltereta'], [actionName('lock'), 'fijar enemigo'], [actionName('map'), 'mapa'], ...(pad ? [] : [[actionName('bag'), 'mochila']]), [actionName('menu'), 'pausa'],
+    [pad ? actionName('attack') : 'Clic', 'espada'], [actionName('roll'), 'voltereta'], [actionName('lock'), 'fijar enemigo'], [actionName('map'), 'mapa'], [actionName('bag'), 'mochila'], [actionName('menu'), 'pausa'],
     ...(grouped ? [[actionName('call'), 'avisar al grupo']] : []),
   ];
   $('help').replaceChildren(...help.flatMap(([key, what], i) => {
@@ -139,10 +148,11 @@ export function drawKeyNames() {
   }));
   $('dialog-next').textContent = `▼ ${actionName('interact')}`;
   $('intro-skip').textContent = pad ? `${actionName('jump')} para saltar` : 'Cualquier tecla para saltar';
-  const pads = ['jump', 'roll', 'attack', 'interact', 'item', 'use', 'lock', 'sprint', 'call', 'eat'];
-  const what = ['saltar', 'voltereta', 'espada', 'hablar', 'cambiar objeto', 'usar', 'fijar', 'correr', 'avisar al grupo', 'comer carne'];
+  $('scene-skip').textContent = $('intro-skip').textContent;
+  const pads = ['jump', 'roll', 'attack', 'interact', 'item', 'use', 'lock', 'sprint', 'call', 'eat', 'bag', 'map', 'menu'];
+  const what = ['saltar', 'voltereta', 'espada', 'hablar, abrir y acariciar', 'cambiar objeto', 'usar', 'fijar', 'correr', 'avisar al grupo', 'comer carne', 'mochila', 'mapa', 'pausa'];
   if (pad) $('online-pad-note').textContent = `${actionName('jump')} en el nombre o en el código: escribir`;
-  if (pad) $('pad-note').textContent = `Con mando: ${pads.map((a, i) => `${actionName(a)} ${what[i]}`).join(' · ')}`;
+  $('pad-note').textContent = `Con mando: ${pads.map((a, i) => `${buttonName(a)} ${what[i]}`).join(' · ')}`;
 }
 // Quien coge el mando a media partida no ha visto qué hace cada botón
 export const remindKeys = () => { helpT = Math.max(helpT, 20); };
@@ -198,7 +208,7 @@ export function drawShop(session, onBuy) {
       const price = document.createElement('span');
       const note = document.createElement('small');
       name.textContent = g.name;
-      price.textContent = { comprado: g.owned ?? 'Ya lo llevas', falta: g.needsText, caro: `${g.price} monedas`, vale: `${g.price} monedas` }[states[i]];
+      price.textContent = { comprado: g.owned ?? 'Ya lo llevas', falta: g.needsText, caro: `${g.price} monedas · te faltan ${g.price - session.coins}`, vale: `${g.price} monedas` }[states[i]];
       note.textContent = g.text;
       b.className = `good ${states[i]}`;
       b.dataset.good = g.id;
@@ -217,7 +227,7 @@ export function drawBag(game, onEat) {
   const has = (f) => session.flags.has(f);
   const state = eatState(p, session);
   const rows = [
-    { id: 'carne', name: 'Carne asada', count: session.meat, text: { vale: 'Pulsa para comer una: medio corazón', lleno: 'Medio corazón cada una. Ahora tienes toda la vida', vacia: 'La dejan los animales al cazarlos', 'ahora-no': 'Ahora no puedes comer' }[state], use: state === 'vale' },
+    { id: 'carne', name: 'Carne asada', count: session.meat, text: { vale: `${usingPad() ? `Elígela y pulsa ${actionName('jump')}` : 'Pulsa'} para comer una: medio corazón`, lleno: 'Medio corazón cada una. Ahora tienes toda la vida', vacia: 'La dejan los animales al cazarlos', 'ahora-no': 'Ahora no puedes comer' }[state], use: state === 'vale' },
     { id: 'monedas', name: 'Monedas', count: session.coins, text: 'Bram vende cosas útiles en su banco' },
     { id: 'espada', name: 'Espada del abuelo', text: has('mejora:filo') ? 'Con filo de dos temples' : 'La que no volvió a salir con él' },
     ...(has('arco') ? [{ id: 'arco', name: 'Arco', count: p.arrows, text: has('mejora:puntas') ? 'Flechas con punta de acero' : 'Las flechas se recuperan solas' }] : []),
@@ -283,32 +293,33 @@ export function updateHud(game, dt) {
     $('item-icon').className = item; // el dibujo está en style.css
     text('item-name', ITEM_INFO[item].name);
     text('item-count', item === 'arco' ? p.arrows : p.bombs);
-    text('item-keys', `${actionName('use')} usar${ITEMS.filter((i) => session.flags.has(i)).length > 1 ? ` · ${actionName('item')} cambiar` : ''}`);
+    text('item-keys', `${item === 'arco' ? `Mantén ${actionName('use')} para apuntar` : `${actionName('use')} usar`}${ITEMS.filter((i) => session.flags.has(i)).length > 1 ? ` · ${actionName('item')} cambiar` : ''}`);
   }
-  show('crosshair', !!p.aiming);
+  show('crosshair', !!p.aiming && game.lockId === null); // con algo fijado la flecha va a él: la mira engañaría
 
   const step = mainStep(session);
   // terminada la historia, lo que queda por hacer en la isla (solo se cuenta cuando cambia algo)
   if (!step) set('left', session.flags.size + session.talked.size, () => { left = leftToDo(session); last = lastStep(session); });
   text('quest-text', (step ?? last)?.text ?? 'Los dos faros arden. La isla es vuestra.');
-  const help = step ? (game.hints.helping ? step.help : '') : left ? `Quedan ${left}. Elige adónde ir en el mapa (${mapKey()})` : 'En la carta de Halmar no queda nada en blanco.';
+  const help = step ? (game.hints.helping ? named(step.help) : '') : left ? `Quedan ${left}. Elige adónde ir en el mapa (${mapKey()})` : 'En la carta de Halmar no queda nada en blanco.';
   show('quest-help', !!help);
   if (help) text('quest-help', help);
   const followed = game.marks.text;
   show('quest-mark', !!followed);
   if (followed) text('quest-mark', followed);
+  set('mine', LOOKS[p.look ?? 0].color, (v) => { $('quest-mark').style.setProperty?.('--mine', v); });
 
   // Compañeros
   if (session.online) {
     const others = [...session.players.values()].filter((q) => q.id !== p.id);
-    const key = others.map((q) => `${q.id}:${q.name}:${q.hp}/${q.maxHp}:${q.down > 0}:${q.away}:${q.look}`).join('|');
+    const key = others.map((q) => `${q.id}:${q.name}:${q.hp}/${q.maxHp}:${q.down > 0}:${q.dead}:${q.away}:${q.look}`).join('|');
     set('team', key, () => {
       $('team').innerHTML = '';
       for (const q of others) {
         const row = document.createElement('div');
         row.className = `mate${q.down > 0 || q.dead ? ' down' : ''}${q.away ? ' away' : ''}`;
         const name = document.createElement('span');
-        name.textContent = q.away ? `${q.name} (volviendo…)` : q.name; // textContent: un nombre nunca puede meter HTML
+        name.textContent = `${q.name}${q.away ? ' (volviendo…)' : q.down > 0 ? ' ✚ en el suelo' : q.dead ? ' ✚ vuelve enseguida' : ''}`; // textContent: un nombre nunca puede meter HTML
         name.style.borderColor = LOOKS[q.look ?? 0].color;
         const h = document.createElement('span');
         h.innerHTML = hearts(q.hp, q.maxHp, true);
@@ -397,8 +408,9 @@ export function setFoe(foe, camera) {
   show('foe', on);
 }
 
-// Marca del objetivo: un rombo con la distancia. Si queda fuera de la pantalla, se pega al borde.
-export const setMarker = (goal, camera, me) => pointAt('marker', goal, camera, me);
+// Marca del objetivo: un rombo con la distancia. Si queda fuera de la pantalla, se pega al borde
+// con una flecha hacia donde hay que girar.
+export const setMarker = (goal, camera, me, name) => pointAt('marker', goal, camera, me, name);
 
 // Las marcas que ponen los jugadores en el mapa: { x, y, z, color, name }
 const MARKS = 4;
@@ -412,12 +424,27 @@ export function setMarks(list, camera, me) {
 
 // Los avisos del grupo (calls.js): { x, y, z, color, text }. También se ven de cerca
 export function setCalls(list, camera, me) {
-  const edge = Math.max(0.4, 1 - 360 / (globalThis.innerWidth || 1600)); // la frase ocupa hasta 340 px: que no se corte en el borde
+  const edge = Math.max(0.4, 1 - (360 * settings.text) / (globalThis.innerWidth || 1600)); // la frase ocupa hasta 340 px, o más con la letra grande: que no se corte en el borde
   for (let i = 0; i < MARKS; i++) {
     const c = list[i];
     if (c) set(`call-${i}#`, c.color, (v) => { $(`call-${i}`).style.color = v; });
     pointAt(`call-${i}`, c, camera, me, c?.text, 0, edge);
   }
+}
+
+// Los paneles que una marca no debe pisar, en partes de la pantalla (0..1). Se miden de vez en cuando: preguntarlo
+// en cada imagen obligaría a recolocar la página
+let panels = [];
+let panelsAt = -1;
+function measurePanels() {
+  const now = performance.now();
+  if (now - panelsAt < 300) return;
+  panelsAt = now;
+  const [w, h] = [globalThis.innerWidth || 1, globalThis.innerHeight || 1];
+  panels = [['top-right', 1], ['team', 1], ['hearts', 1], ...($('toast').classList.contains('show') ? [['toast', -1]] : [])].flatMap(([id, way]) => {
+    const r = $(id).getBoundingClientRect?.();
+    return r?.width ? [{ x0: (r.left - 45) / w, x1: (r.right + 45) / w, y0: (r.top - 36) / h, y1: (r.bottom + 14) / h, way }] : [];
+  });
 }
 
 // near: más cerca de esto no se enseña
@@ -436,6 +463,12 @@ function pointAt(id, goal, camera, me, name = '', near = 5, edge = 0.93) {
   if (vz > 0) { x = Math.sign(x || 1) * 2; y = -0.2; } // está detrás: a un lado
   const cx = Math.max(-edge, Math.min(edge, x));
   const cy = Math.max(-0.7, Math.min(0.8, y));
-  $(id).style.transform = `translate(${((cx + 1) * 50).toFixed(2)}vw, ${((1 - cy) * 50).toFixed(2)}vh)`;
+  const left = (cx + 1) / 2;
+  let top = (1 - cy) / 2;
+  measurePanels();
+  for (const b of panels) if (left > b.x0 && left < b.x1 && top > b.y0 && top < b.y1) top = b.way > 0 ? b.y1 : b.y0;
+  $(id).style.transform = `translate(${(left * 100).toFixed(2)}vw, ${(top * 100).toFixed(2)}vh)`;
+  const side = cx === x ? 0 : Math.sign(x);
+  set(`${id}>`, side, (v) => { $(id).classList.toggle('to-right', v > 0); $(id).classList.toggle('to-left', v < 0); });
   text(`${id}-text`, d <= 5 ? name : `${name && `${name} · `}${Math.round(d)} m`);
 }

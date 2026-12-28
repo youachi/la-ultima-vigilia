@@ -22,10 +22,16 @@ function applyVolumes() {
 }
 onSettings((s) => { volumes = s; applyVolumes(); });
 
+// Abrir el sonido del ordenador para la página entre 40 y 100 ms: se hace durante la carga. ctx sigue vacío hasta que se
+// pulsa algo; si no, lo que sonara antes saldría todo junto al empezar
+let opened = null;
+export function prepareAudio() { opened ??= new AudioContext(); }
+
 // El navegador no deja reproducir sonido hasta que el jugador pulsa algo
 export function initAudio() {
   if (!ctx) {
-    ctx = new AudioContext();
+    prepareAudio();
+    ctx = opened;
     const limiter = ctx.createDynamicsCompressor(); // evita que muchos golpes juntos saturen
     limiter.threshold.value = -12;
     limiter.connect(ctx.destination);

@@ -55,12 +55,19 @@ for (const [id, x, z] of [['boss', 2005, -53], ['sira', 2005, 124.5]]) {
   await page.waitForTimeout(900);
   await photo(`${id}-4-vencido`);
   check(/, en 1:2\d,\d/.test(await page.textContent('#card-title')), `${id}: ${await page.textContent('#card-title')}. ${await page.textContent('#card-text')}`);
+  check((await page.textContent('#card-text')).startsWith('A solas.'), `${id}: la tarjeta dice cuántos eran`);
   await page.waitForTimeout(1200);
+  check((await page.textContent('#prompt')).endsWith('a solas'), `${id}: ${await page.textContent('#prompt')}`);
 }
+// el aviso más largo: la Celadora, entre cuatro
+await page.evaluate(() => { window.__game.session.memory.party.sira = 4; });
+await page.waitForTimeout(4500);
+await photo('aviso-largo');
+check((await page.textContent('#prompt')).endsWith('entre cuatro'), await page.textContent('#prompt'));
 await page.keyboard.press('KeyM');
 await page.waitForTimeout(700);
 await photo('mapa');
-check((await page.textContent('#quest-list')).includes('Los recuerdos'), 'sale en la lista del mapa');
+check(/El Extinto: 1:2\d,\d a solas · La Celadora: 1:2\d,\d entre cuatro/.test(await page.textContent('#quest-list')), 'sale en la lista del mapa');
 console.log(bad ? `FALLOS: ${bad}` : 'bien', '· errores', JSON.stringify([...new Set(errors)]));
 await close();
 process.exit(bad || errors.length ? 1 : 0);

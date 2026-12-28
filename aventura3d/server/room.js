@@ -247,7 +247,7 @@ export class Room {
 
   sendProgress(members) {
     const { sim } = this;
-    const msg = { k: 'progress', flags: [...sim.flags], talked: [...sim.talked], collected: [...sim.collected], kills: sim.kills, best: sim.memory.best, names: sim.names };
+    const msg = { k: 'progress', flags: [...sim.flags], talked: [...sim.talked], collected: [...sim.collected], kills: sim.kills, best: sim.memory.best, party: sim.memory.party, names: sim.names };
     for (const m of members) m.link?.send(msg);
   }
 

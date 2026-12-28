@@ -33,7 +33,7 @@ function person(town, id, name, role, voice, look, home, rows, words, more = {})
   };
   const moved = ({ world, open, ...r }) => (h && !world ? { ...r, at: [h.x + r.at[0], h.z + r.at[1]], via: r.via.map(([x, z]) => [h.x + x, h.z + z]) } : r);
   const inHome = moved(place({ house: home[0], i: home[1] ?? 0 }));
-  const day = [...rows, inn(more.sleeps ?? 19.4, ...home)].map((r) => ({ ...moved(place(r)), ...(r.open && !r.path && { wet: inHome }) }));
+  const day = [...rows, inn(more.sleeps ?? 19.4, ...home)].map((r) => ({ ...moved(place(r)), ...(r.open && { wet: inHome }) }));
   const now = day.findLast((r) => r.from <= 9.5);
   const { talk, again, end, daily, rainy, scared } = words;
   return {
@@ -58,7 +58,7 @@ const HALMAR = [
       rainy: 'Agua dulce. Pudre más que la salada. Al revés de lo que cree todo el mundo.', scared: 'La puerta la hice yo. Aguantará más que el que está detrás.',
     }, { way: [[-2.5, 37], [-17.6, 36.9], [-17.9, 41.4]] }),
   person(null, 'leandro', 'Leandro', 'enterrador', 260, man('#ffdbac', '#c9c6be', 'bald', '#3a3f4e', '#2f2f33', { hunch: 0.12, beard: '#c9c6be' }), ['leandro', 0],
-    [out(7.5, -3.4, 57.4, E, { via: [[-1.8, 40], [-0.8, 50], [-1, 57.2]] }), inn(16, 'leandro', 1)], {
+    [out(7.5, -3.4, 57.4, E, { via: [[-1.8, 40], [-0.8, 50], [-1, 57.2]] }), inn(16, 'leandro', 0)], {
       talk: ['Leandro. Mi oficio lo conoce todo el mundo y nadie lo dice.', 'En la Perpetua iban diecinueve. Yo cavé diecinueve, y siguen vacías. El mar no devuelve lo que se le pide.', 'No te conozco de nada y ya me caes bien: vienes andando.'],
       again: 'Cuida la tuya. Yo no tengo prisa.', end: 'He plantado manzanos donde los diecinueve. A alguien se le tenía que ocurrir.',
       daily: ['Adela dice que hablo solo. Le digo que no: hablo con los de abajo, que escuchan mejor.', 'La tierra de aquí es buena. Es una lástima en qué la usamos.'],
@@ -76,7 +76,7 @@ const HALMAR = [
 const FOLK = [
   // ---------------- El Portazgo ----------------
   person('portazgo', 'ursula', 'Úrsula', 'posadera', 470, woman('#e0ac69', '#7a4a2c', 'bun', '#7a4438', { apron: '#cfc6ae', bulk: 1.15 }), ['portazgo-posada', 0],
-    [inn(6, 'portazgo-posada', 1), out(9, -2.4, -6.6, S), inn(13, 'portazgo-posada', 0), left('portazgo')], {
+    [inn(6, 'portazgo-posada', 0), out(9, -2.4, -6.6, S), inn(13, 'portazgo-posada', 0), left('portazgo')], {
       talk: ['Posada del Portazgo. Seis camas, y las seis hechas. Puedes elegir.', 'Aquí paraban los que iban a embarcar en Poniente. Dejaban el nombre en la viga. Ya no cabe ninguno, y ya no viene nadie.', 'Come. Paga cuando vuelvas. Así tienes un motivo.'],
       again: 'Sigo haciendo sopa para doce. No sé hacerla para menos.', end: 'Anoche hubo dos huéspedes. Discutieron por la ventana. Qué gusto.',
       daily: ['Damián sigue cobrando el paso. Pone él la moneda y la vuelve a sacar por la noche.', 'Si oyes ruido arriba, es el viento. Eso les digo. A veces es el viento.'],
@@ -112,7 +112,7 @@ const FOLK = [
       rainy: 'Me mojo igual que las calabazas. Ellas crecen y yo no.', scared: 'Coge la horca. No, esa no: la otra, la que pincha.',
     }),
   person('eras', 'ines', 'Inés', 'maestra', 600, woman('#ffdbac', '#2a1d14', 'ponytail', '#4d4058', { satchel: true }), ['eras-ines', 0],
-    [out(9, -7.4, -2, E, { wander: 1 }), inn(14, 'eras-ines', 1), out(17.4, 5.8, -1.2, W)], {
+    [out(9, -7.4, -2, E, { wander: 1 }), inn(14, 'eras-ines', 0), out(17.4, 5.8, -1.2, W)], {
       talk: ['Inés. Fui maestra en la costa. Tuve once alumnos. Ahora tengo once sillas.', 'Los libros antiguos dicen que las luces se encendieron para que algo no viera la isla. No para que la vieran los barcos.', 'Si encuentras papeles en las ruinas, léelos enteros. La gente deja lo importante para el final.'],
       again: 'Enseño a Blas a firmar. Va por la B.', end: 'Han venido dos niños de Los Salgueros a preguntar si hay clase. He dicho que sí antes de que acabaran.',
       daily: ['Halmar viene de una palabra vieja: «la que aguarda». Podían haberle puesto otra.', 'Lena sabe más que yo del faro. Se lo he dicho, y se ha quedado callada una semana.'],
@@ -340,7 +340,7 @@ const FOLK = [
     }),
 ];
 
-// Caminantes: de día van y vienen por un camino ("path", en metros de la isla) y duermen en su casa
+// Caminantes: de día van y vienen por un camino ("path", en metros de la isla). Si llueve se vuelven a casa, donde duermen
 const walker = (town, id, name, role, voice, look, home, path, words, more = {}) => {
   const h = HAMLETS.find((q) => q.id === town);
   return person(town, id, name, role, voice, look, home, [out(7, path[0][0] - h.x, path[0][1] - h.z, undefined, { path })], words, { sleeps: 19, ...more });
@@ -351,14 +351,14 @@ const WALKERS = [
       talk: ['Zacarías. Agujas, botones, cuchillas y noticias. Las noticias son gratis: no son buenas.', 'He estado en los dieciséis caseríos. En todos me preguntan por los otros quince.', 'Bram no es el único que compra, pero es el único que paga.'],
       again: 'Ando de día y despacio. Los que corren llaman la atención.', end: 'He vendido un espejo. La gente vuelve a querer mirarse. Es buena señal.',
       daily: ['En La Rambla hacen un cántaro que canta cuando se llena. Pide uno. Dirán que no.', 'En Los Tejos, al otro lado del puente, las mantas valen lo que pesan. Y pesan.'],
-      rainy: 'Mojado vendo más. Dan lástima los botones.', scared: 'Hoy se acaba antes el camino.',
+      rainy: 'Mojado vendo más: doy lástima. Pero los botones se oxidan, y ellos no la dan.', scared: 'Hoy se acaba antes el camino.',
     }),
   walker('portazgo', 'obdulia', 'Obdulia', 'peregrina', 480, woman('#c68642', '#c9c6be', 'bun', '#4c4a42', { hunch: 0.14, satchel: true, scarf: '#8a8069' }), ['portazgo-posada', 1],
     [[-352, 198], [-380, 202], [-402, 207], [-422, 229], [-440, 250]], {
       talk: ['Obdulia. Voy al Faro de Poniente. Vuelvo. Voy otra vez.', 'Prometí hacer el camino hasta que se encendiera. No pregunté cuántas veces eran.', 'Llevo trescientas doce. Las cuento con piedras. Pesan ya más que yo.'],
       again: 'Trescientas doce. Con esta, trece.', end: 'Está encendido. He llegado, me he sentado, y no sabía qué hacer con los pies. Así que sigo andando.',
       daily: ['Un camino andado muchas veces te acaba conociendo.', 'Úrsula me deja la cama de la ventana. No me cobra. Se lo apunto igual.'],
-      rainy: 'La promesa no decía nada del tiempo.', scared: 'Si no llego, cuenta tú las que faltan.',
+      rainy: 'La promesa no decía nada del tiempo. Úrsula, sí: que me quiere seca.', scared: 'Si no llego, cuenta tú las que faltan.',
     }, { speed: 1.05 }),
   walker('salgueros', 'candela', 'Candela', 'lechera', 600, woman('#ffdbac', '#8a4b26', 'ponytail', '#6b4a33', { apron: '#cfc6ae', sleeves: 'short' }), ['salgueros-olalla', 1],
     [[16, 404], [4, 362], [16, 338], [16, 302], [4, 276], [-4, 262], [-4, 248], [-2, 236]], {
@@ -372,7 +372,7 @@ const WALKERS = [
       talk: ['Ginés. Recados, cartas y chismes. Por ese orden, cuando me ven.', 'Llevo una carta para uno de la Perpetua. Nadie me la quiere coger, y yo no la quiero tirar.', 'Si ves a Elías, el de Tala Honda, dile que su hermano está bien. O no se lo digas. No lo sé seguro.'],
       again: '¿Algo para Halmar? ¿No? Nunca hay nada para Halmar.', end: 'He entregado la carta. A su madre. La hemos leído los dos.',
       daily: ['Casilda me paga en coles. Tengo una fortuna.', 'Corro porque me gusta. Bueno. Corro por ese trozo de allí.'],
-      rainy: 'Las cartas, debajo de la camisa. Yo, por encima.', scared: 'He corrido todo lo que sé. No me pidas más.',
+      rainy: 'Las cartas, debajo de la camisa. Y yo, debajo de un techo.', scared: 'He corrido todo lo que sé. No me pidas más.',
     }, { speed: 1.9 }),
 ];
 

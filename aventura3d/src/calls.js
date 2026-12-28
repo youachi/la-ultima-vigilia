@@ -80,7 +80,7 @@ export class Calls {
     const theirs = this.list().filter((c) => c.id !== player.id && !['coming', 'hey'].includes(c.what));
     const asked = closest(theirs.map((c) => ({ aim: { to: c.id }, ...off(c) })), () => AIM_CALL);
     if (asked) return asked.aim;
-    if (game.lockId !== null) return { foe: game.lockId };
+    if (typeof game.lockId === 'number') return { foe: game.lockId };
 
     const things = [
       ...session.enemies.map((e) => ({ aim: { foe: e.id }, size: 0.6 * sizeOf(e.type), at: { x: e.pos.x, y: e.pos.y + 0.5 * sizeOf(e.type), z: e.pos.z } })),

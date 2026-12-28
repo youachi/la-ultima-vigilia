@@ -8,7 +8,7 @@ import { PLACES } from './sim/places-data.js';
 import { placesFound, cachesOpen } from './sim/places.js';
 import { CHALLENGES } from './sim/challenges-data.js';
 import { ELITES } from './sim/elites-data.js';
-import { MEMORIES, MEMORY_IDS, clock } from './sim/memory.js';
+import { MEMORIES, MEMORY_IDS, bestMark } from './sim/memory.js';
 import { NOTES, ISLAND_NOTES, notesRead } from './sim/notes-data.js';
 
 const $ = (id) => document.getElementById(id);
@@ -48,7 +48,7 @@ export function deeds(s) {
   const open = cachesOpen(s);
   const read = notesRead(s) + notesRead(s, ISLAND_NOTES);
   const notes = NOTES.length + ISLAND_NOTES.length;
-  const best = MEMORY_IDS.filter((id) => s.memory?.best[id]).map((id) => `${MEMORIES[id].name}, en ${clock(s.memory.best[id])}`);
+  const best = MEMORY_IDS.filter((id) => s.memory?.best[id]).map((id) => `${MEMORIES[id].name}, en ${bestMark(s.memory, id)}`);
   return [
     'Dos faros encendidos',
     `${placesFound(s)} lugares perdidos, encontrados`,
@@ -57,7 +57,7 @@ export function deeds(s) {
     `${Object.keys(ELITES).length} criaturas con nombre, vencidas`,
     ...(fallen ? [`${fallen} ${fallen === 1 ? 'criatura' : 'criaturas'} de la niebla, en total`] : []),
     ...(read ? [read === notes ? 'Todas las notas leídas' : `${read} de ${notes} notas leídas`] : []),
-    ...(best.length ? [`Recordados: ${best.join(' · ')}`] : []),
+    ...best.map((mark, i) => (i ? `y ${mark}` : `Recordados: ${mark}`)),
   ];
 }
 
@@ -160,7 +160,8 @@ export function paintChart(canvas, s) {
   rose(ctx, x, 320, 82);
   ctx.fillStyle = INK;
   const lines = deeds(s);
-  lines.forEach((line, i) => fit(ctx, line, x, 480 + i * 41, 26, room));
+  const step = Math.min(41, 288 / (lines.length - 1)); // con todo conseguido son nueve: se aprietan un poco
+  lines.forEach((line, i) => fit(ctx, line, x, 480 + i * step, 26, room));
   ctx.beginPath();
   ctx.moveTo(x - 90, 790); ctx.lineTo(x + 90, 790);
   ctx.strokeStyle = FADED;

@@ -3,10 +3,10 @@
 // todo ya preparado, sirve para comparar. Un minuto; sola, sin nada más a la vez.
 //   INVISIBLE=1 node tests/navegador/rotulos.mjs
 
-import { openGame } from './comun.mjs';
+import { openGame, openPage } from './comun.mjs';
 
 const LIMIT = 50; // ms sin imagen nueva
-const { page, errors, loadMs, close } = await openGame({ uncapped: false, quality: 'alta' });
+const { page, browser, url, errors, loadMs, close } = await openGame({ uncapped: false, quality: 'alta' });
 console.log(`carga ${(loadMs / 1000).toFixed(1)} s`);
 await page.waitForTimeout(1500);
 
@@ -66,7 +66,30 @@ STEPS.forEach((s, i) => console.log(s.join(' ').padEnd(22), `${laps[0][i]}`.padS
 const slow = (lap) => lap.filter((v) => v > LIMIT);
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 console.log(`más de ${LIMIT} ms: ${slow(laps[0]).length} la primera vez (${sum(slow(laps[0]))} ms), ${slow(laps[1]).length} la segunda (${sum(slow(laps[1]))} ms) · errores ${errors.length}`, [...new Set(errors)].join('\n'));
+// Quien empezó en calidad baja y la sube: hay que preparar casi todos los programas. Se sigue jugando mientras tanto, y el
+// cambio da un solo salto corto (de golpe eran más de seis segundos)
+const RAISE_LIMIT = 1000;
+await page.close();
+const low = await openPage(browser, url, { quality: 'baja', errors });
+const raise = await low.page.evaluate(() => new Promise((resolve) => {
+  window.__game.newGame();
+  const gaps = [];
+  const start = performance.now();
+  let last = start;
+  let after = 0;
+  dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyG' }));
+  const tick = () => {
+    const now = performance.now();
+    gaps.push(now - last);
+    last = now;
+    if (window.__postfx.quality === 'alta') after++;
+    if (after < 60 && now - start < 30000) return requestAnimationFrame(tick);
+    gaps.sort((a, b) => b - a);
+    resolve({ segundos: +((now - start) / 1000).toFixed(1), peores: gaps.slice(0, 3).map(Math.round), llega: after > 0 });
+  };
+  requestAnimationFrame(tick);
+}));
+console.log('subir de baja a alta', JSON.stringify(raise), 'errores', errors.length);
 await close();
-// pasar a calidad baja rehace lo que se dibuja en pantalla: solo pasa una vez y no en mitad de nada
-const stops = STEPS.filter(([n], i) => laps[0][i] > LIMIT && n !== 'calidad');
-process.exit(errors.length || stops.length ? 1 : 0);
+const stops = STEPS.filter((_, i) => laps[0][i] > LIMIT);
+process.exit(errors.length || stops.length || !raise.llega || raise.peores[0] > RAISE_LIMIT ? 1 : 0);

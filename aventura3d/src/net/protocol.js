@@ -5,7 +5,7 @@
 
 import { BTN } from '../sim/player.js';
 
-export const PROTOCOL = 24;         // si cambia el formato, sube este número
+export const PROTOCOL = 25;         // si cambia el formato, sube este número
 export const MAX_PLAYERS = 4;
 export const SNAPSHOT_EVERY = 3;    // una foto cada 3 pasos = 20 por segundo
 export const SEND_EVERY = 2;        // el cliente envía órdenes 30 veces por segundo

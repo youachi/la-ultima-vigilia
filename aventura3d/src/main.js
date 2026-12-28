@@ -9,10 +9,10 @@ import { installGrade } from './mood.js';
 import { createPostFX, QUALITIES } from './postfx.js';
 import { createDetailBudget } from './detail-budget.js';
 import { createFrameLimit } from './frame-limit.js';
-import { settings, onSettings } from './settings.js';
+import { settings, onSettings, setLayout } from './settings.js';
 import { createAutoQuality } from './auto-quality.js';
 import { Input } from './input.js';
-import { initAudio, sfx } from './audio.js';
+import { initAudio, prepareAudio, sfx } from './audio.js';
 import { createMusic } from './music.js';
 import { Game } from './game.js';
 import { OnlineGame } from './net/online-game.js';
@@ -70,11 +70,11 @@ await progress(0.82);
 
 // Calidad gráfica: alta / media / baja (en Opciones, o tecla G). Se recuerda en este navegador.
 // Si el jugador no la ha elegido, empieza en alta y baja sola si el ordenador va justo.
-const budget = createDetailBudget(scene, camera, world.sun);
+const budget = createDetailBudget(scene, camera, world.sun, world.atmosphere.patchObject); // y pone la bruma a lo que se haya quedado sin ella
 let quality = loadQuality();
 const autoQuality = createAutoQuality(!QUALITIES.includes(quality));
 if (!QUALITIES.includes(quality)) quality = 'alta';
-function applyQuality(q, chosen = false) {
+function applyQuality(q) {
   quality = q;
   postfx.setQuality(q);
   setShadowQuality(world.sun, q);
@@ -82,23 +82,77 @@ function applyQuality(q, chosen = false) {
   world.grass.setQuality(q);
   world.rain.setQuality(q);
   budget.setQuality(q);
-  if (chosen) {
-    writeQuality(q);
-    autoQuality.stop();
-  }
 }
 applyQuality(quality);
 
+// La calidad que elige el jugador. Quien empezó en baja no tiene los programas de la gráfica con los que se dibuja en las
+// otras: hacerlos de golpe congelaba la imagen más de seis segundos. Se piden, se sigue jugando, y se cambia al tenerlos
+let wanted = quality;
+let effectsReady = null; // la promesa de tenerlos
+async function chooseQuality(q, say = false) {
+  wanted = q;
+  writeQuality(q);
+  autoQuality.stop();
+  if (q !== 'baja' && effectsReady !== true) {
+    ui.toast('Preparando la calidad gráfica…', 20000);
+    say = true;
+    await (effectsReady ??= prepareEffects());
+    effectsReady = true;
+    if (wanted !== q) return;
+  }
+  applyQuality(q);
+  if (say) ui.toast(`Calidad gráfica: ${q}`);
+}
+async function prepareEffects() {
+  const samples = new Map(); // un objeto de cada material (el programa depende también de la malla: con piel, repetida...)
+  scene.traverse((o) => {
+    if (o.material && !Array.isArray(o.material)) samples.set(`${o.material.uuid} ${o.type} ${!!o.instanceColor} ${Object.keys(o.geometry.attributes)}`, o);
+  });
+  const target = (work) => { renderer.setRenderTarget(postfx.target); work(); renderer.setRenderTarget(null); };
+  const list = [...samples.values()];
+  for (const place of [true, false]) { // la cripta y la isla tienen otras luces, y otros programas
+    for (let i = 0; i < list.length;) {
+      const inside = !world.sun.visible;
+      const start = performance.now();
+      world.setInside(place);
+      // compile solo recorre lo que se le da: unos pocos objetos en cada imagen, y con las luces de la escena
+      target(() => { while (i < list.length && performance.now() - start < 5) { const few = list.slice(i, i += 3); renderer.compile({ traverse: (f) => few.forEach(f), traverseVisible() {} }, camera, scene); } });
+      world.setInside(inside);
+      await new Promise((r) => setTimeout(r, 16));
+    }
+  }
+  target(() => postfx.compile());
+  await programsReady();
+  // la gráfica remata cada uno la primera vez que se usa, y son muchos: también de a poco
+  let start = performance.now();
+  for (const p of [...renderer.info.programs]) {
+    p.getUniforms();
+    if (performance.now() - start < 4) continue;
+    await new Promise((r) => setTimeout(r, 16));
+    start = performance.now();
+  }
+}
+// La gráfica los hace a la vez, por su cuenta
+async function programsReady() {
+  while (!renderer.info.programs.every((p) => p.isReady())) await new Promise((r) => setTimeout(r, 50));
+}
+
 const input = new Input(renderer.domElement);
+prepareAudio();
 input.onFirstInput = initAudio;
 window.addEventListener('pointerdown', initAudio); // también al pulsar un botón del menú
 const music = createMusic();
 const game = new Game({ scene, camera, world, input, sfx, music });
 const online = new OnlineGame(game);
-const menus = setupMenus({ game, online, input, quality: { get: () => quality, set: (q) => applyQuality(q, true) } });
+const menus = setupMenus({ game, online, input, quality: { get: () => wanted, set: chooseQuality } });
 game.onPad = menus.padMenu;
 // Los rótulos enseñan las teclas o los botones del mando, según con qué se esté jugando
 onSettings(ui.drawKeyNames);
+onSettings((s) => {
+  document.documentElement.style.setProperty('--text', s.text);
+  document.body.classList.toggle('calm', s.calm);
+});
+navigator.keyboard?.getLayoutMap?.().then((map) => { setLayout(map); ui.drawKeyNames(); }).catch(() => {}); // si no se sabe, el español
 input.onDevice = (device) => {
   document.body.classList.toggle('pad', !!device);
   ui.drawKeyNames();
@@ -116,8 +170,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat || !input.enabled || /^(INPUT|SELECT)$/.test(e.target?.tagName ?? '')) return;
   if ((e.code === 'F2' || !input.bindings[e.code]) && game.cheats.key(e.code)) { e.preventDefault(); return; }
   if (e.code === 'KeyG' && !input.bindings.KeyG) {
-    applyQuality(QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length], true);
-    ui.toast(`Calidad gráfica: ${quality}`);
+    chooseQuality(QUALITIES[(QUALITIES.indexOf(wanted) + 1) % QUALITIES.length], true);
   } else if (e.code === 'KeyT' && debug && !game.session.online) {
     // para probar: acelera el paso del día y la noche
     const { sim } = game.session;
@@ -148,9 +201,13 @@ async function warmUp() {
   // aparecer el siguiente.
   const samples = [...ENEMY_TYPES.map((type) => createEnemyView(type, scene)), new PlayerView(scene, { look: 1 })];
   for (const s of samples) { s.root.position.set(0, -60, 0); world.atmosphere.patchScene(s.root); }
+  world.atmosphere.patchScene(scene); // lo que se ha creado con la partida
+  budget.prepare();
   const changed = [];
+  const hidden = [];
   scene.traverse((o) => {
     if (o.isMesh || o.isPoints || o.isSprite) { if (o.frustumCulled) { changed.push(o); o.frustumCulled = false; } }
+    if (o.isMesh && !o.visible) { hidden.push(o); o.visible = true; } // estelas, anillos, marcas: solo salen a ratos
   });
   game.effects.boom(0, -60, 0);
   game.effects.sparkle(0, -60, 0);
@@ -158,35 +215,41 @@ async function warmUp() {
   const scenery = (inside) => {
     game.inside = inside;
     world.setInside(inside);
+    for (const v of game.view.enemies.values()) v.root.visible = true;
+    game.view.sync(game.view.shots, ['arrow', 'mist', 'bomb'].map((kind, i) => ({ id: -1 - i, kind, fire: true })), (s) => game.view.makeShot(s));
+    world.update(0, 0, game.player.pos, camera); // esconde lo lejano: enseñarlo todo, después
     world.challenges.showAll();
     world.places.showAll();
     world.village.showAll();
-    for (const v of game.view.enemies.values()) v.root.visible = true;
-    game.view.sync(game.view.shots, inside ? ['arrow', 'mist', 'bomb'].map((kind, i) => ({ id: -1 - i, kind, fire: true })) : [], (s) => game.view.makeShot(s));
-    world.update(0, 0, game.player.pos, camera);
+    world.sun.shadow.needsUpdate = true; // las sombras también se calientan, dentro y fuera
     world.rain.showAll();
     world.wildlife.showAll();
   };
   // primero se piden todos los programas, y la tarjeta los va compilando a la vez...
-  const ready = [];
   // Cada material lleva uno para dibujar en pantalla (calidad baja) y otro para el lienzo de los efectos (postfx.js). Se
   // piden los dos: si no, al bajar la calidad o al aparecer algo escondido hasta entonces, habría que hacerlos en plena partida
   const targets = quality === 'baja' ? [null] : [null, postfx.target];
   for (const inside of [true, false]) {
     scenery(inside);
-    for (const target of targets) { renderer.setRenderTarget(target); ready.push(renderer.compileAsync(scene, camera)); }
+    for (const target of targets) { renderer.setRenderTarget(target); renderer.compile(scene, camera); }
   }
   renderer.setRenderTarget(null);
-  await Promise.all(ready);
+  await programsReady();
+  if (quality !== 'baja') effectsReady = true;
   await progress(0.95);
   // ...y después se dibuja cada decorado una vez
   for (const inside of [true, false]) {
     scenery(inside);
     if (inside) world.dungeon.takeReflection(renderer, scene);
     postfx.render();
+    // y otra vez como en calidad baja: la tarjeta termina cada programa en su primer dibujo, y si no, la imagen se
+    // pararía más de una décima justo cuando el juego baja la calidad porque va lento
+    if (quality !== 'baja') postfx.render(true);
   }
   for (const s of samples) s.root.visible = false;
   for (const o of changed) o.frustumCulled = true;
+  for (const o of hidden) o.visible = false;
+  game.view.sync(game.view.shots, []);
   game.effects.clear();
   game.inside = null;
 }
@@ -208,7 +271,6 @@ if (!online.tryResume(menus.invited)) {
 // La lógica va en pasos fijos de 1/60 s; el dibujo, una vez por fotograma
 let last = performance.now();
 let accumulator = 0;
-let patchTimer = 0;
 const limit = createFrameLimit();
 function frame(now) {
   requestAnimationFrame(frame); // lo primero: si un fotograma falla, el juego no se queda congelado
@@ -218,6 +280,7 @@ function frame(now) {
   const drop = relaxed.chosen || relaxed.menu || relaxed.away || quality === 'baja' ? 0 : autoQuality.drop(now - last);
   if (drop) {
     applyQuality(QUALITIES[Math.min(QUALITIES.indexOf(quality) + drop, QUALITIES.length - 1)]);
+    wanted = quality;
     ui.toast(`Calidad gráfica: ${quality} (ajuste automático)`);
   }
   accumulator += dt;
@@ -228,12 +291,6 @@ function frame(now) {
   }
   game.draw(dt, accumulator / SIM_DT);
   world.update(now / 1000, dt, game.focus, camera);
-  // por si algo creado durante la partida se ha quedado sin bruma
-  patchTimer -= dt;
-  if (patchTimer <= 0) {
-    patchTimer = 1;
-    world.atmosphere.patchScene(scene);
-  }
   budget.update(dt);
   postfx.setDarkness(game.inside ? 1 : world.sky.state.night);
   postfx.render();

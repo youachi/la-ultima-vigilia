@@ -60,7 +60,12 @@ stick para moverse, A acepta y B vuelve. Sobre el nombre o el código de la part
 (`src/pad-keyboard.js`): se puede jugar en grupo sin teclado.
 
 El mando vibra con todo lo que hace temblar la cámara (`jolt` en `src/game.js`) y con la esquiva perfecta; se puede quitar.
-Las teclas, el volumen, la sensibilidad y la calidad se cambian en **Opciones**.
+Jugando, la cruceta avisa al grupo (↑), come (↓) y abre la mochila (→). «Fijar» sirve también para cazar: sin enemigos cerca, fija un
+animal del monte, y la flecha va adonde estará.
+Las teclas, el volumen, la sensibilidad y la calidad se cambian en **Opciones**. Al cambiar una tecla que ya se usaba, las dos se
+intercambian; Esc abre siempre la pausa. Las frases de la partida dicen `{interact}` o `{use}` donde va la tecla o el botón (`named` en
+`src/pad.js`): no se escriben a mano. También hay tamaño del texto (`--text` en `src/style.css`), cuánto tiembla la cámara y destellos suaves
+(clase `calm`); quien ha pedido menos movimiento en su sistema empieza con los dos últimos rebajados.
 
 **Más o menos sombrío:** la niebla, el sol, las nubes y la fuerza de los colores se ajustan en
 [src/mood.js](src/mood.js). Hay un ambiente con los faros apagados y otro con los dos encendidos; con uno solo se queda a medias.
@@ -154,9 +159,13 @@ las hogueras. Son tres; en la aldea, cada una cura del todo una vez al día. Dat
 primeros (Los Rediles, Tala Honda, Las Albarradas y La Vaguada) están en [src/sim/hamlets-data.js](src/sim/hamlets-data.js) y
 [src/sim/neighbors-data.js](src/sim/neighbors-data.js). Los otros doce, en [src/sim/hamlets-more-data.js](src/sim/hamlets-more-data.js),
 con casas hechas a partir de unos pocos modelos ([src/sim/house-kinds.js](src/sim/house-kinds.js)); sus vecinos, en
-[src/sim/neighbors-more-data.js](src/sim/neighbors-more-data.js). Al caer la tarde, dos de cada caserío se juntan a hablar
-([src/sim/gossip-more-data.js](src/sim/gossip-more-data.js)). Hay cuatro caminantes que van y vienen por los caminos (`path` en su
-día). Para añadir otro caserío, basta con copiar uno de los que hay.
+[src/sim/neighbors-more-data.js](src/sim/neighbors-more-data.js). A media mañana alguien se acerca a ver
+trabajar a otro, al caer la tarde dos se juntan en el centro y, si llueve, esos dos se resguardan juntos; en cada momento hablan de lo
+suyo ([src/sim/gossip-hamlets-data.js](src/sim/gossip-hamlets-data.js) y [src/sim/gossip-more-data.js](src/sim/gossip-more-data.js);
+las horas las añade [src/sim/hamlet-days.js](src/sim/hamlet-days.js)). Las ventanas se encienden solo donde hay alguien y se apagan
+cuando se acuesta, y donde se trabaja de día la puerta queda abierta ([src/village-homes.js](src/village-homes.js)). Hay cuatro caminantes que van y
+vienen por los caminos (`path` en su día) y vuelven a casa si llueve. Para añadir otro caserío, copia uno de los que hay y dale sus
+charlas (`FAENA`, `SHELTER`, `TALKS`).
 
 **La costa.** La isla era mayor: se le quitaron las zonas vacías sin mover nada de lo demás. Hasta dónde llega la tierra en cada
 dirección es la tabla `REACH` de [src/sim/coast-data.js](src/sim/coast-data.js); `tests/costa.test.mjs` avisa si algo se queda sin suelo.
@@ -177,7 +186,7 @@ van en la partida guardada. Reglas en [src/sim/vigil.js](src/sim/vigil.js), fras
 
 **Los recuerdos.** Con los dos faros encendidos arde una vela en la cámara de cada jefe. Ante ella (E) se le vuelve a plantar cara:
 aguanta y pega según lo fuerte que esté el grupo, y golpea el suelo dos veces seguidas. Se cuenta el tiempo, y la mejor marca del
-grupo se guarda y sale en el mapa y en la carta. Cada victoria da 10 monedas, y vencer a los dos, un corazón. Si la cámara se queda
+grupo se guarda, con cuántos erais (los que llegaron a estar a la vez en la cámara), y sale en la vela, en el mapa y en la carta. Cada victoria da 10 monedas, y vencer a los dos, un corazón. Si la cámara se queda
 vacía, se deshace. Reglas en [src/sim/memory.js](src/sim/memory.js).
 
 **El manto de niebla.** Encendido el primer faro, la niebla se agarra a un cangrejo, lobo o ahogado de cada lugar perdido; con
@@ -271,6 +280,9 @@ quedan en `tests/salida/`):
 | `node tests/navegador/menus.mjs` | menús, teclas, dos pestañas y partidas de grupo guardadas |
 | `node tests/navegador/imprevistos.mjs` | cerrar en pleno salto, partida guardada rota, reinicio de la tarjeta gráfica |
 | `node tests/navegador/mando.mjs` | menús y juego con un mando simulado, opciones y teclas |
+| `node tests/navegador/mando-caza.mjs` | cazar, comer, la mochila y acariciar solo con mando, en solitario y con dos en línea |
+| `node tests/navegador/controles.mjs` | opciones, mapa, menús y rótulos con cada tamaño de letra, a 720 y a 1080, y destellos suaves en línea |
+| `node tests/navegador/orientacion.mjs` | el mapa, los encargos y los avisos, a 720 y a 1080 |
 | `node tests/navegador/mando-en-linea.mjs` | dos personas entran en la misma partida solo con mando |
 | `node tests/navegador/seis-lugares.mjs` | seis sitios de la isla, de día y de noche |
 | `node tests/navegador/retos.mjs` | los cuatro retos, sus enemigos y el mapa: fotos y rendimiento |
@@ -299,13 +311,13 @@ quedan en `tests/salida/`):
 | `node tests/navegador/gente.mjs` y `detalle.mjs` | retratos de los habitantes; personajes, enemigos y agua de cerca |
 | `node tests/navegador/primera-visita.mjs` | cuánto descarga y cuánto tarda en abrirse |
 | `node tests/navegador/recorrido.mjs` | capturas y rendimiento en 9 lugares y en combate |
-| `node tests/navegador/modesto.mjs` | con el procesador 4 y 6 veces más lento: cuándo baja sola la calidad (`niveles`: tiempo en cada calidad; `perfil 4 baja`: en qué se va); navegador invisible |
+| `node tests/navegador/modesto.mjs` | con el procesador 4 y 6 veces más lento: cuándo baja sola la calidad (`niveles`: tiempo en cada calidad; `perfil 4 baja`: en qué se va; `dibujos alta eras`: cuántos dibujos por imagen y de qué); navegador invisible |
 | `node tests/navegador/isla.mjs aire` (o `suelo`) | fotos de toda la isla para repasarla; también de sitios sueltos; navegador invisible |
-| `node tests/navegador/aguante.mjs 10` | 10 minutos de juego: errores, memoria y tiempos |
+| `node tests/navegador/aguante.mjs 10` | 10 minutos de juego: errores, memoria, tiempos y tirones, y cuáles son del juego y cuáles de tener el equipo ocupado |
 | `node tests/navegador/geometrias.mjs` | cuatro vueltas iguales por la isla: que la tarjeta gráfica no acumule geometrías |
 | `node tests/largas/online-10min.mjs 10` | 4 jugadores automáticos con mala red |
 | `node tests/navegador/onda.mjs` | la onda de los golpes en el suelo duele cuando llega el anillo dibujado; navegador invisible |
-| `node tests/navegador/rotulos.mjs` | que ningún rótulo ni pantalla pare la imagen la primera vez que sale; con `INVISIBLE=1`, un minuto |
+| `node tests/navegador/rotulos.mjs` | que ningún rótulo, pantalla ni cambio de calidad pare la imagen la primera vez; con `INVISIBLE=1`, un minuto |
 | `node tests/navegador/extinto.mjs` | que la primera pelea con El Extinto no pare la imagen; con `INVISIBLE=1`, medio minuto. Con `traza`, graba qué hacía el navegador |
 | `node tests/navegador/horas.mjs 30 alta 4` | un robot juega la historia y luego vive en la isla dentro del navegador: si crece la memoria y qué causa cada tirón. Aquí, dos horas de partida en media hora; con `INVISIBLE=1` |
 | `node tests/largas/jefes.mjs sira 1,4` | la pelea con un jefe (`sira` o `boss`) repetida con grupos de robots: tiempos, caídas y reinicios |

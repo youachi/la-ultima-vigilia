@@ -57,7 +57,7 @@ export class NetSession {
     this.hours = 9.5;
     this.rain = 0;       // ver sim/weather.js
     this.candles = 0;    // ver sim/vigil.js
-    this.memory = { best: {}, now: null }; // ver sim/memory.js
+    this.memory = { best: {}, party: {}, now: null }; // ver sim/memory.js
     this.names = [];     // quienes firman la carta (chart.js)
     this.members = [];
     this.marks = new Map(); // marcas del mapa de cada jugador (marks.js)
@@ -121,6 +121,7 @@ export class NetSession {
         this.collected = new Set(msg.collected);
         this.kills = msg.kills;
         this.memory.best = msg.best;
+        this.memory.party = msg.party;
         this.names = msg.names;
         this.dungeon.apply(this.flags);
         break;

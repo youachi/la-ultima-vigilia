@@ -27,6 +27,7 @@ await page.evaluate((flags) => {
   for (const n of sim.npcs) sim.talked.add(n.id);
   for (const f of flags) sim.setFlag(f);
   sim.kills = { slime: 41, crab: 17, lobo: 23 };
+  Object.assign(sim.memory, { best: { boss: 843, sira: 7207 }, party: { boss: 4, sira: 4 } }); // los renglones más largos
   g.player.respawn(6.4, 41);
   g.input.yaw = -1.2;
 }, [...MAIN_QUEST.steps.map((s) => s.done.flag).filter(Boolean), ...SIDE_QUESTS.map((q) => q.reward), ...CHALLENGES.map(chestFlag),

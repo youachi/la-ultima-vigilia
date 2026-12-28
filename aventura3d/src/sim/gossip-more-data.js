@@ -1,14 +1,22 @@
-// Lo que se dicen los vecinos de los caseríos nuevos cuando se juntan al caer la tarde. Mismo formato que gossip-data.js:
-// son charlas de diario, así que se repiten cuando ya se han oído todas.
+// Lo que se dicen los vecinos de los doce últimos caseríos cuando se juntan al caer la tarde. Mismo formato que gossip-data.js:
+// son charlas de diario, así que se repiten cuando ya se han oído todas. Las de otros momentos del día y las de los cuatro primeros
+// caseríos, en gossip-hamlets-data.js; aquí se juntan todas.
 
-const PAIRS = {
+import { FIRST_PAIRS, FAENA, EVENING, TALKS as MOMENTS } from './gossip-hamlets-data.js';
+
+export const PAIRS = {
+  ...FIRST_PAIRS,
   portazgo: ['ursula', 'damian'], eras: ['herminia', 'blas'], carboneras: ['toribio', 'engracia'], colmenar: ['benita', 'lucio'], huertas: ['casilda', 'fermin'], salgueros: ['leocadia', 'martin'],
   penalba: ['ramiro', 'consuelo'], boca: ['petra', 'saul'], rompiente: ['macario', 'dolores'], tejos: ['elvira', 'justo'], rambla: ['pura', 'hilario'], salinas: ['gregoria', 'efren'],
 };
-export const MORE_MEETINGS = Object.fromEntries(Object.entries(PAIRS).map(([meet, who]) => [meet, { who }]));
+export const MORE_MEETINGS = Object.fromEntries([
+  ...Object.entries(PAIRS).map(([meet, who]) => [meet, { who }]),
+  ...Object.entries(FAENA).map(([town, [worker, guest]]) => [`${town}-faena`, { who: [worker, guest] }]),
+]);
 
 // Se turnan: la primera frase es de quien va primero en PAIRS, o del otro si la charla empieza por "-"
 const TALKS = {
+  ...EVENING,
   portazgo: [['¿Cuántos hoy?', 'Uno. Y era Cosme.', 'Cosme vive aquí.', 'Por eso no le cobré.'], ['Se te ha apagado el farol.', 'Lo he apagado. Con él encendido parece que esperamos a alguien.', 'Es que esperamos a alguien.'], ['-Esa sopa huele hasta la barrera.', 'Pues entra a cenar.', 'Estoy de servicio.', 'Hasta las ocho. Como todos los días.']],
   eras: [['¿Has cerrado la panera?', 'Dos veces.', 'Ciérrala tres.'], ['-Mañana aro el bancal de abajo.', 'Ya está arado.', 'Ya. Pero me relaja.'], ['Inés pregunta si quieres aprender la C.', '¿Qué lleva la C?', 'Calabaza.', 'Entonces sí.']],
   carboneras: [['El de la izquierda echa humo azul.', 'Ya lo he visto.', 'Lo has visto porque te lo he dicho yo.'], ['-Toses.', 'Es el humo.', 'El humo estaba también ayer, y ayer tosías menos.'], ['Silvestre ha traído un conejo.', '¿Y qué quiere?', 'Que no preguntemos de dónde.']],
@@ -23,7 +31,17 @@ const TALKS = {
   salinas: [['¿Has rehecho la raya?', 'Esta mañana.', 'Hay un trozo borrado.', 'Desde dentro.'], ['-Hoy he sacado dos sacos.', 'Eran cuatro.', 'Eran cuatro con sol.'], ['Se ve Poniente.', 'Se ve dónde está.', 'Eso también es verlo.']],
 };
 
-export const MORE_DAILY = Object.entries(TALKS).flatMap(([meet, talks]) => talks.map((talk, i) => {
+// Un turno de frases como charla. "more": cuándo toca (needs, not)
+function chat(id, meet, talk, more = {}) {
   const [a, b] = talk[0].startsWith('-') ? [1, 0] : [0, 1];
-  return { id: `d-${meet}-${i}`, meet, lines: talk.map((line, k) => [PAIRS[meet][k % 2 ? b : a], line.replace(/^-/, '')]) };
-}));
+  const { who } = MORE_MEETINGS[meet];
+  return { id, meet, ...more, lines: talk.map((line, k) => [who[k % 2 ? b : a], line.replace(/^-/, '')]) };
+}
+export const MORE_DAILY = [
+  ...Object.entries(TALKS).flatMap(([town, talks]) => talks.map((talk, i) => chat(`d-${town}-${i}`, town, talk))),
+  ...Object.entries(MOMENTS).flatMap(([town, { faena, lluvia, luz }]) => [
+    ...faena.map((talk, i) => chat(`d-${town}-faena-${i}`, `${town}-faena`, talk)),
+    ...lluvia.map((talk, i) => chat(`d-${town}-lluvia-${i}`, town, talk, { needs: [{ rain: true }] })),
+    chat(`d-${town}-luz`, town, luz, { needs: [{ flag: 'poniente' }] }),
+  ]),
+];

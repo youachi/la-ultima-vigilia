@@ -76,8 +76,8 @@ export const DUNGEON = {
   // Cofres. need: marca necesaria para que aparezca. gives: marca que da.
   chests: [
     { id: 'cofre-llave', x: 1974, z: -20, facing: -Math.PI / 2, need: 'limpio:nido', gives: 'llave', text: 'Una llave de hierro. Abrirá alguna puerta de la cripta.' },
-    { id: 'cofre-arco', x: 2020, z: -46, facing: Math.PI, gives: 'arco', text: 'El arco del Vigía. Elígelo con Q y dispara con F o el botón derecho.' },
-    { id: 'cofre-bombas', x: 1984, z: -46, facing: Math.PI, gives: 'bombas', text: 'Cargas de pólvora. Elígelas con Q, suéltalas con F y ponte a cubierto.' },
+    { id: 'cofre-arco', x: 2020, z: -46, facing: Math.PI, gives: 'arco', text: 'El arco del Vigía. Elígelo con {item}. Mantén {use} para apuntar y suelta para disparar. Con {lock} fijas al enemigo o a la presa.' },
+    { id: 'cofre-bombas', x: 1984, z: -46, facing: Math.PI, gives: 'bombas', text: 'Cargas de pólvora. Elígelas con {item}, suéltalas con {use} y ponte a cubierto.' },
     { id: 'cofre-llave-grande', x: 1973, z: -40, facing: -Math.PI / 2, gives: 'llave-grande', text: 'La llave grande. Abre el portón de la Sala de las Llamas.' },
   ],
 

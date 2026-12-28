@@ -30,6 +30,7 @@ export class SwordTrail {
     this.mesh = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({
       vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
     }));
+    this.mesh.material.userData.atmo = true; // brilla sola: sin bruma (atmosphere.js) ni otro programa que preparar
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     scene.add(this.mesh);

@@ -1,7 +1,7 @@
 // Cámara en tercera persona: orbita alrededor del jugador, se acerca/aleja con la rueda y nunca
 // se mete dentro de muros ni por debajo del terreno.
 //  - Al apuntar con el arco se acerca y se pone sobre el hombro, para ver a dónde disparas.
-//  - Los golpes la hacen temblar un poco (se puede quitar en las opciones).
+//  - Los golpes la hacen temblar un poco (se puede bajar o quitar en las opciones).
 
 import * as THREE from 'three';
 import { terrainHeight } from './sim/terrain.js';
@@ -30,7 +30,7 @@ export class CameraRig {
     this.t = 0;
   }
 
-  shake(amount) { if (settings.shake) this.trauma = Math.min(1, this.trauma + amount); }
+  shake(amount) { this.trauma = Math.min(1, this.trauma + amount); }
 
   update(dt, playerPos, yaw, pitch, zoom, aiming = false) {
     this.t += dt;
@@ -86,7 +86,7 @@ export class CameraRig {
     cam.lookAt(this.look);
 
     if (this.trauma > 0) {
-      const s = this.trauma * this.trauma;
+      const s = this.trauma * this.trauma * settings.shake;
       cam.position.x += Math.sin(this.t * 71) * 0.16 * s;
       cam.position.y += Math.sin(this.t * 83 + 1) * 0.16 * s;
       cam.rotation.z += Math.sin(this.t * 59 + 2) * 0.03 * s;

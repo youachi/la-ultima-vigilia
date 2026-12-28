@@ -22,9 +22,10 @@ import { GOODS } from './sim/shop-data.js';
 import { overheard, EARSHOT, lineSeconds } from './sim/gossip-data.js';
 import { findNote } from './sim/notes-data.js';
 import { Hints } from './hints.js';
+import { QuestNews } from './quest-news.js';
 import { Marks } from './marks.js';
 import { Calls } from './calls.js';
-import { actionName } from './pad.js';
+import { actionName, named } from './pad.js';
 import { LOOKS } from './looks.js';
 import { LESSONS } from './lessons.js';
 import { ELITES, BOSSES, isBoss, sizeOf } from './sim/elites-data.js';
@@ -50,7 +51,7 @@ import { interactionFor } from './sim/interactions.js';
 import { challenge } from './sim/challenges-data.js';
 import { challengeStatus } from './sim/challenges.js';
 import { mainStep, lastStep } from './sim/quests-data.js';
-import { MEMORIES, MEMORY_COINS, clock, recalling } from './sim/memory.js';
+import { MEMORIES, MEMORY_COINS, clock, company, recalling, timed } from './sim/memory.js';
 import { LocalSession } from './local-session.js';
 import { SessionView, CALM } from './views/session-view.js';
 import { SceneCamera } from './scene-camera.js';
@@ -71,6 +72,8 @@ import * as ui from './ui.js';
 
 const AUTOSAVE_EVERY = 20;  // segundos
 const LOCK_RANGE = 20;      // distancia para fijar un objetivo
+const HUNT_RANGE = 28;      // y un animal: un ciervo te oye a unos doce metros andando
+const idOf = (e) => (e ? (e.kind ? `a${e.id}` : e.id) : null); // el de un animal lleva una «a» delante, como en los sucesos
 const SLOW = 0.3;           // tras una esquiva perfecta, los enemigos van a esta velocidad...
 const SLOW_SECONDS = 0.9;   // ...durante este rato (solo en solitario)
 const FOUND = 12;           // a esta distancia (m) de un compañero, quien llega tarde ya lo ha encontrado
@@ -112,6 +115,7 @@ export class Game {
     this.taught = new Set(); // golpes que ya se han explicado (lessons.js)
     this.taughtDodge = false;
     this.taughtRain = false;
+    this.taughtFight = false;
     this.taughtMantle = false;
     this.taughtCall = false;
     this.taughtArrows = new Set(); // criaturas fuertes de las que ya se ha explicado cómo acertarles
@@ -190,12 +194,14 @@ export class Game {
     this.foe.id = null;
     this.inside = null;
     this.hints = new Hints();
+    this.questNews = new QuestNews();
     this.marks = new Marks(this); // lo que se señala en el mapa
     this.markList = [];
     this.seeking = false; // ver seekMate()
     this.calls = new Calls(this); // los avisos del grupo
     this.lastSize = -1; // ver last()
     this.lastTodo = null;
+    this.questNews.reset();
     this.hurtBy = null; // qué te ha herido la última vez (LESSONS)
     this.world.fires?.reset();
     this.saveWanted = false;
@@ -563,7 +569,7 @@ export class Game {
     if (input.wasPressed('item')) this.nextItem();
     if (input.wasPressed('call') && session.online) session.call(p.down > 0 ? null : this.calls.aim());
     const bow = ITEMS[p.item] === 'arco' && session.flags.has('arco');
-    p.aiming = bow && input.isDown('use') && p.active && !p.swimming && !p.rolling;
+    p.aiming = input.aiming = bow && input.isDown('use') && p.active && !p.swimming && !p.rolling;
     if (bow ? input.wasReleased('use') : input.wasPressed('use')) b |= BTN.use; // el arco dispara al soltar
 
     let aim = input.yaw;
@@ -571,7 +577,7 @@ export class Game {
     const target = this.updateLock(dt);
     if (target) {
       b |= BTN.lock;
-      ({ aim, pitch } = this.aimAt({ x: target.pos.x, y: target.pos.y + 0.45 * sizeOf(target.type), z: target.pos.z }));
+      ({ aim, pitch } = this.aimAt(target.kind ? this.leadOn(target) : { x: target.pos.x, y: target.pos.y + 0.45 * sizeOf(target.type), z: target.pos.z }));
     } else if (bow && (p.aiming || b & BTN.use)) {
       ({ aim, pitch } = this.aimAt(this.crosshairPoint()));
       if (p.aiming) b |= BTN.lock; // mientras apuntas, mira hacia la diana
@@ -599,6 +605,13 @@ export class Game {
     const flat = Math.max(0.5, Math.hypot(dx, dz));
     const drop = 0.5 * ARROW.gravity * (flat / ARROW.speed) ** 2;
     return { aim: Math.atan2(-dx, -dz), pitch: Math.max(-1.2, Math.min(1.2, Math.atan2(q.y - pos.y - 1.35 + drop, flat))) };
+  }
+
+  // A un animal que corre se le tira delante: donde estará cuando llegue la flecha
+  leadOn(a) {
+    const { pos } = this.player;
+    const t = Math.hypot(a.pos.x - pos.x, a.pos.z - pos.z) / ARROW.speed;
+    return { x: a.pos.x - Math.sin(a.facing) * a.speed * t, y: a.pos.y + a.kind.height * 0.6, z: a.pos.z - Math.cos(a.facing) * a.speed * t };
   }
 
   // Qué hay en el centro de la pantalla: un enemigo, un muro, el suelo... o aire, si no hay nada hasta "far" (m)
@@ -630,14 +643,18 @@ export class Game {
     return { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t };
   }
 
+  // Lo que se puede fijar por su id: un enemigo o, para cazar, un animal del monte (los que tienen dueño no: se pagan)
+  lockable(id) { return this.enemies.find((e) => e.id === id) ?? this.prey.find((a) => idOf(a) === id); }
+  get prey() { return (this.session.wildlife?.list ?? []).filter((a) => a.shown && a.mode !== 'cae' && !a.kind.pet && !a.kind.price); }
+
   // Fijar objetivo: la cámara lo sigue y te mueves alrededor de él sin perderlo de vista
   updateLock(dt) {
     const { input, player: p } = this;
     const dist = (e) => Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
-    const pick = (range) => {
+    const pick = (range, list = this.enemies) => {
       let best = null;
       let bestScore = Infinity;
-      for (const e of this.enemies) {
+      for (const e of list) {
         const d = dist(e);
         if (d > range || Math.abs(e.pos.y - p.pos.y) > 8 || e.mode === 'sleep') continue;
         const off = Math.abs(shortestAngle(input.yaw, Math.atan2(-(e.pos.x - p.pos.x), -(e.pos.z - p.pos.z))));
@@ -647,13 +664,13 @@ export class Game {
       return best;
     };
     if (input.wasPressed('lock')) {
-      const e = this.lockId === null ? pick(LOCK_RANGE) : null;
-      this.lockId = e?.id ?? null;
+      const e = this.lockId === null ? pick(LOCK_RANGE) ?? pick(HUNT_RANGE, this.prey) : null; // los enemigos, primero
+      this.lockId = idOf(e);
       if (e) this.sfx.lock();
     }
     if (this.lockId === null) return null;
-    let e = this.enemies.find((q) => q.id === this.lockId);
-    if (!e || dist(e) > LOCK_RANGE + 6 || !p.active) {
+    let e = this.lockable(this.lockId);
+    if (!e || dist(e) > (e.kind ? HUNT_RANGE : LOCK_RANGE) + 6 || !p.active) {
       e = e || !p.active ? null : pick(9); // al caer uno, pasa al siguiente si está cerca
       this.lockId = e?.id ?? null;
       if (!e) return null;
@@ -816,7 +833,7 @@ export class Game {
         const c = D.chests.find((q) => q.id === e.id);
         sfx.chest();
         effects.sparkle(e.x, e.y, e.z, '#ffcd75', 24);
-        ui.showCard(mine ? 'Has encontrado' : `${who()} ha encontrado`, c.text);
+        ui.showCard(mine ? 'Has encontrado' : `${who()} ha encontrado`, named(c.text));
         break;
       }
       // ---- lugares de la isla ----
@@ -1059,8 +1076,8 @@ export class Game {
         sfx.light();
         effects.mist(c.boss.x, D.floor + 1.5, c.boss.z, 40);
         effects.sparkle(c.boss.x, D.floor + 1.5, c.boss.z, '#ffe3a0', 40);
-        const mark = !e.old ? 'Queda apuntado en el mapa.' : e.record ? `Vuestra mejor marca: antes, ${clock(e.old)}.` : `La mejor sigue siendo ${clock(e.old)}.`;
-        ui.showCard(`${MEMORIES[e.id].name}, en ${clock(e.time)}`, `${mark} Junto a la vela había ${MEMORY_COINS} monedas.${e.heart ? ' Recordados los dos, tu vida máxima aumenta.' : ''}`);
+        const mark = !e.old ? 'Queda apuntado en el mapa.' : e.record ? `Vuestra mejor marca: antes, ${timed(e.old, e.oldParty)}.` : `La mejor sigue siendo ${timed(e.old, e.oldParty)}.`;
+        ui.showCard(`${MEMORIES[e.id].name}, en ${clock(e.time)}`, `${company(e.party)}. ${mark} Junto a la vela había ${MEMORY_COINS} monedas.${e.heart ? ' Recordados los dos, tu vida máxima aumenta.' : ''}`);
         this.requestSave();
         break;
       }
@@ -1237,7 +1254,7 @@ export class Game {
       world.challenges?.update(dt, this.time, session, p.pos);
       world.places?.update(dt, session, p.pos);
       const eye = this.film ? this.camera.position : p.pos; // desde dónde se mira: enciende la luz más cercana
-      world.village?.update(dt, this.time, eye, [...[...session.players.values()].map((q) => q.pos), ...this.npcs.map((n) => n.pos)], session, !this.film && pouring(session.rain ?? 0) > 0);
+      world.village?.update(dt, this.time, eye, [...[...session.players.values()].map((q) => q.pos), ...this.npcs.filter((n) => n.speed > 0.1).map((n) => n.pos)], session, !this.film && pouring(session.rain ?? 0) > 0);
       const fire = world.fires?.update(dt, this.time, session, eye, world.village.night) ?? Infinity;
       const bell = world.sereno?.update(dt, this.time, session, eye, world.village.night, fire) ?? 0;
       world.vigil?.update(dt, this.time, session, eye, fire);
@@ -1274,10 +1291,10 @@ export class Game {
     this.focus = film ? this.camera.position : p.pos; // lo que rodea la hierba nítida
     world.follow(this.state === 'ending' ? this.endingLight : film ? film.at : at, this.camera);
 
-    const target = this.lockId === null ? null : this.enemies.find((e) => e.id === this.lockId);
+    const target = this.lockId === null ? null : this.lockable(this.lockId);
     this.lockMark.visible = !!target;
     if (target) {
-      const v = this.view.enemies.get(target.id)?.root.position ?? target.pos;
+      const v = target.kind ? { x: target.pos.x, y: target.pos.y + target.kind.height - 1.1, z: target.pos.z } : this.view.enemies.get(target.id)?.root.position ?? target.pos;
       this.lockMark.position.set(v.x, v.y + 0.2 + 1.3 * sizeOf(target.type) + (target.type === 'ahogado' || target.type === 'capitan' ? 0.7 : 0) + Math.sin(this.time * 5) * 0.06, v.z);
       this.lockMark.rotation.y = this.time * 3;
     }
@@ -1318,17 +1335,26 @@ export class Game {
     if (this.lowT <= 0) {
       this.lowT = 0.25;
       const { hints } = this;
-      const who = hints.step?.npc && this.npcs.find((n) => n.id === hints.step.npc);
-      this.goal = this.goalPoint(who ? who.pos : hints.goal);
+      this.goal = this.whereNext();
       this.marks.update();
       this.markList = this.listMarks();
       this.teachRain();
+      if (this.state === 'play') for (const news of this.questNews.read(session, ui.mapKey())) ui.toastLater(news, 6000);
+      this.teachFight();
       ui.setChallenge(this.inside ? null : challengeStatus(p.pos, session, hints.challengeHelping));
     }
     const pointing = this.state === 'play' && settings.marker;
-    ui.setMarker(pointing ? this.goal : null, this.camera, p.pos);
+    ui.setMarker(pointing ? this.goal : null, this.camera, p.pos, this.goalName);
     ui.setCalls(this.state === 'play' ? this.calls.list() : [], this.camera, p.pos);
     ui.setMarks(pointing ? this.markList : [], this.camera, p.pos);
+  }
+
+  // El primer enemigo de una partida nueva: las teclas vuelven a salir, que es cuando hacen falta las de pelear
+  teachFight() {
+    if (this.taughtFight || this.state !== 'play') return;
+    const { pos } = this.player;
+    if (this.session.flags.has('limpio:nido')) this.taughtFight = true;
+    else if (this.enemies.some((e) => e.hp > 0 && Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) < 13)) { this.taughtFight = true; ui.remindKeys(); }
   }
 
   // La primera vez que llueve cerca de un enemigo que aún no te ha visto: ahora nota menos (notices, en sim/enemies.js)
@@ -1361,6 +1387,14 @@ export class Game {
       out.push({ ...this.goalPoint(mine ? this.marks.spot : at), color: LOOKS[who.look ?? 0].color, name: mine ? '' : who.name });
     }
     return out;
+  }
+
+  // El siguiente paso de la historia, con el vecino en su sitio de ahora mismo (null: no queda ninguno)
+  whereNext() {
+    const { hints } = this;
+    const who = hints.step?.npc && this.npcs.find((n) => n.id === hints.step.npc);
+    this.goalName = who && !inDungeon(this.player.pos.x) ? who.name : '';
+    return this.goalPoint(who ? who.pos : hints.goal);
   }
 
   // Dónde está el siguiente objetivo. Si está al otro lado de la escalera, se señala la escalera.

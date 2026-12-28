@@ -3,10 +3,11 @@
 // va en la partida guardada. Si la cámara se queda vacía, el recuerdo se deshace. Solo hay uno a la vez.
 //
 //   best   mejor marca de cada jefe, en décimas de segundo: { boss: 843, sira: 1207 }
+//   party  cuántos eran en cada una: { boss: 1, sira: 4 }. Falta en las marcas de antes de apuntarlo
 //   now    el que está en pie: { id, t } (t, en segundos), o null
 //
 // Vencerlo da unas monedas cada vez, y haber vencido a los dos, un corazón.
-// En línea lo lleva el servidor; el navegador recibe "best" con el progreso y "now" con cada foto.
+// En línea lo lleva el servidor; el navegador recibe "best" y "party" con el progreso y "now" con cada foto.
 
 import { DUNGEON as D } from './dungeon-data.js';
 
@@ -28,6 +29,12 @@ const ALONE = 4; // segundos con la cámara vacía hasta que se deshace (menos d
 // 843 -> "1:24,3"
 export const clock = (tenths) => `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')},${tenths % 10}`;
 
+// Cuántos eran, detrás de un tiempo: "1:24,3 entre dos". Si no se sabe, nada
+const COMPANY = ['', 'a solas', 'entre dos', 'entre tres', 'entre cuatro'];
+export const timed = (tenths, n) => [clock(tenths), COMPANY[n]].filter(Boolean).join(' ');
+export const bestMark = (memory, id) => timed(memory.best[id], memory.party[id]);
+export const company = (n) => COMPANY[n][0].toUpperCase() + COMPANY[n].slice(1);
+
 // ¿Hay un recuerdo en pie en esa cripta? (entonces no se sale por el centro de la cámara)
 export const recalling = (s, crypt) => s.memory.now?.id === crypt.boss.type;
 
@@ -36,8 +43,7 @@ export function memoryInteraction(p, s) {
   const id = MEMORY_IDS.find((k) => Math.hypot(p.pos.x - MEMORIES[k].x, p.pos.z - MEMORIES[k].z) < REACH);
   if (!id || s.memory.now?.id === id) return null;
   if (s.memory.now) return { kind: 'recall', no: true, label: `Ahora se recuerda ${MEMORIES[s.memory.now.id].to}, en ${MEMORIES[s.memory.now.id].place}` };
-  const best = s.memory.best[id];
-  return { kind: 'recall', id, label: `Recordar ${MEMORIES[id].to}${best ? ` · mejor marca ${clock(best)}` : ''}` };
+  return { kind: 'recall', id, label: `Recordar ${MEMORIES[id].to}${s.memory.best[id] ? ` · mejor marca ${bestMark(s.memory, id)}` : ''}` };
 }
 
 // Lo hace. Devuelve true si era cosa de una vela
@@ -48,8 +54,9 @@ export function doMemory(sim, p, it) {
 }
 
 export class MemoryState {
-  constructor(best = {}) {
+  constructor(best = {}, party = {}) {
     this.best = { ...best };
+    this.party = { ...party };
     this.now = null;
     this.foe = null;
   }
@@ -63,6 +70,7 @@ export class MemoryState {
     e.wake(sim, tougher(sim));
     this.foe = e;
     this.alone = 0;
+    this.most = 1; // cuántos han llegado a estar a la vez en la cámara
     this.now = { id, t: 0 };
     sim.emit({ t: 'recalled', p: p.id, id });
   }
@@ -71,6 +79,7 @@ export class MemoryState {
     if (!this.now) return;
     this.now.t += dt;
     const { foe } = this;
+    this.most = Math.max(this.most, [...sim.players.values()].filter((p) => !p.away && foe.inRoom(p)).length); // también los caídos
     this.alone = [...sim.players.values()].some((p) => p.active && foe.inRoom(p)) ? 0 : this.alone + dt;
     if (this.alone < ALONE && sim.enemies.includes(foe)) return; // puede faltar: tras una derrota se reponen todos
     sim.enemies = sim.enemies.filter((e) => e !== foe);
@@ -83,12 +92,14 @@ export class MemoryState {
     const { id, t } = this.now;
     const time = Math.max(1, Math.round(t * 10));
     const old = this.best[id];
+    const oldParty = this.party[id];
+    const party = this.most;
     const record = time <= SLOWEST && (!old || time < old);
-    if (record) this.best[id] = time;
+    if (record) { this.best[id] = time; this.party[id] = party; }
     this.now = this.foe = null;
     sim.setFlag(MEMORIES[id].flag);
     sim.addCoins(MEMORY_COINS);
     const heart = MEMORY_IDS.every((k) => sim.has(MEMORIES[k].flag)) && sim.setFlag(MEMORY_HEART);
-    sim.emit({ t: 'remembered', id, time, old, record, heart });
+    sim.emit({ t: 'remembered', id, time, party, old, oldParty, record, heart });
   }
 }

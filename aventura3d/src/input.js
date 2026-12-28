@@ -11,6 +11,7 @@ import { PAD, PLAYING, padKind, setPadKind } from './pad.js';
 
 const MOUSE_SENSITIVITY = 0.0025;
 const STICK_SPEED = 3.2;  // giro de la cámara con el stick (radianes por segundo)
+const AIM_SPEED = 0.45;   // apuntando con el arco gira más despacio: con el stick, un conejo a veinte metros es muy pequeño
 const DEAD_ZONE = 0.18;
 
 const MOUSE = { 0: 'attack', 1: 'lock', 2: 'use' };
@@ -40,6 +41,7 @@ export class Input {
     this.device = null;         // con qué se juega: 'xbox', 'play' (mandos) o null (teclado y ratón)
     this.onDevice = null;       // se ha pasado del teclado al mando o al revés
     this.onPadLost = null;      // el mando con el que se jugaba se ha apagado o desconectado
+    this.aiming = false;        // con el arco tensado (lo dice game.js)
     this.enabled = true;        // false mientras se elige una tecla nueva
     this.onUnlock = null;       // el navegador ha soltado el ratón (tecla Esc)
     let wasLocked = false;
@@ -52,9 +54,7 @@ export class Input {
     });
     onSettings(() => {
       this.bindings = {};
-      // las cambiadas, al final: si una acción nueva trae de fábrica una tecla que ya se había elegido para otra, manda la elegida
-      const actions = Object.keys(ACTIONS).sort((a, b) => (a in settings.keys) - (b in settings.keys));
-      for (const a of actions) for (const code of keysFor(a)) this.bindings[code] = a;
+      for (const a of Object.keys(ACTIONS)) for (const code of keysFor(a)) this.bindings[code] = a;
     });
 
     window.addEventListener('keydown', (e) => {
@@ -166,13 +166,14 @@ export class Input {
     const rx = axis(2);
     const ry = axis(3);
     this.scroll = inMenu ? ry : 0;
-    if ((rx || ry) && !inMenu) this.look(-rx * Math.abs(rx) * STICK_SPEED * settings.sensitivity * dt, -ry * Math.abs(ry) * STICK_SPEED * 0.6 * settings.sensitivity * dt);
+    const turn = STICK_SPEED * settings.sensitivity * (this.aiming ? AIM_SPEED : 1) * dt;
+    if ((rx || ry) && !inMenu) this.look(-rx * Math.abs(rx) * turn, -ry * Math.abs(ry) * 0.6 * turn);
     const now = new Set();
     gp.buttons.forEach((b, i) => { if (PAD[i] && (b.pressed || b.value > 0.4)) now.add(PAD[i]); });
     for (const a of now) {
       if (this.pad.has(a)) continue;
       this.pressed.add(a);
-      if (PLAYING[a]) this.pressed.add(PLAYING[a]);
+      if (PLAYING[a] && !inMenu) this.pressed.add(PLAYING[a]);
       if (a === 'jump') this.pressed.add('padAccept'); // en los menús, A acepta y B vuelve
       if (a === 'roll') this.pressed.add('padBack');
       this.onFirstInput?.();

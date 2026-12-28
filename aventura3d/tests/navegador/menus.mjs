@@ -39,11 +39,11 @@ try {
   const keyButton = (label) => page.locator('.key-row', { hasText: label }).locator('button');
   await keyButton('Saltar').click();
   await keyButton('Voltereta').click();
-  await page.keyboard.press('x');
-  assert.deepEqual(await keys(), { roll: 'KeyX' }, 'solo cambia la última elegida');
+  await page.keyboard.press('z');
+  assert.deepEqual(await keys(), { roll: 'KeyZ' }, 'solo cambia la última elegida');
   await keyButton('Correr').click();
   await page.keyboard.press('Control');
-  assert.deepEqual(await keys(), { roll: 'KeyX' }, 'Ctrl no se acepta');
+  assert.deepEqual(await keys(), { roll: 'KeyZ' }, 'Ctrl no se acepta');
   await page.waitForTimeout(100);
   await keyButton('Saltar').click();
   await page.click('#btn-options-back');
@@ -53,7 +53,7 @@ try {
   await page.focus('#opt-volume');
   await page.keyboard.press('Escape');
   await is('title');
-  assert.deepEqual(await keys(), { roll: 'KeyX' }, 'salir a mitad no deja nada escuchando');
+  assert.deepEqual(await keys(), { roll: 'KeyZ' }, 'salir a mitad no deja nada escuchando');
   ok('cambiar teclas: una a la vez, sin Ctrl, se cancela al salir y Esc cierra aunque haya un deslizador elegido');
 
   // --- mapa con Tab y pausa muy rápida ---

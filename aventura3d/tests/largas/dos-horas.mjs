@@ -89,7 +89,7 @@ for (let i = 0; i < steps; i++) {
       const all = who.map((w) => sim.npcs.find((q) => q.id === w));
       if (!sim.gossip.together(all, id) || !sim.gossip.listener(sim, all, EARSHOT)) continue;
       day.juntos++;
-      if (!sim.gossip.now) day.callados++;
+      if (!sim.gossip.talks.size) day.callados++;
     }
     // lo que oiría quien les hablara ocho veces seguidas
     if (i % 36000 === 0) {

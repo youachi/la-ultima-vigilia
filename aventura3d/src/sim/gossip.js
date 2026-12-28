@@ -20,40 +20,41 @@ export function nextChat(meet, s) {
 export function dailyChat(meet, s, told = []) {
   const ready = DAILY.filter((c) => fits(c, meet, s));
   const fresh = ready.filter((c) => !told.includes(c.id));
-  if (fresh.length) return fresh[Math.floor(Math.random() * fresh.length)];
+  const rain = fresh.filter((c) => c.needs?.some((q) => q.rain)); // si llueve, primero de eso
+  const pick = rain.length ? rain : fresh;
+  if (pick.length) return pick[Math.floor(Math.random() * pick.length)];
   return told.map((id) => ready.find((c) => c.id === id)).find(Boolean);
 }
 
 export class GossipState {
   constructor() {
-    this.now = null; // charla en marcha: { meet, chat, npcs, line, t }
-    this.wait = 0;
+    this.talks = new Map(); // charlas en marcha, por corrillo: { meet, chat, npcs, line, t }. En línea cada uno puede estar en un sitio
+    this.waits = new Map(); // segundos de silencio que le quedan a cada corrillo
     this.told = []; // charlas de diario ya oídas, la última al final
   }
 
   step(dt, sim) {
-    if (this.now) { this.talk(dt, sim); return; }
-    if (this.wait > 0) { this.wait -= dt; return; }
+    for (const now of this.talks.values()) this.talk(dt, sim, now);
+    for (const [meet, t] of this.waits) if (t > dt) this.waits.set(meet, t - dt); else this.waits.delete(meet);
     if (sim.tick % 30 !== 0) return;
-    for (const [meet, { who }] of Object.entries(MEETINGS)) {
-      const npcs = who.map((id) => sim.npcs.find((n) => n.id === id));
+    this.crews ??= Object.entries(MEETINGS).map(([meet, { who }]) => [meet, who.map((id) => sim.npcs.find((n) => n.id === id))]);
+    for (const [meet, npcs] of this.crews) {
+      if (this.talks.has(meet) || this.waits.has(meet)) continue;
       if (!this.together(npcs, meet) || !this.listener(sim, npcs, START)) continue;
       const chat = nextChat(meet, sim) ?? dailyChat(meet, sim, this.told);
       if (!chat) continue;
-      this.now = { meet, chat, npcs, line: -1, t: 0, held: false };
+      this.talks.set(meet, { meet, chat, npcs, line: -1, t: 0, held: false });
       for (const n of npcs) n.chatting = true;
-      return;
     }
   }
 
   together(npcs, meet) { return npcs.every((n) => n.spot?.meet === meet && !n.route.length); }
   listener(sim, npcs, r) { return npcs.some((n) => sim.playerNear(n.pos.x, n.pos.z, r)); }
 
-  talk(dt, sim) {
-    const { now } = this;
+  talk(dt, sim, now) {
     const { chat, npcs } = now;
     // se van a otro sitio o ya no los oye nadie: otra vez será, desde el principio
-    if (!this.together(npcs, now.meet) || !this.listener(sim, npcs, EARSHOT)) { this.stop(2); return; }
+    if (!this.together(npcs, now.meet) || !this.listener(sim, npcs, EARSHOT)) { this.stop(now, 2); return; }
     if (npcs.some((n) => n.talking)) { // alguien les habla: después repiten la frase que dejaron a medias
       if (!now.held) now.line = Math.max(-1, now.line - 1);
       now.held = true;
@@ -69,10 +70,10 @@ export class GossipState {
     if (!line) {
       if (DAILY.includes(chat)) {
         this.told = [...this.told.filter((id) => id !== chat.id), chat.id];
-        this.stop(REST);
+        this.stop(now, REST);
       } else {
         sim.setFlag(heardFlag(chat));
-        this.stop(PAUSE);
+        this.stop(now, PAUSE);
       }
       return;
     }
@@ -83,9 +84,9 @@ export class GossipState {
     sim.emit({ t: 'gossip', chat: chat.id, line: now.line, x, y, z });
   }
 
-  stop(wait) {
-    for (const n of this.now.npcs) n.chatting = n.speaking = false;
-    this.now = null;
-    this.wait = wait;
+  stop({ meet, npcs }, wait) {
+    for (const n of npcs) n.chatting = n.speaking = false;
+    this.talks.delete(meet);
+    this.waits.set(meet, wait);
   }
 }

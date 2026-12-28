@@ -5,8 +5,11 @@
 // todas de una vez, así que cientos de ellas apenas cuestan.
 
 import * as THREE from 'three';
+import { settings } from './settings.js';
 
 const MAX = 400;
+const GLOW = 2.2;       // lo que brillan las chispas...
+const CALM_GLOW = 0.8;  // ...y con los destellos suaves
 
 class Pool {
   constructor(scene, geometry, material) {
@@ -34,7 +37,7 @@ const color = (c) => {
 // Chispa: un punto de luz redondo y suave que siempre mira a la cámara
 function glowMaterial() {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { power: { value: GLOW } },
     vertexShader: `varying vec2 vUv; varying vec3 vColor;
       void main() {
         vUv = uv - 0.5;
@@ -44,12 +47,12 @@ function glowMaterial() {
         c.xy += position.xy * size * 2.6;
         gl_Position = projectionMatrix * c;
       }`,
-    fragmentShader: `varying vec2 vUv; varying vec3 vColor;
+    fragmentShader: `uniform float power; varying vec2 vUv; varying vec3 vColor;
       void main() {
         float d = length(vUv) * 2.0;
         float a = exp(-d * d * 9.0) * 1.6 + exp(-d * d * 2.5) * 0.35 - 0.03;
         if (a <= 0.0) discard;
-        gl_FragColor = vec4(vColor * a * 2.2, 1.0);
+        gl_FragColor = vec4(vColor * a * power, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -91,14 +94,15 @@ export class Effects {
 
   ring(x, y, z, radius, c = '#ffffff', life = 0.45, opacity = 0.8) {
     const r = this.rings.find((q) => q.t >= q.life) ?? this.rings[0];
-    Object.assign(r, { t: 0, life, radius, opacity, steady: false });
+    Object.assign(r, { t: 0, life, radius, opacity: settings.calm ? opacity * 0.4 : opacity, steady: false });
     r.mesh.position.set(x, y + 0.08, z);
     r.mesh.material.color.set(c);
     return r;
   }
 
   // Onda que golpea al llegar: crece a ritmo constante, igual que en la simulación (Enemy.spreadWave)
-  wave(x, y, z, radius, c, life) { this.ring(x, y, z, radius, c, life).steady = true; }
+  // Los destellos suaves no la apagan: hay que verla para saltarla
+  wave(x, y, z, radius, c, life) { Object.assign(this.ring(x, y, z, radius, c, life), { steady: true, opacity: 0.8 }); }
 
   puff(x, y, z) {
     this.spawn(x, y + 0.4, z, { pool: 'smoke', count: 16, colors: ['#f4f4f4', '#94b0c2', '#d6dde3'], speed: 3, size: 0.45, life: 0.7, gravity: -1, up: 1, drag: 3 });
@@ -149,6 +153,7 @@ export class Effects {
   }
 
   update(dt) {
+    this.pools.glow.mesh.material.uniforms.power.value = settings.calm ? CALM_GLOW : GLOW;
     for (const pool of Object.values(this.pools)) {
       const { mesh } = pool;
       let n = 0;

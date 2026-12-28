@@ -32,7 +32,7 @@ export const MAIN_QUEST = {
   id: 'faros',
   name: 'Los faros apagados',
   steps: [
-    { text: 'Aldren, el cartógrafo, te espera en la aldea', help: 'Acércate a Aldren y pulsa E para hablar', at: { x: 8, z: 41 }, npc: 'ilen', done: { talked: 'ilen' } },
+    { text: 'Aldren, el cartógrafo, te espera en la aldea', help: 'Acércate a Aldren y pulsa {interact} para hablar', at: { x: 8, z: 41 }, npc: 'ilen', done: { talked: 'ilen' } },
     { text: 'La cripta duerme bajo las Ruinas del Vigía', help: 'Sigue el camino hacia el norte y baja por la escalera que hay entre los muros', at: RUINS, done: { flag: 'cripta' } },
     { text: 'Algo se mueve al oeste. No ha salido de ahí en mucho tiempo', help: 'Vence a todas las criaturas del Nido, al oeste de los Pilares', at: room('nido'), done: { flag: 'limpio:nido' } },
     { text: 'El Nido guardaba algo', help: 'Abre el cofre que ha aparecido en el Nido', at: room('nido'), spot: DUNGEON.chests[0], done: { flag: 'llave' } },
@@ -46,7 +46,7 @@ export const MAIN_QUEST = {
     { text: 'Detrás del muro, alguien guardó una llave hasta el final', help: 'Coge la llave grande del cofre, tras el muro roto', at: room('grieta'), spot: DUNGEON.chests[3], done: { flag: 'llave-grande' } },
     { text: 'Al norte, tras el portón, algo respira', help: 'Abre el portón de la Sala de las Llamas y vence al Extinto: esquiva su golpe, derríbalo con flechas y déjale pólvora en el camino', at: { x: 2000, z: -51 }, done: { flag: 'jefe-vencido' } },
     { text: 'Lo que robó sigue ardiendo', help: 'Recoge el ascua en el centro de la sala', at: room('tragaluz'), done: { flag: 'luz' } },
-    { text: 'El ascua sabe de dónde salió', help: 'Lleva el ascua a la Colina del Faro, al este de la aldea, y enciende el faro con E', at: { x: 60, z: 94 }, done: { flag: 'faro' } },
+    { text: 'El ascua sabe de dónde salió', help: 'Lleva el ascua a la Colina del Faro, al este de la aldea, y enciende el faro con {interact}', at: { x: 60, z: 94 }, done: { flag: 'faro' } },
     // Segunda parte: el faro de Poniente
     { text: 'Un faro solo no basta. Edda sabe por qué', help: 'Vuelve a la aldea y habla con Edda, junto a su casa', at: { x: -7.5, z: 21 }, npc: 'mirta', done: { flag: 'dicho:poniente' } },
     { text: 'En la costa de poniente hay una torre que nadie nombra', help: 'Sigue el camino del Círculo de los Juramentos hacia el oeste, hasta el mar', at: WORLD.lighthouse2, done: { flag: 'visto:Faro de Poniente' } },
@@ -55,10 +55,10 @@ export const MAIN_QUEST = {
     { text: 'Al bajar el agua se ha abierto la cisterna. No estaba vacía', help: 'Vence a todas las criaturas de la Cisterna, al oeste. A los ahogados hay que rematarlos en el suelo', at: room('cisterna'), done: { flag: 'limpio:cisterna' } },
     { text: 'Los ahogados velaban algo', help: 'Abre el cofre de la Cisterna', at: room('cisterna'), spot: PONIENTE.chests[0], done: { flag: 'llave-pozo' } },
     { text: 'Una llave verde de sal, y una puerta al otro lado', help: 'Abre la puerta del este de la Sala de las Mareas', at: room('mareas'), spot: { x: 2009, z: 138 }, done: { flag: 'abierta:galeria' } },
-    { text: 'La luz quiere llegar al cristal. Los espejos miran a otra parte', help: 'Gira los espejos con E. Pon el primero de canto para que la luz pase de largo, y llévala dando la vuelta a la sala hasta el cristal', at: room('galeria'), done: { flag: PONIENTE.mirrorsFlag } },
+    { text: 'La luz quiere llegar al cristal. Los espejos miran a otra parte', help: 'Gira los espejos con {interact}. Pon el primero de canto para que la luz pase de largo, y llévala dando la vuelta a la sala hasta el cristal', at: room('galeria'), done: { flag: PONIENTE.mirrorsFlag } },
     { text: 'La reja del norte está abierta. Abajo, alguien sigue de guardia', help: 'Golpea la lente del centro cuando la Celadora esté justo al otro lado. Con la luz encima se la puede herir', at: { x: 2000, z: 127 }, done: { flag: 'jefa-vencida' } },
     { text: 'Sira ha abierto las manos', help: 'Recoge el ascua en el centro de la cámara', at: PONIENTE.boss, done: { flag: PONIENTE.ember } },
-    { text: 'Dos fuegos, uno en cada orilla', help: 'Sal del pozo y enciende el faro de Poniente con E', at: WORLD.lighthouse2, done: { flag: 'poniente' } },
+    { text: 'Dos fuegos, uno en cada orilla', help: 'Sal del pozo y enciende el faro de Poniente con {interact}', at: WORLD.lighthouse2, done: { flag: 'poniente' } },
   ],
 };
 

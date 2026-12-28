@@ -64,7 +64,7 @@ test('vencer apunta la marca, solo la mejor, y da monedas; a los dos, un corazó
     assert.equal(sim.memory.now, null);
     return sim.takeEvents().find((e) => e.t === 'remembered');
   };
-  assert.deepEqual({ ...win('boss', 84.31) }, { t: 'remembered', id: 'boss', time: 843, old: undefined, record: true, heart: false });
+  assert.deepEqual({ ...win('boss', 84.31) }, { t: 'remembered', id: 'boss', time: 843, party: 1, old: undefined, oldParty: undefined, record: true, heart: false });
   assert.equal(sim.coins, MEMORY_COINS);
   assert.equal(win('boss', 90).record, false);
   assert.equal(sim.memory.best.boss, 843);
@@ -144,6 +144,58 @@ test('las marcas se guardan; las partidas antiguas y las estropeadas cargan sin 
   assert.deepEqual(load({ best: { sira: 1e9 } }).best, { sira: SLOWEST });
 });
 
+test('la marca dice cuántos erais: los que llegaron a estar a la vez, y solo cambia al mejorarla', () => {
+  const { sim, p } = game({ solo: false });
+  const others = ['Bea', 'Carlos', 'Dani'].map((name) => sim.addPlayer({ name }));
+  const fight = (inside, seconds, during = () => {}) => {
+    for (const o of others) o.respawn(2000, 4);
+    for (const o of [p, ...inside]) { beside(o, 'boss'); o.calm = 99; }
+    sim.interact(p);
+    run(sim, 0.5);
+    during();
+    run(sim, 0.5);
+    sim.memory.now.t = seconds;
+    sim.takeEvents();
+    finish(sim);
+    return sim.takeEvents().find((e) => e.t === 'remembered');
+  };
+  const label = () => { beside(p, 'boss'); return interactionFor(p, sim).label; };
+  // conectados son cuatro, pero en la cámara hay dos; uno cae y sigue contando
+  assert.equal(fight(others.slice(0, 1), 90, () => { others[0].down = 20; }).party, 2);
+  others[0].down = 0;
+  assert.match(label(), /mejor marca 1:30,0 entre dos$/);
+  // peor marca entre cuatro: se queda la de dos
+  const worse = fight(others, 95);
+  assert.deepEqual([worse.party, worse.record, worse.oldParty], [4, false, 2]);
+  assert.deepEqual(sim.memory.party, { boss: 2 });
+  // uno se va a mitad: también jugó
+  assert.equal(fight(others.slice(0, 2), 80, () => others[1].respawn(2000, 4)).party, 3);
+  assert.match(label(), /1:20,0 entre tres$/);
+  assert.equal(fight([], 70).party, 1);
+  assert.match(label(), /1:10,0 a solas$/);
+});
+
+test('cuántos erais se guarda; las marcas antiguas cargan sin decirlo y se siguen batiendo', () => {
+  const { sim, p } = game();
+  sim.memory.best = { boss: 843, sira: 900 };
+  sim.memory.party = { boss: 3 };
+  const saved = load(sim.toSave(p));
+  assert.deepEqual([saved.best, saved.party], [{ boss: 843, sira: 900 }, { boss: 3 }]);
+  assert.deepEqual(load(saved).party, { boss: 3 });
+
+  const old = load({ flags: ENDED, best: { boss: 843 } });
+  assert.ok(!('party' in old));
+  const s = new LocalSession(makePhysics(), old);
+  beside(s.me, 'boss');
+  assert.match(interactionFor(s.me, s).label, /mejor marca 1:24,3$/);
+  assert.ok(deeds(s).includes('Recordados: El Extinto, en 1:24,3'));
+  s.sim.interact(s.me);
+  finish(s.sim);
+  assert.deepEqual(s.memory.party, { boss: 1 });
+  for (const party of [null, 7, 'x', [], { boss: 0 }, { boss: -2 }, { boss: NaN }, { boss: '2' }, { sira: 2 }]) assert.equal(load({ best: { boss: 5 }, party }).party, undefined);
+  assert.deepEqual(load({ best: { boss: 5 }, party: { boss: 99 } }).party, { boss: 4 });
+});
+
 test('en el juego: el cronómetro junto al nombre, la tarjeta al vencer y la marca en la carta', () => {
   assert.equal(clock(843), '1:24,3');
   assert.equal(clock(5), '0:00,5');
@@ -158,8 +210,9 @@ test('en el juego: el cronómetro junto al nombre, la tarjeta al vencer y la mar
   assert.equal(text('boss-name'), 'El Extinto · 1:23');
   finish(g.sim);
   g.run(0.1);
+  assert.match(text('card-text'), /^A solas\. Queda apuntado/);
   assert.match(text('card-title'), /El Extinto, en 1:23,5/);
-  assert.ok(deeds(g.game.session).some((l) => l.startsWith('Recordados: El Extinto, en 1:23,5')));
+  assert.ok(deeds(g.game.session).some((l) => l.startsWith('Recordados: El Extinto, en 1:23,5 a solas')));
 });
 
 test('en línea: lo ven los dos, el tiempo llega y la marca va en la partida firmada', async () => {
@@ -179,8 +232,10 @@ test('en línea: lo ven los dos, el tiempo llega y la marca va en la partida fir
   finish(sim);
   for (const r of [a, b]) {
     assert.ok(await r.until(() => r.session.memory.best.boss > 0 && !r.session.memory.now), 'no llega la marca');
-    assert.ok(r.events.some((e) => e.t === 'remembered' && e.record));
+    assert.ok(r.events.some((e) => e.t === 'remembered' && e.record && e.party === 2));
+    assert.equal(r.session.memory.party.boss, 2);
   }
   room.sendSave(true);
   assert.ok(await a.until(() => a.save && JSON.parse(a.save.data).best?.boss > 0));
+  assert.equal(JSON.parse(a.save.data).party.boss, 2);
 });

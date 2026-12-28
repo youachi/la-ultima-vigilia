@@ -88,7 +88,7 @@ export class Simulation {
     this.ram = new RamState();
     this.weather = new WeatherState();
     this.vigil = new VigilState(save?.candles);
-    this.memory = new MemoryState(save?.best);
+    this.memory = new MemoryState(save?.best, save?.party);
     this.names = [...(save?.names ?? [])]; // quienes han andado la isla: firman la carta (chart.js)
     this.fire = save?.fire ?? 'aldea'; // la última hoguera usada: ahí se vuelve al caer
     this.calls = new Map();      // el último aviso de cada jugador (call.js)
@@ -910,7 +910,7 @@ export class Simulation {
     this.stepPlayers(dt);
   }
 
-  moveNpcs(dt) { for (const n of this.npcs) n.update(dt, this.players, this.hours, this.weather.wet); }
+  moveNpcs(dt) { for (const n of this.npcs) n.update(dt, this.players, this.hours, this.weather.wet, this.npcs); }
 
   stepPlayers(dt) {
     const has = (f) => this.has(f);
@@ -999,6 +999,7 @@ export class Simulation {
       ...(this.candles > 0 && { candles: this.candles }), // solo las de esta noche (vigil.js)
       ...(this.names.length > 0 && { names: [...this.names] }),
       ...(Object.keys(this.memory.best).length > 0 && { best: { ...this.memory.best } }), // marcas de los recuerdos (memory.js)
+      ...(Object.keys(this.memory.party).length > 0 && { party: { ...this.memory.party } }),
     };
   }
 }

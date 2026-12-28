@@ -92,8 +92,17 @@ export function createPostFX(renderer, scene, camera) {
       composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(width, height);
     },
-    render() {
-      if (quality === 'baja') renderer.render(scene, camera); // sin efectos: lo más rápido
+    // Pide ya los programas de los efectos: quien empieza en calidad baja no los tiene
+    compile() {
+      const quads = new THREE.Scene();
+      const quad = new THREE.PlaneGeometry(2, 2).deleteAttribute('normal'); // como la de los efectos: si no, son otros programas
+      const materials = composer.passes.flatMap((pass) => Object.values(pass).flat()).filter((m) => m?.isMaterial);
+      for (const m of new Set(materials)) quads.add(new THREE.Mesh(quad, m));
+      renderer.compile(quads, camera);
+    },
+    // plain: tal cual, sin efectos
+    render(plain = quality === 'baja') {
+      if (plain) renderer.render(scene, camera); // sin efectos: lo más rápido
       else {
         // cada efecto vuelve a dibujar la escena: las posiciones se calculan una vez y sirven para todos
         scene.updateMatrixWorld();

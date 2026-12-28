@@ -10,11 +10,12 @@ import { NpcView } from './npc-view.js';
 import { createEnemyView } from './enemy-view.js';
 import { PickupView, ShotView } from './thing-views.js';
 import { Dying } from './deaths.js';
+import { isBoss } from '../sim/elites-data.js';
 
 const HIDE_DISTANCE = 110; // más lejos, los enemigos ni se dibujan (medirían unos pocos píxeles)
 export const CALM = new Set(['sleep', 'wander', 'idle']); // así están los enemigos que no han visto a nadie
 const DANGER = 15;         // un enemigo alerta a esta distancia: se saca la espada
-const CLOSE = 35;          // un vecino a menos de esto se dibuja ya; los demás, de uno en uno
+const MAKING = 3;          // ms por imagen para crear criaturas y vecinos (siempre cabe uno): varios de golpe la paran
 const SLEEP_DISTANCE = 70; // más lejos, no se animan
 
 export class SessionView {
@@ -33,6 +34,7 @@ export class SessionView {
     this.eye = null;          // desde dónde se mira, si no es desde el jugador
     this.bare = false;        // sin monedas ni corazones a la vista: en una escena distraen
     this.puppet = null;       // una criatura que actúa en una escena: { type, mode, modeT } (film.js)
+    this.spent = 0;           // ms gastados en esta imagen en crear
     this.before = new Map(); // id de cosa -> posición en el paso anterior
     this.point = { x: 0, y: 0, z: 0 };
   }
@@ -73,6 +75,12 @@ export class SessionView {
     return o;
   }
 
+  makeEnemy(e) {
+    const v = Object.assign(createEnemyView(e.type, this.scene), { onFx: this.onFx });
+    this.enemies.set(e.id, v);
+    return v.root;
+  }
+
   makeShot(s) { return new ShotView(this.scene, s); }
 
   // Ha muerto: deja de seguir a la partida y cae por su cuenta. how: ver deaths.js
@@ -87,12 +95,11 @@ export class SessionView {
     return d;
   }
 
-  // near(o): solo se crea cuando se cumple. Los 140 enemigos de la isla de golpe paran la imagen unos 200 ms
-  sync(map, list, create, near = null) {
+  sync(map, list, create) {
     const alive = new Set();
     for (const o of list) {
       alive.add(o.id);
-      if (!map.has(o.id) && (!near || near(o))) {
+      if (!map.has(o.id)) {
         const v = create(o);
         map.set(o.id, v);
         this.onNew(v.root ?? v.mesh);
@@ -101,7 +108,19 @@ export class SessionView {
     for (const [id, v] of map) if (!alive.has(id)) { v.remove(); map.delete(id); }
   }
 
+  // Crea los que faltan y se verían, primero los más cercanos, hasta gastar el tiempo de esta imagen; el resto, en las
+  // siguientes. missing: [[distancia, crear], ...]. Lo que está a distancia 0 no espera
+  make(missing) {
+    for (const [d, create] of missing.sort((a, b) => a[0] - b[0])) {
+      if (d > 0 && this.spent >= MAKING) return;
+      const start = performance.now();
+      this.onNew(create());
+      this.spent += performance.now() - start;
+    }
+  }
+
   update(dt, s, alpha = 1) {
+    this.spent = 0;
     const me = this.eye ?? s.me.pos; // en una escena de cámara se mira desde otro sitio
     // jugadores (si alguien cambia de aspecto en la sala de espera, se rehace)
     for (const [id, v] of this.players) {
@@ -118,7 +137,16 @@ export class SessionView {
     }
 
     this.dying = this.dying.filter((d) => { const on = d.update(dt); if (!on) d.remove(); return on; });
-    this.sync(this.enemies, s.enemies, (e) => Object.assign(createEnemyView(e.type, this.scene), { onFx: this.onFx }), (e) => !this.gone.has(e.id) && Math.hypot(e.pos.x - me.x, e.pos.z - me.z) < HIDE_DISTANCE);
+    const missing = [];
+    const alive = new Set();
+    for (const e of s.enemies) {
+      alive.add(e.id);
+      if (this.enemies.has(e.id) || this.gone.has(e.id)) continue;
+      const d = Math.hypot(e.pos.x - me.x, e.pos.z - me.z);
+      if (d < HIDE_DISTANCE) missing.push([this.puppet?.type === e.type || isBoss(e.type) ? 0 : d, () => this.makeEnemy(e)]);
+    }
+    for (const [id, v] of this.enemies) if (!alive.has(id)) { v.remove(); this.enemies.delete(id); }
+    this.make(missing);
     for (const e of s.enemies) {
       const v = this.enemies.get(e.id);
       if (!v) continue; // aún no se le ha visto
@@ -154,16 +182,16 @@ export class SessionView {
 
   updateNpcs(dt, s) {
     const me = this.eye ?? s.me.pos;
-    let made = false;
+    const missing = [];
+    s.npcs.forEach((n, i) => {
+      const d = this.npcs[i] ? Infinity : Math.hypot(n.pos.x - me.x, n.pos.z - me.z);
+      if (d < HIDE_DISTANCE) missing.push([d, () => (this.npcs[i] = new NpcView(this.scene, n.def)).model.root]);
+    });
+    this.make(missing);
     s.npcs.forEach((n, i) => {
       const d = Math.hypot(n.pos.x - me.x, n.pos.z - me.z);
       const near = d < HIDE_DISTANCE;
-      if (!this.npcs[i]) {
-        if (!near || (made && d > CLOSE)) return;
-        made = true;
-        this.npcs[i] = new NpcView(this.scene, n.def);
-        this.onNew(this.npcs[i].model.root);
-      }
+      if (!this.npcs[i]) return; // aún no se le ha visto
       this.npcs[i].model.root.visible = near;
       const t = near && this.turn(this.npcs[i], dt, d);
       if (t) this.npcs[i].update(t, n);
